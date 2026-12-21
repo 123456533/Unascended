@@ -69,4 +69,5 @@ The baseline test in `docs/design/baseline-test.md`: one placeholder spell (Icic
 
 ## Known state
 - Repo is on `main` with Unity `.gitignore` and `.gitattributes` (LFS for png, jpg, psd, exr, fbx, blend, glb, gltf, obj, wav, mp3, ogg).
-- `Assets/Scripts/BurstMathTest.cs` is a throwaway smoke test. Delete it or move real code into `Assets/_Project/`.
+- The template's SampleScene and the throwaway `BurstMathTest.cs` were deleted. The test scene is `Assets/Scenes/BaselineTest.unity` (camera and light only), and it is the only scene in the build list.
+- `Assets/_Project/` currently holds only `Tests/EditMode/` (smoke test). Other folders are created when their first file is added, not as empty folders.
