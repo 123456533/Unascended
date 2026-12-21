@@ -34,12 +34,18 @@ Newest at the bottom. Add the date, the decision and the reason.
 - `PowerTierTable` gained a read-only `UpperBound(index)` so the validator can read the boundaries.
 - Unity 6.7 note: `SerializedProperty.objectReferenceInstanceIDValue` is obsolete and is a compile error. Use `objectReferenceEntityIdValue` and compare with `EntityId.None`.
 - The owner approved all five slice 2 values as placeholders to tune after measurement: icicle length 0.2 m to 10 m, flux cost 2 to 40, cast time 0.25 s to 0.5 s, live physics chunk cap 300, and minimum chunk size 0.25 m. `minChunkSize` is the value most likely to change once performance is measured, because it controls how many pieces fracture can make before debris dissolves.
+- Step 1 ("build the chunk hierarchy and render the tower") is split into four slices: (1) tower data file, (2) pure code that builds slab shapes, with tests, (3) pure code that turns slabs into flat-shaded meshes, with tests, plus exterior and interior placeholder materials, (4) a spawner that draws the tower and floor in BaselineTest.unity. Reason: rule 10.
+- Baseline tower shape (owner decision, placeholder to tune): a hollow 12-sided ring, never a true circle, to fit the low-poly style. 20 m tall, 6 m wide measured across two opposite flat sides, 1 m walls, 10 layers of 2 m. Even layers (0 = bottom) have 1 slab per side (12 slabs); odd layers have 2 slabs per side (24 slabs), with the seam at mid-side, so vertical seams stagger like brickwork. 180 slabs in total. Reason: a slab that wraps a corner of the ring bends and is no longer convex, so the first proposed layout (8 slabs per layer) could not fit 12 sides. The owner chose the staggered 12/24 layout.
+- Baseline floor (owner decision, placeholder): a flat 40 m x 40 m slab using the IndestructibleFloor material. Not in a data file yet; it is added in slice 4.
+- Tower data type `TowerData` lives in the `Destruction` assembly, data file `Data/Towers/BaselineTower.asset` links to Stone. Validator checks: material set, height, width and wall thickness above 0, at least 3 sides, wall thinner than half the width (stays hollow), at least 1 layer, at least 1 slab per side.
+- Broken-link test file `Tests/EditMode/BrokenData/BrokenMissingLink.asset`: a tower whose material link points at a GUID that does not exist. It proves the general "link points at a missing asset" check, which was untested in Step 0.
 
 ## Work stopped here (2026-12-20)
-Baseline test, Step 0 (setup) is done. Step 1 is next.
+Baseline test, Step 1 slice 1 (tower data file) is done. Slice 2 (pure slab-shape code with tests) is next.
 
 Done:
-- Data slice 3 (validator): `DataValidator` and `DataValidationTests` (15 tests), two broken files in `Tests/EditMode/BrokenData/`. EditMode run: 42 of 42 passed. Also checked by hand: setting `Stone.asset` to hardness tier 9 made `RealDataFilesHaveNoProblems` fail (exit 8) with a clear message, and restoring it made all 42 pass again. Not yet proven with a broken file: the general "link points at a missing asset" check, because no data type has an asset link field yet. Add a broken-link file to `BrokenData/` when the first one appears (likely the tower data pointing at Stone in Step 1).
+- Step 1 slice 1 (tower data): `TowerData` type, `Data/Towers/BaselineTower.asset`, validator checks, broken-link file, 5 new tests (placeholder shape, missing link caught, no material, wall too thick, 2 sides). EditMode run: 47 of 47 passed. Unity did not rewrite any of the hand-written files on import. Not opened in the Editor's Inspector yet.
+- Data slice 3 (validator): `DataValidator` and `DataValidationTests` (15 tests), two broken files in `Tests/EditMode/BrokenData/`. EditMode run: 42 of 42 passed. Also checked by hand: setting `Stone.asset` to hardness tier 9 made `RealDataFilesHaveNoProblems` fail (exit 8) with a clear message, and restoring it made all 42 pass again. (The missing-link check is now proven by `BrokenMissingLink.asset`, Step 1 slice 1.)
 - Data slice 1 (materials and tiers): `DestructibleMaterial` and `PowerTierTable` types, `Data/Materials/Stone.asset`, `Data/Materials/IndestructibleFloor.asset`, `Data/Tiers/PowerTiers.asset`, and `PowerTierTests` (16 tests). EditMode run: 17 of 17 passed. Not opened in the Editor's Inspector yet.
 - Data slice 2 (spell and budgets): `IcicleSpellData` and `DestructionBudgets` types, `Data/Spells/Icicle.asset`, `Data/Budgets/BaselineBudgets.asset`, and `SpellAndBudgetTests` (10 tests). EditMode run: 27 of 27 passed. Not opened in the Editor's Inspector yet. The owner approved all five values as placeholders to tune after measurement (see the entry above).
 - Unity CLI 1.4.0 installed and working with Unity 6000.7.1f1.
@@ -52,4 +58,4 @@ Done:
 
 Step 0 data slices (all done): (1) materials and tiers, (2) spell and budgets, (3) validator.
 
-Next: Step 1 of baseline-test.md, "build the chunk hierarchy and render the tower". Propose a short plan and split it into slices before building (rule 3 and rule 10).
+Next: Step 1 slice 2. A `Chunk` struct (id, parent id, level, corner points, anchored flag) and a `TowerBuilder` that turns `TowerData` into 180 convex slabs, as pure Burst-friendly code with no scene. Tests: slab count, every slab convex, slab volumes add up to the wall volume, no overlaps, only layer 0 anchored, same data gives the same result twice.

@@ -117,6 +117,24 @@ namespace Unascended.Tests
                         problems.Add($"{label}: minimum chunk size is {budgets.MinChunkSize}, it must be above 0.");
                     break;
 
+                case TowerData tower:
+                    // A missing link also shows up here as null; CheckLinks gives the more specific message.
+                    if (tower.Material == null)
+                        problems.Add($"{label}: tower has no material.");
+                    CheckAbove(tower.Height, 0f, "tower height", label, problems);
+                    CheckAbove(tower.OuterWidth, 0f, "tower outer width", label, problems);
+                    if (tower.Sides < 3)
+                        problems.Add($"{label}: tower has {tower.Sides} sides, it needs at least 3.");
+                    CheckAbove(tower.WallThickness, 0f, "tower wall thickness", label, problems);
+                    if (!(tower.WallThickness < tower.OuterWidth * 0.5f))
+                        problems.Add($"{label}: wall thickness {tower.WallThickness} must be less than half the " +
+                                     $"outer width ({tower.OuterWidth * 0.5f}), or the tower is not hollow.");
+                    if (tower.Layers < 1)
+                        problems.Add($"{label}: tower has {tower.Layers} layers, it needs at least 1.");
+                    if (tower.SlabsPerSideEvenLayers < 1 || tower.SlabsPerSideOddLayers < 1)
+                        problems.Add($"{label}: slabs per side must be at least 1 on both even and odd layers.");
+                    break;
+
                 case IcicleSpellData icicle:
                     CheckAbove(icicle.LengthForPower(0f), 0f, "icicle length at power 0", label, problems);
                     CheckAbove(icicle.LengthForPower(1f), 0f, "icicle length at power 1", label, problems);

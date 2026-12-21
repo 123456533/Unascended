@@ -44,7 +44,26 @@ namespace Unascended.Tests
                 DataValidator.DataFolder + "/Tiers/PowerTiers.asset",
                 DataValidator.DataFolder + "/Spells/Icicle.asset",
                 DataValidator.DataFolder + "/Budgets/BaselineBudgets.asset",
+                DataValidator.DataFolder + "/Towers/BaselineTower.asset",
             }, found);
+        }
+
+        [Test]
+        public void BaselineTowerHasTheAgreedPlaceholderShape()
+        {
+            // Placeholder values agreed with the owner (docs/decisions.md): 12-sided hollow ring,
+            // 20 m tall, 6 m wide, 1 m walls, 10 layers of 2 m, 12 and 24 slabs on alternating layers.
+            var tower = AssetDatabase.LoadAssetAtPath<TowerData>(DataValidator.DataFolder + "/Towers/BaselineTower.asset");
+            Assert.IsNotNull(tower);
+            Assert.AreEqual("Stone", tower.Material != null ? tower.Material.name : null);
+            Assert.AreEqual(12, tower.Sides);
+            Assert.AreEqual(20f, tower.Height);
+            Assert.AreEqual(6f, tower.OuterWidth);
+            Assert.AreEqual(1f, tower.WallThickness);
+            Assert.AreEqual(2f, tower.LayerHeight, 1e-6f);
+            Assert.AreEqual(12, tower.SlabsPerSide(0) * tower.Sides);
+            Assert.AreEqual(24, tower.SlabsPerSide(1) * tower.Sides);
+            Assert.AreEqual(180, tower.TotalSlabCount);
         }
 
         // ---- Deliberately broken files ----
@@ -69,11 +88,20 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void LinkToMissingAssetIsCaught()
+        {
+            string path = BrokenFolder + "/BrokenMissingLink.asset";
+            List<string> problems = DataValidator.ValidateFiles(new[] { path }, LoadTiers());
+            Assert.IsTrue(problems.Exists(p => p.Contains("field 'material' points at something that does not exist")),
+                "The general missing-link check did not fire. Problems:\n" + string.Join("\n", problems));
+        }
+
+        [Test]
         public void EveryBrokenFileIsCaught()
         {
             // Any file added to BrokenData/ later must also be caught.
             List<string> paths = DataValidator.FindDataFiles(BrokenFolder);
-            Assert.GreaterOrEqual(paths.Count, 2);
+            Assert.GreaterOrEqual(paths.Count, 3);
             List<string> problems = DataValidator.ValidateFiles(paths, LoadTiers());
             foreach (string path in paths)
                 Assert.IsTrue(problems.Exists(p => p.StartsWith(path)), $"{path} was not caught.");
@@ -105,6 +133,31 @@ namespace Unascended.Tests
             StringAssert.Contains("icicle length at power 0", problems[0]);
         }
 
+        [Test]
+        public void TowerWithNoMaterialIsCaught()
+        {
+            var problems = ValidateEdited<TowerData>("material", p => p.objectReferenceValue = null);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("tower has no material", problems[0]);
+        }
+
+        [Test]
+        public void TowerWallTooThickToBeHollowIsCaught()
+        {
+            // Outer width defaults to 6, so a 3 m wall leaves no hollow inside.
+            var problems = ValidateEdited<TowerData>("wallThickness", p => p.floatValue = 3f, withStone: true);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("not hollow", problems[0]);
+        }
+
+        [Test]
+        public void TowerWithTwoSidesIsCaught()
+        {
+            var problems = ValidateEdited<TowerData>("sides", p => p.intValue = 2, withStone: true);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("needs at least 3", problems[0]);
+        }
+
         [TestCase(new[] { 0.25f, 0.5f, 0.75f, 1f }, 0)]
         [TestCase(new[] { 1f }, 0)]
         [TestCase(new[] { 0.5f, 0.25f, 1f }, 1)]       // falls
@@ -120,13 +173,22 @@ namespace Unascended.Tests
         }
 
         /// <summary>Makes a data object in memory, changes one stored field, and validates it.</summary>
-        private static List<string> ValidateEdited<T>(string field, System.Action<SerializedProperty> edit)
+        /// <param name="withStone">Set a 'material' field to Stone first, so only the edited field is wrong.</param>
+        private static List<string> ValidateEdited<T>(string field, System.Action<SerializedProperty> edit,
+            bool withStone = false)
             where T : ScriptableObject
         {
             var asset = ScriptableObject.CreateInstance<T>();
             try
             {
                 var serialized = new SerializedObject(asset);
+                if (withStone)
+                {
+                    var stone = AssetDatabase.LoadAssetAtPath<DestructibleMaterial>(
+                        DataValidator.DataFolder + "/Materials/Stone.asset");
+                    Assert.IsNotNull(stone);
+                    serialized.FindProperty("material").objectReferenceValue = stone;
+                }
                 SerializedProperty property = serialized.FindProperty(field);
                 Assert.IsNotNull(property, $"{typeof(T).Name} has no field '{field}'");
                 edit(property);
