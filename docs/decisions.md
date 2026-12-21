@@ -46,6 +46,6 @@ Done:
 Next: the Step 0 data files, one slice per session. Slices 1 and 2 are done; start at slice 3.
 1. (Done) Materials and tiers: data types for a material (hardness tier, indestructible flag) and the power tier list (4 tiers: 0-0.25, 0.25-0.5, 0.5-0.75, 0.75-1). Stone and indestructible floor data files. A test that power maps to the right tier.
 2. (Done) Spell and budgets: Icicle data (size about 0.2 m to 10 m, flux cost and cast time against power) and a budgets file (about 300 live physics chunks, minimum chunk size).
-3. Validator: a test that every data file's references point at things that exist, plus a deliberately broken case to prove it catches problems.
+3. Validator: a test that every data file's references point at things that exist, and that values make sense (for example the tier list rises and ends at 1, the chunk cap is above 0, the minimum chunk size is above 0), plus a deliberately broken case to prove it catches problems.
 
 After these three slices, Step 0 is done and Step 1 (build the tower from slabs and render it) starts.
