@@ -55,6 +55,9 @@ Starting budgets (tune by measurement and record changes in `docs/decisions.md`)
 7. Keep serialization as text (Force Text, Visible Meta Files). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `obj/`, or generated `.csproj`/`.sln` files. Large binaries use Git LFS (see `.gitattributes`).
 8. Windows and PowerShell: use PowerShell-compatible commands. Quote paths with spaces.
 9. Never hardcode world data. Planets, materials, spells, tiers and budgets live in data files (ScriptableObjects or JSON) read by code. Add validators for cross-references.
+10. Work in vertical slices. Every task is broken into small slices, each producing something that runs end to end and can be checked, tested and committed on its own. Get a thin, rough version working from start to finish first, then refine it. Split any slice that touches more than about 3-4 files or can't be reviewed in one sitting, and say so when a slice is too big. Never write a large system in one pass.
+11. One slice per session where practical. Start fresh sessions between slices. Before ending a session, update docs/decisions.md and note where work stopped.
+12. Documents stay modular. Design docs are split by topic (magic, world, destruction, story). When one grows past a few pages, split it. Don't create giant single documents.
 
 ## Code conventions
 - C#. Hot paths (fracture, meshing, connectivity, debris) are data-oriented and Burst-friendly: structs, `NativeArray` and Collections, Jobs, `Unity.Mathematics`. No LINQ, no boxing and no managed allocations per frame in these paths.
