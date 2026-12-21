@@ -1,0 +1,204 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Unascended.Destruction
+{
+    /// <summary>
+    /// Draws the baseline tower and its floor in the scene (Step 1 slice 4 of
+    /// docs/design/baseline-test.md). When Play starts, it reads the tower data, builds the slabs
+    /// with <see cref="TowerBuilder"/>, meshes each one with <see cref="SlabMesher"/>, and makes one
+    /// GameObject per slab under a "Tower" parent, plus one floor object.
+    ///
+    /// Each slab object sits at its slab's centre and its mesh is stored relative to that centre,
+    /// so later physics can spin a piece around its own middle.
+    ///
+    /// Not here yet, on purpose: colliders, physics, the attachment graph and fracture.
+    /// Runs once at start, not every frame, so the small allocations here are fine.
+    /// </summary>
+    public sealed class TowerSpawner : MonoBehaviour
+    {
+        [Tooltip("The tower to build (Data/Towers/BaselineTower).")]
+        [SerializeField] private TowerData tower;
+
+        [Tooltip("Render material for the outside of the slabs (placeholder stone look).")]
+        [SerializeField] private Material slabMaterial;
+
+        [Tooltip("Render material for the floor (placeholder, darker than the stone).")]
+        [SerializeField] private Material floorMaterial;
+
+        [Tooltip("Floor size in metres along X and Z. Temporary: moves into a data file later (docs/decisions.md).")]
+        [SerializeField] private Vector2 floorSize = new Vector2(40f, 40f);
+
+        [Tooltip("Floor thickness in metres. The floor's top is at y = 0, where the tower stands.")]
+        [SerializeField] private float floorThickness = 1f;
+
+        private readonly List<Mesh> spawnedMeshes = new List<Mesh>();
+
+        /// <summary>Parent object of all slab objects, or null before spawning.</summary>
+        public Transform TowerRoot { get; private set; }
+
+        /// <summary>The floor object, or null before spawning.</summary>
+        public Transform Floor { get; private set; }
+
+        /// <summary>Number of slab objects made by the last spawn.</summary>
+        public int SlabCount { get; private set; }
+
+        private void Start() => Spawn();
+
+        private void OnDestroy() => Clear();
+
+        /// <summary>
+        /// Removes anything spawned before, then builds the tower and floor. Safe to call again.
+        /// </summary>
+        public void Spawn()
+        {
+            Clear();
+
+            if (tower == null)
+            {
+                Debug.LogError("TowerSpawner: no tower data set. Drag BaselineTower into the Tower field.", this);
+                return;
+            }
+            if (slabMaterial == null) Debug.LogWarning("TowerSpawner: no slab material set. Slabs will draw pink.", this);
+            if (floorMaterial == null) Debug.LogWarning("TowerSpawner: no floor material set. The floor will draw pink.", this);
+
+            SpawnTower();
+            SpawnFloor();
+        }
+
+        /// <summary>Destroys the spawned objects and their meshes.</summary>
+        public void Clear()
+        {
+            if (TowerRoot != null) DestroySafely(TowerRoot.gameObject);
+            if (Floor != null) DestroySafely(Floor.gameObject);
+            for (int i = 0; i < spawnedMeshes.Count; i++)
+            {
+                if (spawnedMeshes[i] != null) DestroySafely(spawnedMeshes[i]);
+            }
+            spawnedMeshes.Clear();
+            TowerRoot = null;
+            Floor = null;
+            SlabCount = 0;
+        }
+
+        private void SpawnTower()
+        {
+            TowerShape shape = TowerShape.FromData(tower);
+            var chunks = new NativeList<Chunk>(shape.TotalSlabCount, Allocator.Temp);
+            var corners = new NativeList<float3>(shape.TotalSlabCount * SlabGeometry.CornerCount, Allocator.Temp);
+            var vertices = new NativeList<float3>(SlabMesher.VerticesPerSlab, Allocator.Temp);
+            var normals = new NativeList<float3>(SlabMesher.VerticesPerSlab, Allocator.Temp);
+            var triangles = new NativeList<int>(SlabMesher.IndicesPerSlab, Allocator.Temp);
+            try
+            {
+                TowerBuilder.Build(shape, chunks, corners);
+                NativeArray<float3> cornerArray = corners.AsArray();
+
+                var root = new GameObject("Tower");
+                TowerRoot = root.transform;
+                TowerRoot.SetParent(transform, false);
+
+                for (int i = 0; i < chunks.Length; i++)
+                {
+                    Chunk chunk = chunks[i];
+                    float3 centre = SlabGeometry.Centre(cornerArray, chunk.CornerStart);
+                    vertices.Clear();
+                    normals.Clear();
+                    triangles.Clear();
+                    SlabMesher.AppendSlab(cornerArray, chunk.CornerStart, vertices, normals, triangles);
+
+                    Mesh mesh = MakeMesh($"Slab {chunk.Id:000}", vertices, normals, triangles, centre);
+                    MakeObject($"Slab {chunk.Id:000}", TowerRoot, centre, mesh, slabMaterial);
+                }
+                SlabCount = chunks.Length;
+            }
+            finally
+            {
+                chunks.Dispose();
+                corners.Dispose();
+                vertices.Dispose();
+                normals.Dispose();
+                triangles.Dispose();
+            }
+        }
+
+        private void SpawnFloor()
+        {
+            if (!(floorSize.x > 0f) || !(floorSize.y > 0f) || !(floorThickness > 0f))
+            {
+                Debug.LogError("TowerSpawner: floor size and thickness must be above 0. No floor made.", this);
+                return;
+            }
+
+            float hx = floorSize.x * 0.5f;
+            float hz = floorSize.y * 0.5f;
+            float bottom = -floorThickness;
+
+            // A box is a slab with square corners, so the slab mesher can mesh it too.
+            // Corner order follows SlabGeometry: a loop around the bottom, then the same loop on top.
+            var corners = new NativeArray<float3>(SlabGeometry.CornerCount, Allocator.Temp);
+            var vertices = new NativeList<float3>(SlabMesher.VerticesPerSlab, Allocator.Temp);
+            var normals = new NativeList<float3>(SlabMesher.VerticesPerSlab, Allocator.Temp);
+            var triangles = new NativeList<int>(SlabMesher.IndicesPerSlab, Allocator.Temp);
+            try
+            {
+                corners[0] = new float3(-hx, bottom, -hz);
+                corners[1] = new float3(hx, bottom, -hz);
+                corners[2] = new float3(hx, bottom, hz);
+                corners[3] = new float3(-hx, bottom, hz);
+                corners[4] = new float3(-hx, 0f, -hz);
+                corners[5] = new float3(hx, 0f, -hz);
+                corners[6] = new float3(hx, 0f, hz);
+                corners[7] = new float3(-hx, 0f, hz);
+
+                float3 centre = SlabGeometry.Centre(corners, 0);
+                SlabMesher.AppendSlab(corners, 0, vertices, normals, triangles);
+                Mesh mesh = MakeMesh("Floor", vertices, normals, triangles, centre);
+                Floor = MakeObject("Floor", transform, centre, mesh, floorMaterial).transform;
+            }
+            finally
+            {
+                corners.Dispose();
+                vertices.Dispose();
+                normals.Dispose();
+                triangles.Dispose();
+            }
+        }
+
+        /// <summary>Copies mesh lists into a Unity mesh, with positions made relative to <paramref name="centre"/>.</summary>
+        private Mesh MakeMesh(string meshName, NativeList<float3> vertices, NativeList<float3> normals,
+            NativeList<int> triangles, float3 centre)
+        {
+            for (int v = 0; v < vertices.Length; v++) vertices[v] -= centre;
+
+            var mesh = new Mesh { name = meshName };
+            mesh.SetVertices(vertices.AsArray());
+            mesh.SetNormals(normals.AsArray());
+            mesh.SetIndices(triangles.AsArray(), MeshTopology.Triangles, 0);
+            mesh.RecalculateBounds();
+            spawnedMeshes.Add(mesh);
+            return mesh;
+        }
+
+        private static GameObject MakeObject(string objectName, Transform parent, float3 localPosition,
+            Mesh mesh, Material material)
+        {
+            var go = new GameObject(objectName);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return go;
+        }
+
+        private static void DestroySafely(Object target)
+        {
+            // Destroy waits until the end of the frame and only works in Play mode.
+            // Edit mode (including tests) needs DestroyImmediate.
+            if (Application.isPlaying) Destroy(target);
+            else DestroyImmediate(target);
+        }
+    }
+}
