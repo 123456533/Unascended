@@ -24,6 +24,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Power tier boundaries: a power exactly on a boundary belongs to the higher tier (0.25 is tier 2, 0.5 is tier 3, 0.75 is tier 4). Power 1 is tier 4. Power outside 0-1 is clamped, and NaN throws an error because it means a bug. Reason: baseline-test.md lists the ranges ("0-0.25, 0.25-0.5, ...") without saying which side owns the boundary. Test-only placeholder; the owner can change it.
 - Baseline stone has hardness tier 1, meaning every power tier from 1 up affects it. A hit affects a material when its power tier is at least the hardness tier. The indestructible floor uses the indestructible flag, and its hardness tier is ignored. Reason: follows the placeholder tier rule above ("all four power tiers affect stone").
 - Material and power tier types live in `Assets/_Project/Destruction/` (assembly `Unascended.Destruction`). Data files live in `Assets/_Project/Data/`. Reason: destruction is what compares power with hardness.
+- The owner confirmed the three placeholders above (ScriptableObject data files, boundary goes to the higher tier, hardness meaning "affected when power tier is at least hardness tier"). They are still test placeholders, not final design.
 
 ## Work stopped here (2026-12-20)
 Baseline test, Step 0 (setup), partly done.
