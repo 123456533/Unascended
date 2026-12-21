@@ -33,6 +33,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Deliberately broken data files live in `Assets/_Project/Tests/EditMode/BrokenData/` (outside `Data/`, so the real check stays clean): one points at a C# type that does not exist, one is a material with hardness tier 9. A test requires every file in that folder to be caught. Reason: proves the validator catches problems, not just that it runs.
 - `PowerTierTable` gained a read-only `UpperBound(index)` so the validator can read the boundaries.
 - Unity 6.7 note: `SerializedProperty.objectReferenceInstanceIDValue` is obsolete and is a compile error. Use `objectReferenceEntityIdValue` and compare with `EntityId.None`.
+- The owner approved all five slice 2 values as placeholders to tune after measurement: icicle length 0.2 m to 10 m, flux cost 2 to 40, cast time 0.25 s to 0.5 s, live physics chunk cap 300, and minimum chunk size 0.25 m. `minChunkSize` is the value most likely to change once performance is measured, because it controls how many pieces fracture can make before debris dissolves.
 
 ## Work stopped here (2026-12-20)
 Baseline test, Step 0 (setup) is done. Step 1 is next.
@@ -40,7 +41,7 @@ Baseline test, Step 0 (setup) is done. Step 1 is next.
 Done:
 - Data slice 3 (validator): `DataValidator` and `DataValidationTests` (15 tests), two broken files in `Tests/EditMode/BrokenData/`. EditMode run: 42 of 42 passed. Also checked by hand: setting `Stone.asset` to hardness tier 9 made `RealDataFilesHaveNoProblems` fail (exit 8) with a clear message, and restoring it made all 42 pass again. Not yet proven with a broken file: the general "link points at a missing asset" check, because no data type has an asset link field yet. Add a broken-link file to `BrokenData/` when the first one appears (likely the tower data pointing at Stone in Step 1).
 - Data slice 1 (materials and tiers): `DestructibleMaterial` and `PowerTierTable` types, `Data/Materials/Stone.asset`, `Data/Materials/IndestructibleFloor.asset`, `Data/Tiers/PowerTiers.asset`, and `PowerTierTests` (16 tests). EditMode run: 17 of 17 passed. Not opened in the Editor's Inspector yet.
-- Data slice 2 (spell and budgets): `IcicleSpellData` and `DestructionBudgets` types, `Data/Spells/Icicle.asset`, `Data/Budgets/BaselineBudgets.asset`, and `SpellAndBudgetTests` (10 tests). EditMode run: 27 of 27 passed. Not opened in the Editor's Inspector yet. The owner has not yet confirmed the flux, cast time and minimum size placeholders.
+- Data slice 2 (spell and budgets): `IcicleSpellData` and `DestructionBudgets` types, `Data/Spells/Icicle.asset`, `Data/Budgets/BaselineBudgets.asset`, and `SpellAndBudgetTests` (10 tests). EditMode run: 27 of 27 passed. Not opened in the Editor's Inspector yet. The owner approved all five values as placeholders to tune after measurement (see the entry above).
 - Unity CLI 1.4.0 installed and working with Unity 6000.7.1f1.
 - `tools/run-tests.ps1` runs EditMode tests and prints a summary. Checked: reports a pass (exit 0) and a deliberate failure (exit 8).
 - EditMode test assembly with one smoke test in `Assets/_Project/Tests/EditMode/`.
