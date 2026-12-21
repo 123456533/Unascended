@@ -70,4 +70,4 @@ The baseline test in `docs/design/baseline-test.md`: one placeholder spell (Icic
 ## Known state
 - Repo is on `main` with Unity `.gitignore` and `.gitattributes` (LFS for png, jpg, psd, exr, fbx, blend, glb, gltf, obj, wav, mp3, ogg).
 - The template's SampleScene and the throwaway `BurstMathTest.cs` were deleted. The test scene is `Assets/Scenes/BaselineTest.unity` (camera and light only), and it is the only scene in the build list.
-- `Assets/_Project/` holds `Destruction/` (material and power tier types, assembly `Unascended.Destruction`), `Data/` (Stone, IndestructibleFloor, PowerTiers data files) and `Tests/EditMode/` (smoke test, power tier tests). Other folders are created when their first file is added, not as empty folders.
+- `Assets/_Project/` holds `Destruction/` (material, power tier and budget types, assembly `Unascended.Destruction`), `Magic/` (placeholder Icicle spell data type, assembly `Unascended.Magic`), `Data/` (Stone, IndestructibleFloor, PowerTiers, Icicle, BaselineBudgets data files) and `Tests/EditMode/` (smoke test, power tier tests, spell and budget tests). Other folders are created when their first file is added, not as empty folders.

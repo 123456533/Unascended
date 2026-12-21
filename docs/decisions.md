@@ -25,12 +25,16 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Baseline stone has hardness tier 1, meaning every power tier from 1 up affects it. A hit affects a material when its power tier is at least the hardness tier. The indestructible floor uses the indestructible flag, and its hardness tier is ignored. Reason: follows the placeholder tier rule above ("all four power tiers affect stone").
 - Material and power tier types live in `Assets/_Project/Destruction/` (assembly `Unascended.Destruction`). Data files live in `Assets/_Project/Data/`. Reason: destruction is what compares power with hardness.
 - The owner confirmed the three placeholders above (ScriptableObject data files, boundary goes to the higher tier, hardness meaning "affected when power tier is at least hardness tier"). They are still test placeholders, not final design.
+- Icicle spell data (`IcicleSpellData`, `Data/Spells/Icicle.asset`) stores each value at power 0 and at power 1, blended in a straight line between. Placeholder values: length 0.2 m to 10 m (from baseline-test.md), flux cost 2 to 40 (against an assumed placeholder bar of 100), cast time 0.25 s to 0.5 s. Power outside 0-1 is clamped and NaN throws, same as the tier table. Reason: baseline-test.md says only "more flux" and "slightly longer cast time (tune)", and magic.md leaves the flux formula open. Test-only placeholder, not waiting on owner confirmation yet.
+- The Icicle type is Icicle-specific, in its own `Magic/` folder and assembly `Unascended.Magic`, not a general spell type. Reason: magic.md says each spell reacts to power in its own way, and the spell system is out of scope for the baseline test.
+- Destruction budgets (`DestructionBudgets`, `Data/Budgets/BaselineBudgets.asset`) live in the `Destruction` assembly: at most 300 live physics chunks, minimum chunk size 0.25 m, measured as the longest side of the chunk's bounding box. Reason: 300 comes from CLAUDE.md. destruction.md leaves per-stage minimum sizes open, so the baseline test uses one value. Test-only placeholder, not waiting on owner confirmation yet.
 
 ## Work stopped here (2026-12-20)
 Baseline test, Step 0 (setup), partly done.
 
 Done:
 - Data slice 1 (materials and tiers): `DestructibleMaterial` and `PowerTierTable` types, `Data/Materials/Stone.asset`, `Data/Materials/IndestructibleFloor.asset`, `Data/Tiers/PowerTiers.asset`, and `PowerTierTests` (16 tests). EditMode run: 17 of 17 passed. Not opened in the Editor's Inspector yet.
+- Data slice 2 (spell and budgets): `IcicleSpellData` and `DestructionBudgets` types, `Data/Spells/Icicle.asset`, `Data/Budgets/BaselineBudgets.asset`, and `SpellAndBudgetTests` (10 tests). EditMode run: 27 of 27 passed. Not opened in the Editor's Inspector yet. The owner has not yet confirmed the flux, cast time and minimum size placeholders.
 - Unity CLI 1.4.0 installed and working with Unity 6000.7.1f1.
 - `tools/run-tests.ps1` runs EditMode tests and prints a summary. Checked: reports a pass (exit 0) and a deliberate failure (exit 8).
 - EditMode test assembly with one smoke test in `Assets/_Project/Tests/EditMode/`.
@@ -39,9 +43,9 @@ Done:
 - Not yet checked: PlayMode tests (none exist yet).
 - Watch: one test run logged `LicensingClient has failed validation; ignoring`. Tests still ran, and the next runs didn't show it.
 
-Next: the Step 0 data files, one slice per session. Slice 1 is done; start at slice 2.
+Next: the Step 0 data files, one slice per session. Slices 1 and 2 are done; start at slice 3.
 1. (Done) Materials and tiers: data types for a material (hardness tier, indestructible flag) and the power tier list (4 tiers: 0-0.25, 0.25-0.5, 0.5-0.75, 0.75-1). Stone and indestructible floor data files. A test that power maps to the right tier.
-2. Spell and budgets: Icicle data (size about 0.2 m to 10 m, flux cost and cast time against power) and a budgets file (about 300 live physics chunks, minimum chunk size).
+2. (Done) Spell and budgets: Icicle data (size about 0.2 m to 10 m, flux cost and cast time against power) and a budgets file (about 300 live physics chunks, minimum chunk size).
 3. Validator: a test that every data file's references point at things that exist, plus a deliberately broken case to prove it catches problems.
 
 After these three slices, Step 0 is done and Step 1 (build the tower from slabs and render it) starts.

@@ -4,7 +4,8 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Unascended.Destruction"
+        "Unascended.Destruction",
+        "Unascended.Magic"
     ],
     "includePlatforms": [
         "Editor"
