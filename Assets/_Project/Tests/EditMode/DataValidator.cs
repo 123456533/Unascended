@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using System.IO;
+using Unascended.Destruction;
+using Unascended.Magic;
+using UnityEditor;
+using UnityEngine;
+
+namespace Unascended.Tests
+{
+    /// <summary>
+    /// Checks game data files (CLAUDE.md rule 9): every file loads as a known type, every
+    /// link inside it points at something that exists, and its values make sense.
+    /// Returns problems as plain sentences. An empty list means the data is fine.
+    /// Editor-only (it reads files through the AssetDatabase), so it lives with the tests.
+    /// </summary>
+    public static class DataValidator
+    {
+        public const string DataFolder = "Assets/_Project/Data";
+
+        /// <summary>Every .asset file under a folder, as project paths with forward slashes.</summary>
+        public static List<string> FindDataFiles(string folder)
+        {
+            var paths = new List<string>();
+            foreach (string file in Directory.GetFiles(folder, "*.asset", SearchOption.AllDirectories))
+                paths.Add(file.Replace('\\', '/'));
+            paths.Sort(System.StringComparer.Ordinal);
+            return paths;
+        }
+
+        /// <summary>Checks every data file in the project's data folder.</summary>
+        public static List<string> ValidateDataFolder()
+        {
+            var problems = new List<string>();
+            List<string> paths = FindDataFiles(DataFolder);
+
+            // Materials are checked against the one power tier table, so there must be exactly one.
+            PowerTierTable tiers = null;
+            int tableCount = 0;
+            foreach (string path in paths)
+            {
+                if (AssetDatabase.LoadMainAssetAtPath(path) is PowerTierTable table)
+                {
+                    tiers = table;
+                    tableCount++;
+                }
+            }
+            if (tableCount != 1)
+                problems.Add($"{DataFolder}: expected exactly one power tier table, found {tableCount}.");
+
+            problems.AddRange(ValidateFiles(paths, tiers));
+            return problems;
+        }
+
+        /// <summary>Checks the given files. Materials are checked against the given tier table.</summary>
+        public static List<string> ValidateFiles(IReadOnlyList<string> paths, PowerTierTable tiers)
+        {
+            var problems = new List<string>();
+            foreach (string path in paths)
+            {
+                Object asset = AssetDatabase.LoadMainAssetAtPath(path);
+                if (asset == null || (asset is ScriptableObject so && MonoScript.FromScriptableObject(so) == null))
+                {
+                    problems.Add($"{path}: its C# type is missing (the script it points at does not exist).");
+                    continue;
+                }
+                CheckLinks(asset, path, problems);
+                ValidateObject(asset, path, tiers, problems);
+            }
+            return problems;
+        }
+
+        /// <summary>
+        /// Any field that links to another asset must not point at something missing.
+        /// Unity keeps a missing link as "an ID with no object behind it", which is what this finds.
+        /// </summary>
+        public static void CheckLinks(Object asset, string label, List<string> problems)
+        {
+            var serialized = new SerializedObject(asset);
+            SerializedProperty property = serialized.GetIterator();
+            while (property.Next(true))
+            {
+                if (property.propertyType != SerializedPropertyType.ObjectReference) continue;
+                if (property.propertyPath == "m_Script") continue; // checked separately, with a clearer message
+                if (property.objectReferenceValue == null && property.objectReferenceEntityIdValue != EntityId.None)
+                    problems.Add($"{label}: field '{property.propertyPath}' points at something that does not exist.");
+            }
+        }
+
+        /// <summary>Value checks for each data type. Unknown types are reported so that new types get checks.</summary>
+        public static void ValidateObject(Object asset, string label, PowerTierTable tiers, List<string> problems)
+        {
+            switch (asset)
+            {
+                case PowerTierTable table:
+                    var bounds = new float[table.TierCount];
+                    for (int i = 0; i < bounds.Length; i++) bounds[i] = table.UpperBound(i);
+                    CheckTierBounds(bounds, label, problems);
+                    break;
+
+                case DestructibleMaterial material:
+                    // Indestructible materials ignore their hardness tier (docs/decisions.md).
+                    if (material.Indestructible) break;
+                    if (tiers == null)
+                    {
+                        problems.Add($"{label}: cannot check the hardness tier, no power tier table was given.");
+                        break;
+                    }
+                    if (material.HardnessTier < 1 || material.HardnessTier > tiers.TierCount)
+                        problems.Add($"{label}: hardness tier {material.HardnessTier} does not exist " +
+                                     $"(tiers are 1 to {tiers.TierCount}), so nothing could break it.");
+                    break;
+
+                case DestructionBudgets budgets:
+                    if (budgets.MaxLivePhysicsChunks <= 0)
+                        problems.Add($"{label}: live physics chunk cap is {budgets.MaxLivePhysicsChunks}, it must be above 0.");
+                    if (!(budgets.MinChunkSize > 0f))
+                        problems.Add($"{label}: minimum chunk size is {budgets.MinChunkSize}, it must be above 0.");
+                    break;
+
+                case IcicleSpellData icicle:
+                    CheckAbove(icicle.LengthForPower(0f), 0f, "icicle length at power 0", label, problems);
+                    CheckAbove(icicle.LengthForPower(1f), 0f, "icicle length at power 1", label, problems);
+                    CheckAtLeast(icicle.FluxCostForPower(0f), "flux cost at power 0", label, problems);
+                    CheckAtLeast(icicle.FluxCostForPower(1f), "flux cost at power 1", label, problems);
+                    CheckAtLeast(icicle.CastTimeForPower(0f), "cast time at power 0", label, problems);
+                    CheckAtLeast(icicle.CastTimeForPower(1f), "cast time at power 1", label, problems);
+                    break;
+
+                default:
+                    problems.Add($"{label}: type {asset.GetType().Name} has no checks in DataValidator. Add them.");
+                    break;
+            }
+        }
+
+        /// <summary>Tier boundaries must be above 0, strictly rising, and the last must be exactly 1.</summary>
+        public static void CheckTierBounds(float[] bounds, string label, List<string> problems)
+        {
+            if (bounds == null || bounds.Length == 0)
+            {
+                problems.Add($"{label}: the power tier list is empty.");
+                return;
+            }
+            float previous = 0f;
+            for (int i = 0; i < bounds.Length; i++)
+            {
+                // Written as "not greater" so that NaN also counts as a problem.
+                if (!(bounds[i] > previous))
+                    problems.Add($"{label}: tier {i + 1} boundary {bounds[i]} must be above {previous} (the list must rise).");
+                previous = bounds[i];
+            }
+            if (bounds[bounds.Length - 1] != 1f)
+                problems.Add($"{label}: the last tier boundary is {bounds[bounds.Length - 1]}, it must be exactly 1.");
+        }
+
+        private static void CheckAbove(float value, float limit, string what, string label, List<string> problems)
+        {
+            if (!(value > limit))
+                problems.Add($"{label}: {what} is {value}, it must be above {limit}.");
+        }
+
+        private static void CheckAtLeast(float value, string what, string label, List<string> problems)
+        {
+            if (!(value >= 0f))
+                problems.Add($"{label}: {what} is {value}, it must not be negative.");
+        }
+    }
+}

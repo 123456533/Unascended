@@ -29,10 +29,16 @@ Newest at the bottom. Add the date, the decision and the reason.
 - The Icicle type is Icicle-specific, in its own `Magic/` folder and assembly `Unascended.Magic`, not a general spell type. Reason: magic.md says each spell reacts to power in its own way, and the spell system is out of scope for the baseline test.
 - Destruction budgets (`DestructionBudgets`, `Data/Budgets/BaselineBudgets.asset`) live in the `Destruction` assembly: at most 300 live physics chunks, minimum chunk size 0.25 m, measured as the longest side of the chunk's bounding box. Reason: 300 comes from CLAUDE.md. destruction.md leaves per-stage minimum sizes open, so the baseline test uses one value. Test-only placeholder, not waiting on owner confirmation yet.
 
+- Data validator (`DataValidator`) lives in the EditMode test assembly, not in an Editor tool. It checks every `.asset` in `Assets/_Project/Data/`: the file's C# type exists, no link field points at a missing asset, and values make sense (tier list above 0, rising, ending at exactly 1; non-indestructible material hardness tier is a tier that exists; chunk cap above 0; minimum chunk size above 0; icicle lengths above 0; flux cost and cast time not negative). A data type with no checks is itself reported, so new types must get checks. Reason: it reads files through the AssetDatabase (Editor-only), and a test is enough for now. It can be promoted to an Editor menu item later if the owner wants to check data from the Inspector.
+- Deliberately broken data files live in `Assets/_Project/Tests/EditMode/BrokenData/` (outside `Data/`, so the real check stays clean): one points at a C# type that does not exist, one is a material with hardness tier 9. A test requires every file in that folder to be caught. Reason: proves the validator catches problems, not just that it runs.
+- `PowerTierTable` gained a read-only `UpperBound(index)` so the validator can read the boundaries.
+- Unity 6.7 note: `SerializedProperty.objectReferenceInstanceIDValue` is obsolete and is a compile error. Use `objectReferenceEntityIdValue` and compare with `EntityId.None`.
+
 ## Work stopped here (2026-12-20)
-Baseline test, Step 0 (setup), partly done.
+Baseline test, Step 0 (setup) is done. Step 1 is next.
 
 Done:
+- Data slice 3 (validator): `DataValidator` and `DataValidationTests` (15 tests), two broken files in `Tests/EditMode/BrokenData/`. EditMode run: 42 of 42 passed. Also checked by hand: setting `Stone.asset` to hardness tier 9 made `RealDataFilesHaveNoProblems` fail (exit 8) with a clear message, and restoring it made all 42 pass again. Not yet proven with a broken file: the general "link points at a missing asset" check, because no data type has an asset link field yet. Add a broken-link file to `BrokenData/` when the first one appears (likely the tower data pointing at Stone in Step 1).
 - Data slice 1 (materials and tiers): `DestructibleMaterial` and `PowerTierTable` types, `Data/Materials/Stone.asset`, `Data/Materials/IndestructibleFloor.asset`, `Data/Tiers/PowerTiers.asset`, and `PowerTierTests` (16 tests). EditMode run: 17 of 17 passed. Not opened in the Editor's Inspector yet.
 - Data slice 2 (spell and budgets): `IcicleSpellData` and `DestructionBudgets` types, `Data/Spells/Icicle.asset`, `Data/Budgets/BaselineBudgets.asset`, and `SpellAndBudgetTests` (10 tests). EditMode run: 27 of 27 passed. Not opened in the Editor's Inspector yet. The owner has not yet confirmed the flux, cast time and minimum size placeholders.
 - Unity CLI 1.4.0 installed and working with Unity 6000.7.1f1.
@@ -43,9 +49,6 @@ Done:
 - Not yet checked: PlayMode tests (none exist yet).
 - Watch: one test run logged `LicensingClient has failed validation; ignoring`. Tests still ran, and the next runs didn't show it.
 
-Next: the Step 0 data files, one slice per session. Slices 1 and 2 are done; start at slice 3.
-1. (Done) Materials and tiers: data types for a material (hardness tier, indestructible flag) and the power tier list (4 tiers: 0-0.25, 0.25-0.5, 0.5-0.75, 0.75-1). Stone and indestructible floor data files. A test that power maps to the right tier.
-2. (Done) Spell and budgets: Icicle data (size about 0.2 m to 10 m, flux cost and cast time against power) and a budgets file (about 300 live physics chunks, minimum chunk size).
-3. Validator: a test that every data file's references point at things that exist, and that values make sense (for example the tier list rises and ends at 1, the chunk cap is above 0, the minimum chunk size is above 0), plus a deliberately broken case to prove it catches problems.
+Step 0 data slices (all done): (1) materials and tiers, (2) spell and budgets, (3) validator.
 
-After these three slices, Step 0 is done and Step 1 (build the tower from slabs and render it) starts.
+Next: Step 1 of baseline-test.md, "build the chunk hierarchy and render the tower". Propose a short plan and split it into slices before building (rule 3 and rule 10).

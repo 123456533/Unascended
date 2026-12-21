@@ -16,6 +16,9 @@ namespace Unascended.Destruction
 
         public int TierCount => upperBounds.Length;
 
+        /// <summary>Upper boundary of one tier. Index 0 is tier 1.</summary>
+        public float UpperBound(int index) => upperBounds[index];
+
         /// <summary>Returns the tier (1 to TierCount) for a power from 0 to 1.</summary>
         public int TierForPower(float power) => TierFor(power, upperBounds);
 
