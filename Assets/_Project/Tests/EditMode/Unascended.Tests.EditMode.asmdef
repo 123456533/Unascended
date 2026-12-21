@@ -3,7 +3,8 @@
     "rootNamespace": "Unascended.Tests",
     "references": [
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Unascended.Destruction"
     ],
     "includePlatforms": [
         "Editor"
