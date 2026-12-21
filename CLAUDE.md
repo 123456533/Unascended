@@ -22,7 +22,10 @@ The owner is new to programming and modeling. Explain what you are doing in plai
 - Installed: Input System 6.7.0, URP 17.7.0, ugui 2.7.0, Burst 2.0.0 (pulled in by URP), Collections 6.7.0, Test Framework 1.9.0 (dependency), Shader Graph 17.7.0, Rider and Visual Studio integrations.
 - `Unity.Mathematics` has no package in 6.7. It ships inside the engine and works with no install.
 - Unity 7 (CoreCLR) is expected in 2027. Avoid Mono-specific behavior where practical.
-- Unity 6.7 has a Unity CLI for automating builds and tests. Read its current documentation and prefer it over custom scripts if it can compile, run tests and report results.
+- Unity CLI 1.4.0 (`unity`, publisher Unity Technologies Inc.) is installed via `winget install Unity.CLI` and works with this project (see `docs/decisions.md`). Use it for compiling and running tests.
+
+## Tools (helper scripts in `tools/`)
+- `tools/run-tests.ps1`: runs tests with `unity test` and prints a summary (counts, failed test names and messages, compile errors). Run: `powershell -ExecutionPolicy Bypass -File tools\run-tests.ps1` (options: `-Mode PlayMode`, `-Filter <name>`, `-TimeoutSeconds <n>`). Writes `Logs/tests/<Mode>-results.xml` and `Logs/tests/<Mode>-editor.log`. Exit codes: 0 all passed, 8 tests failed, 6 no result (Editor open, compile error, crash), 14 timeout. It refuses to run while the Unity Editor is open. It checks the Editor's path, because the CLI's own background helper is also named `unity.exe`.
 
 ## Dev machine and budgets
 RTX 3070 Ti (8 GB VRAM), i9-12900H, 16 GB RAM. Memory is tight.
