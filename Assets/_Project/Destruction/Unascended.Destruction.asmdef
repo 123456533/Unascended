@@ -1,7 +1,9 @@
 {
     "name": "Unascended.Destruction",
     "rootNamespace": "Unascended.Destruction",
-    "references": [],
+    "references": [
+        "Unity.Collections"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
