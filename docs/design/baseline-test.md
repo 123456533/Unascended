@@ -1,0 +1,41 @@
+# Baseline test: one spell, one tower
+
+Purpose: prove the riskiest technology (runtime fracture, structural collapse, capped debris, deterministic saves) before building anything else. Do this in one empty test scene. Everything here is a test parameter, not final design. Values marked (tune) are starting guesses.
+
+## The spell: Icicle (placeholder)
+Taken from the owner's own example in magic.md. Not a final spell.
+- Left click fires an icicle projectile. The scroll wheel sets power from 0 to 1.
+- Power scales size: about 0.2 m long at power 0 (hand-sized) to about 10 m long at power 1 (house-sized) (tune).
+- Higher power uses more flux and has a slightly longer cast time (tune).
+- The flux bar can be a simple placeholder. Mastery is a plain variable for the test, set from a debug key.
+- On impact, the icicle shatters and delivers a hit: position, direction, power tier and a random seed.
+- Power tiers for the test: 4 tiers, mapping power 0-0.25, 0.25-0.5, 0.5-0.75, 0.75-1.
+
+## The tower
+- A stone tower about 20 m tall and 6 m wide, built as a hierarchy of convex chunks: top-level slabs, which split into medium chunks, then shards, then rubble.
+- It stands on a flat indestructible floor (an arena base) with the tower's base anchored to it.
+- Stone has a hardness tier. The indestructible floor sits above every tier.
+- Fracture depth is decided by comparing the hit's power tier with the material's hardness tier (see destruction.md).
+- Low-poly and flat-shaded. Interior faces created by fracture use a separate interior material.
+
+## Steps (in order; finish and measure each)
+1. Build the chunk hierarchy and render the tower.
+2. Fire the icicle at it and detect impacts.
+3. Fracture the chunk that was hit, with Voronoi cells that get smaller near the impact. Depth depends on power tier.
+4. Build the attachment graph. Chunks no longer connected to the anchor detach and fall as physics debris.
+5. Cap live debris. Debris below the minimum size dissolves.
+6. Record each hit in an event log. Save to disk. Reload and rebuild the tower from the log.
+7. Write down the measurements.
+
+## Pass/fail (starting numbers; tune and record changes)
+- Frame rate: average 60 fps or better during and after a collapse, on the dev laptop. No single frame longer than about 33 ms during fracture (tune).
+- Live physics chunks: capped at about 300 (tune). The cap is enforced, not exceeded.
+- Determinism: after save and reload, the rebuilt tower matches the original (same chunk count, same positions of attached chunks within a small tolerance). This must be an automated test.
+- Save size: a single hit adds only a small record (a few hundred bytes). A tower with 50 hits stays well under 100 KB (tune).
+- Unit tests (no rendering needed): fracture conserves volume within tolerance, the connectivity check finds disconnected pieces, and tier comparison picks the right depth.
+
+## Results
+Record measured results in docs/spike-results.md: frame times, memory, save size, what failed, and what was changed.
+
+## Out of scope for this test
+Terrain, planets, cities, flight, portals, the full flux system, spellbooks, enemies, and any other spell.

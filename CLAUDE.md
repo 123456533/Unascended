@@ -1,0 +1,66 @@
+# Unascended (working title)
+
+A single-player, 3D, story-driven magic game in low-poly style. The player is the child of a dead mage who rebelled against the Magus Supreme, and takes up that fight across 9 planets. Combat is spellbook-based and the world is destructible at every scale, from chipping a wall to scripted planetary events.
+
+This file is read at the start of every session. Keep it accurate. The design documents in `docs/design/` are the source of truth for the game. If a document is silent or says "open", ask the owner. Do not invent rules, names, story or spells.
+
+## Owner
+The owner is new to programming and modeling. Explain what you are doing in plain words, define technical terms when you first use them, and make steps small and checkable. Say plainly what was and was not verified.
+
+## Design documents (read what is relevant)
+- `docs/design/magic.md`: flux, spellbooks, casting, controls, toggle spells
+- `docs/design/world.md`: planets, terrain generation, travel, portals, sky
+- `docs/design/destruction.md`: chunk fracture, hardness and power tiers, persistence
+- `docs/design/story.md`: premise and lore
+- `docs/design/baseline-test.md`: the current milestone (one spell, one tower)
+- `docs/decisions.md`: decisions and reasons. Add an entry whenever a choice is made.
+- `docs/art/style-reference.png`: rough art style reference (faceted low-poly, glowing magic, not final)
+
+## Environment (verified)
+- Windows. Project path `C:\Dev\Unascended`
+- Unity 6000.7.1f1 (Unity 6.7 LTS), URP 17.7.0. Editor: `C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe` (path has spaces, always quote it)
+- Installed: Input System 6.7.0, URP 17.7.0, ugui 2.7.0, Burst 2.0.0 (pulled in by URP), Collections 6.7.0, Test Framework 1.9.0 (dependency), Shader Graph 17.7.0, Rider and Visual Studio integrations.
+- `Unity.Mathematics` has no package in 6.7. It ships inside the engine and works with no install.
+- Unity 7 (CoreCLR) is expected in 2027. Avoid Mono-specific behavior where practical.
+- Unity 6.7 has a Unity CLI for automating builds and tests. Read its current documentation and prefer it over custom scripts if it can compile, run tests and report results.
+
+## Dev machine and budgets
+RTX 3070 Ti (8 GB VRAM), i9-12900H, 16 GB RAM. Memory is tight.
+Starting budgets (tune by measurement and record changes in `docs/decisions.md`):
+- 60 fps in test scenes.
+- About 300 live physics chunks per scene.
+- Minimum chunk size set per progression stage, from data.
+- Heavy geometry work (fracture, meshing, connectivity) runs in Burst jobs or is spread over frames.
+- No per-frame heap allocations in hot paths.
+
+## Game summary (details in the design docs)
+- Single-player. Every player gets the same world. Each save stores only the player's destruction events.
+- 9 planets plus many moons. Planets are 100 to 1000 km around, stored as a data value.
+- Flight with a staff costs no flux. The player can fly up to low and high orbit seamlessly. Interplanetary travel is by portal only.
+- Combat: Flux bar, up to 3 equipped spellbooks (2-4 spells each) plus a staff or sword, scroll wheel sets spell power, mastery raises the power cap, toggle spells shade part of the flux bar.
+- Destruction: runtime faceted chunk fracture, structural collapse, two progression levels, indestructible materials, per-save event log.
+- Art: low-poly, flat-shaded, faceted, with glowing emissive magic. Physical-matter spells must fit this style. Spellbooks are hand-made models.
+- Not in the design: orbital-alignment magic. Do not build it.
+
+## Workflow rules
+1. Work in small steps. Commit when a piece works, with a clear message. Never force-push or rewrite history without asking.
+2. Ask before big architectural changes, new third-party packages, or engine setting changes.
+3. Plan before building anything large: propose a short plan, wait for approval, then build.
+4. Pure logic (fracture math, connectivity, tier checks, save and load) gets automated tests in the Unity Test Framework, designed so it can be tested without rendering.
+5. Verify your own work. Compile and run tests after changes, and read the output. Report honestly what was and was not verified (for example "compiled but not run in Play mode").
+6. Compile and test method: Unity cannot open the same project twice. If the Editor is open, batch mode fails, and the open Editor recompiles when its window gets focus. If the Editor is closed, use the Unity CLI, or `Unity.exe -batchmode -runTests ... -logFile <path>`, and read the log file. Keep helper scripts in `tools/` and document them here.
+7. Keep serialization as text (Force Text, Visible Meta Files). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `obj/`, or generated `.csproj`/`.sln` files. Large binaries use Git LFS (see `.gitattributes`).
+8. Windows and PowerShell: use PowerShell-compatible commands. Quote paths with spaces.
+9. Never hardcode world data. Planets, materials, spells, tiers and budgets live in data files (ScriptableObjects or JSON) read by code. Add validators for cross-references.
+
+## Code conventions
+- C#. Hot paths (fracture, meshing, connectivity, debris) are data-oriented and Burst-friendly: structs, `NativeArray` and Collections, Jobs, `Unity.Mathematics`. No LINQ, no boxing and no managed allocations per frame in these paths.
+- Folders under `Assets/_Project/`: `Core/`, `Destruction/`, `Magic/`, `World/`, `Data/`, `Tests/`. Throwaway experiments go in `Assets/_Sandbox/` and are deleted or promoted deliberately.
+- Generation (terrain, cities, props) must be deterministic: same seed and same version produce the same result on every computer.
+
+## Current milestone
+The baseline test in `docs/design/baseline-test.md`: one placeholder spell (Icicle) and one tower, runtime fracture, structural collapse, capped debris, and a deterministic save and reload. Record results in `docs/spike-results.md`. Do not start other systems until this passes or fails with measured numbers.
+
+## Known state
+- Repo is on `main` with Unity `.gitignore` and `.gitattributes` (LFS for png, jpg, psd, exr, fbx, blend, glb, gltf, obj, wav, mp3, ogg).
+- `Assets/Scripts/BurstMathTest.cs` is a throwaway smoke test. Delete it or move real code into `Assets/_Project/`.
