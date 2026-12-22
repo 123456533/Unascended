@@ -126,10 +126,19 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Readout cost line now also shows the icicle length: "Click cost 40.0 flux   Icicle 10.00 m".
   - Tests: EditMode 192 to 250. New: `IcicleMesherTests` (26), `IcicleFlightTests` (14), `IcicleProjectilesTests` (7), validator tests (+9), controls tests (+2), scene test checks the material link. Also checked by hand: flipping the back end's triangles made 7 mesh tests fail (exit 8). That check showed the volume test could not see a flipped back end (measured from the origin, which lies in the back end's plane); it now measures from a point off the shape and fails on a flipped back end.
 
-## Work stopped here (2026-12-21, end of Step 2 slice 3b build, before the owner's Play check)
+- Step 2 slice 3b closed (2026-12-21): the owner ran the Play check and reported that everything was good. Checked: the icicle grows during the cast, follows the cursor while growing, flies toward the cursor and passes through the tower, disappears after about 3 s, its size matches the power, and earlier slices still work with no Console errors. The owner raised no problem with the colour, the glow or the icicle covering the view at high power, so the 2 m spawn distance stays. After the check, with Unity closed: EditMode 250 of 250 passed, and opening the project in the Editor changed no files.
+
+## Work stopped here (2026-12-21, end of Step 2 slice 3b, closed)
+Step 2 slices 1, 2a, 2b, 3a and 3b are done, committed and checked by the owner in Play mode. EditMode: 250 of 250 passed. The scene now has the full placeholder cast: scroll sets power, a click starts a timed cast that drains flux, a pale blue glowing icicle grows 2 m along the cursor line, then flies toward the cursor at 40 m/s and disappears after 3 s. It passes through the tower: nothing detects hits yet.
+
+Next: Step 2 slice 4 in a fresh session: impact detection and the `Hit` record (position, direction, power tier, random seed; see `baseline-test.md`). The approved Step 2 plan expected it to split into 4a (colliders) and 4b (hit record). Before building, propose slice 4's plan and size and wait for the owner's approval. Questions likely to need the owner: one collider per slab or one for the whole tower, what the icicle does on impact for now (disappear, or a placeholder shatter), and how the seed is made.
+
+Not measured yet: frame rate, memory and draw calls (not needed until fracture).
+
+Earlier note (end of slice 3b build, before the owner's Play check), kept for the record:
 Step 2 slices 1, 2a, 2b and 3a are done and closed. Slice 3b is built and committed in two parts: EditMode 250 of 250 passed. Not checked: nothing run in Play mode; nobody has seen the icicle grow or fly, its colour or glow, or the frame rate with several icicles flying.
 
-Next: the owner's Play check for 3b, then close 3b. Then slice 4 (impact detection and the `Hit` record).
+Next (done since): the owner's Play check for 3b, then close 3b. Then slice 4 (impact detection and the `Hit` record).
 
 Earlier note (end of Step 2 slice 3a, closed), kept for the record:
 Step 2 slices 1, 2a, 2b and 3a are done, committed and checked by the owner in Play mode. EditMode: 192 of 192 passed. The scene now has timed casts: a click starts a cast only if the whole cost fits, flux drains smoothly over the cast time with no refill, clicks during a cast are ignored, power is fixed at the click, and the readout shows "Ready" or "Casting N%". No icicle is drawn yet.
