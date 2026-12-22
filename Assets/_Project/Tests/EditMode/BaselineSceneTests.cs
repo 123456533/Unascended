@@ -1,0 +1,103 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using Unascended.Destruction;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Unascended.Tests
+{
+    /// <summary>
+    /// Checks the saved BaselineTest scene (Step 1, slice 4): it holds one TowerSpawner at the
+    /// origin with its data and materials linked, and the Main Camera sees the whole tower.
+    /// Opens the scene alongside the current one, never saves it, and closes it afterwards.
+    /// </summary>
+    public class BaselineSceneTests
+    {
+        private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
+        private const string TowerPath = "Assets/_Project/Data/Towers/BaselineTower.asset";
+        private const string SlabMaterialPath = "Assets/_Project/Art/Materials/StoneExterior.mat";
+        private const string FloorMaterialPath = "Assets/_Project/Art/Materials/FloorPlaceholder.mat";
+
+        private Scene scene;
+        private TowerSpawner spawner;
+
+        [SetUp]
+        public void SetUp()
+        {
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            var found = new List<TowerSpawner>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                found.AddRange(root.GetComponentsInChildren<TowerSpawner>(true));
+            }
+            Assert.That(found.Count, Is.EqualTo(1), "Expected exactly one TowerSpawner in " + ScenePath);
+            spawner = found[0];
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (spawner != null) spawner.Clear();
+            if (scene.IsValid()) EditorSceneManager.CloseScene(scene, true);
+        }
+
+        [Test]
+        public void SpawnerIsAtOriginWithDataAndMaterialsLinked()
+        {
+            Assert.That(spawner.transform.position, Is.EqualTo(Vector3.zero));
+
+            var so = new SerializedObject(spawner);
+            Assert.That(so.FindProperty("tower").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<TowerData>(TowerPath)), "Tower");
+            Assert.That(so.FindProperty("slabMaterial").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(SlabMaterialPath)), "Slab Material");
+            Assert.That(so.FindProperty("floorMaterial").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(FloorMaterialPath)), "Floor Material");
+            Assert.That(so.FindProperty("floorSize").vector2Value, Is.EqualTo(new Vector2(40f, 40f)), "Floor Size");
+            Assert.That(so.FindProperty("floorThickness").floatValue, Is.EqualTo(1f), "Floor Thickness");
+        }
+
+        [TestCase(16f / 9f)]
+        [TestCase(4f / 3f)]
+        public void MainCameraSeesTheWholeTower(float aspect)
+        {
+            Camera cam = FindMainCamera();
+            cam.aspect = aspect;
+            spawner.Spawn();
+
+            // Every corner of the box around all slab renderers must land inside the picture.
+            Bounds b = default;
+            bool first = true;
+            foreach (Renderer r in spawner.TowerRoot.GetComponentsInChildren<Renderer>())
+            {
+                if (first) { b = r.bounds; first = false; }
+                else b.Encapsulate(r.bounds);
+            }
+            Assert.That(first, Is.False, "Tower has no renderers");
+
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3(
+                    (i & 1) == 0 ? b.min.x : b.max.x,
+                    (i & 2) == 0 ? b.min.y : b.max.y,
+                    (i & 4) == 0 ? b.min.z : b.max.z);
+                Vector3 v = cam.WorldToViewportPoint(corner);
+                Assert.That(v.z, Is.GreaterThan(cam.nearClipPlane).And.LessThan(cam.farClipPlane), "Depth of " + corner);
+                Assert.That(v.x, Is.InRange(0f, 1f), "Left-right of " + corner);
+                Assert.That(v.y, Is.InRange(0f, 1f), "Up-down of " + corner);
+            }
+        }
+
+        private Camera FindMainCamera()
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.CompareTag("MainCamera") && root.TryGetComponent(out Camera cam)) return cam;
+            }
+            Assert.Fail("No Main Camera in " + ScenePath);
+            return null;
+        }
+    }
+}
