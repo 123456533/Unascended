@@ -128,6 +128,14 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 2 slice 3b closed (2026-12-21): the owner ran the Play check and reported that everything was good. Checked: the icicle grows during the cast, follows the cursor while growing, flies toward the cursor and passes through the tower, disappears after about 3 s, its size matches the power, and earlier slices still work with no Console errors. The owner raised no problem with the colour, the glow or the icicle covering the view at high power, so the 2 m spawn distance stays. After the check, with Unity closed: EditMode 250 of 250 passed, and opening the project in the Editor changed no files.
 
+- Slice 4 answers from the owner (2026-12-21):
+  - Colliders: one per slab, and one for the floor.
+  - On impact the icicle just disappears, and a tiny temporary debug marker appears at the hit point to help the Play check.
+  - Seed: a deterministic mix of the save seed and the hit's number, stored explicitly in the hit record. It must not depend on time, frame rate or physics randomness.
+  - Hit positions are stored relative to the tower (tower-local), not only in world coordinates.
+  - All commits pushed to GitHub (`origin/main` at `96b1001`, 18 commits sent; earlier commits had never been pushed).
+- Slice 4 split (4a colliders and impact, 4b hit record) proposed to the owner, not approved yet.
+
 ## Work stopped here (2026-12-21, end of Step 2 slice 3b, closed)
 Step 2 slices 1, 2a, 2b, 3a and 3b are done, committed and checked by the owner in Play mode. EditMode: 250 of 250 passed. The scene now has the full placeholder cast: scroll sets power, a click starts a timed cast that drains flux, a pale blue glowing icicle grows 2 m along the cursor line, then flies toward the cursor at 40 m/s and disappears after 3 s. It passes through the tower: nothing detects hits yet.
 
