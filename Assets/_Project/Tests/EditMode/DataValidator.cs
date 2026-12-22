@@ -144,6 +144,13 @@ namespace Unascended.Tests
                     CheckAtLeast(icicle.CastTimeForPower(1f), "cast time at power 1", label, problems);
                     break;
 
+                case BaselineCasterData caster:
+                    if (!PowerSelector.TryGetNotchesPerUnit(caster.PowerStepPerNotch, out _))
+                        problems.Add($"{label}: power step per notch is {caster.PowerStepPerNotch}, it must be above 0, " +
+                                     "at most 1, and divide 1 evenly (for example 0.05, 0.1 or 0.25).");
+                    CheckAbove(caster.ScrollUnitsPerNotch, 0f, "scroll units per notch", label, problems);
+                    break;
+
                 default:
                     problems.Add($"{label}: type {asset.GetType().Name} has no checks in DataValidator. Add them.");
                     break;

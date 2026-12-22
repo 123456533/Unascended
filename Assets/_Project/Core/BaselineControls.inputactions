@@ -1,0 +1,54 @@
+{
+    "name": "BaselineControls",
+    "maps": [
+        {
+            "name": "Baseline",
+            "id": "6f3d2a51-8c1e-4b7a-9d42-1e5f0c8a7b31",
+            "actions": [
+                {
+                    "name": "Power",
+                    "type": "Value",
+                    "id": "a2c4e6f8-1b3d-4f5a-8c7e-9d0b2a4c6e81",
+                    "expectedControlType": "Axis",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Cast",
+                    "type": "Button",
+                    "id": "b3d5f7a9-2c4e-4a6b-9d8f-0e1c3b5d7f92",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "c4e6a8b0-3d5f-4b7c-8e9a-1f2d4c6e8a03",
+                    "path": "<Mouse>/scroll/y",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Power",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d5f7b9c1-4e6a-4c8d-9f0b-2a3e5d7f9b14",
+                    "path": "<Mouse>/leftButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Cast",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

@@ -1,0 +1,67 @@
+using NUnit.Framework;
+using Unascended.Magic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Unascended.Tests
+{
+    /// <summary>
+    /// Checks the baseline controls file (Step 2, slice 1). Uses the Input System's own test helper
+    /// (InputTestFixture), which swaps in a clean, fake input setup for each test and restores the
+    /// real one afterwards, so a simulated mouse can "scroll" without anyone touching the hardware.
+    /// </summary>
+    public class BaselineControlsTests : InputTestFixture
+    {
+        private const string ControlsPath = "Assets/_Project/Core/BaselineControls.inputactions";
+
+        private static InputActionAsset LoadControls()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
+            Assert.IsNotNull(asset, "Could not load " + ControlsPath);
+            return asset;
+        }
+
+        [Test]
+        public void PowerIsOnTheScrollWheelAndCastOnLeftClick()
+        {
+            InputActionMap map = LoadControls().FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true);
+
+            InputAction powerAction = map.FindAction(BaselineCaster.PowerActionName, throwIfNotFound: true);
+            Assert.AreEqual(1, powerAction.bindings.Count, "Power bindings");
+            Assert.AreEqual("<Mouse>/scroll/y", powerAction.bindings[0].path);
+
+            InputAction castAction = map.FindAction("Cast", throwIfNotFound: true);
+            Assert.AreEqual(InputActionType.Button, castAction.type);
+            Assert.AreEqual(1, castAction.bindings.Count, "Cast bindings");
+            Assert.AreEqual("<Mouse>/leftButton", castAction.bindings[0].path);
+        }
+
+        [TestCase(1f, 1, 0.05f)]
+        [TestCase(-1f, 0, 0f)]   // already at 0, cannot go lower
+        [TestCase(3f, 3, 0.15f)] // several clicks in one frame
+        public void ScrollingAFakeMouseMovesPower(float wheel, int expectedNotches, float expectedPower)
+        {
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            // A copy, so enabling actions here never touches the real file.
+            InputActionAsset controls = Object.Instantiate(LoadControls());
+            try
+            {
+                InputAction powerAction = controls.FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true)
+                    .FindAction(BaselineCaster.PowerActionName, throwIfNotFound: true);
+                powerAction.Enable();
+
+                var selector = new PowerSelector(0.05f, 1f);
+                Set(mouse.scroll, new Vector2(0f, wheel));
+
+                Assert.AreEqual(wheel, powerAction.ReadValue<float>(), 1e-6f, "Action reads the wheel");
+                Assert.AreEqual(expectedNotches, selector.AddScroll(powerAction.ReadValue<float>()));
+                Assert.AreEqual(expectedPower, selector.Power, 1e-6f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(controls);
+            }
+        }
+    }
+}

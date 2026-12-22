@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Unascended.Destruction;
+using Unascended.Magic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace Unascended.Tests
@@ -19,6 +21,9 @@ namespace Unascended.Tests
         private const string TowerPath = "Assets/_Project/Data/Towers/BaselineTower.asset";
         private const string SlabMaterialPath = "Assets/_Project/Art/Materials/StoneExterior.mat";
         private const string FloorMaterialPath = "Assets/_Project/Art/Materials/FloorPlaceholder.mat";
+        private const string ControlsPath = "Assets/_Project/Core/BaselineControls.inputactions";
+        private const string CasterPath = "Assets/_Project/Data/Caster/BaselineCaster.asset";
+        private const string TiersPath = "Assets/_Project/Data/Tiers/PowerTiers.asset";
 
         private Scene scene;
         private TowerSpawner spawner;
@@ -88,6 +93,26 @@ namespace Unascended.Tests
                 Assert.That(v.x, Is.InRange(0f, 1f), "Left-right of " + corner);
                 Assert.That(v.y, Is.InRange(0f, 1f), "Up-down of " + corner);
             }
+        }
+
+        [Test]
+        public void SceneHasOneCasterWithControlsDataAndTiersLinked()
+        {
+            var found = new List<BaselineCaster>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                found.AddRange(root.GetComponentsInChildren<BaselineCaster>(true));
+            }
+            Assert.That(found.Count, Is.EqualTo(1), "Expected exactly one BaselineCaster in " + ScenePath);
+            Assert.That(found[0].enabled && found[0].gameObject.activeSelf, Is.True, "Caster is switched on");
+
+            var so = new SerializedObject(found[0]);
+            Assert.That(so.FindProperty("controls").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath)), "Controls");
+            Assert.That(so.FindProperty("caster").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<BaselineCasterData>(CasterPath)), "Caster");
+            Assert.That(so.FindProperty("tiers").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<PowerTierTable>(TiersPath)), "Tiers");
         }
 
         private Camera FindMainCamera()

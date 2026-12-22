@@ -45,6 +45,7 @@ namespace Unascended.Tests
                 DataValidator.DataFolder + "/Spells/Icicle.asset",
                 DataValidator.DataFolder + "/Budgets/BaselineBudgets.asset",
                 DataValidator.DataFolder + "/Towers/BaselineTower.asset",
+                DataValidator.DataFolder + "/Caster/BaselineCaster.asset",
             }, found);
         }
 
@@ -131,6 +132,25 @@ namespace Unascended.Tests
             var problems = ValidateEdited<IcicleSpellData>("lengthAtMinPower", p => p.floatValue = 0f);
             Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
             StringAssert.Contains("icicle length at power 0", problems[0]);
+        }
+
+        [TestCase(0.3f)]   // does not divide 1 evenly
+        [TestCase(0f)]
+        [TestCase(-0.05f)]
+        [TestCase(1.5f)]
+        public void CasterPowerStepThatCannotReachOneIsCaught(float step)
+        {
+            var problems = ValidateEdited<BaselineCasterData>("powerStepPerNotch", p => p.floatValue = step);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("power step per notch", problems[0]);
+        }
+
+        [Test]
+        public void CasterScrollUnitsOfZeroIsCaught()
+        {
+            var problems = ValidateEdited<BaselineCasterData>("scrollUnitsPerNotch", p => p.floatValue = 0f);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("scroll units per notch is 0", problems[0]);
         }
 
         [Test]

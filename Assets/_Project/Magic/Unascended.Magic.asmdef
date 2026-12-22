@@ -1,7 +1,10 @@
 {
     "name": "Unascended.Magic",
     "rootNamespace": "Unascended.Magic",
-    "references": [],
+    "references": [
+        "Unascended.Destruction",
+        "Unity.InputSystem"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

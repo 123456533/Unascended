@@ -6,7 +6,9 @@
         "UnityEditor.TestRunner",
         "Unascended.Destruction",
         "Unascended.Magic",
-        "Unity.Collections"
+        "Unity.Collections",
+        "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework"
     ],
     "includePlatforms": [
         "Editor"
