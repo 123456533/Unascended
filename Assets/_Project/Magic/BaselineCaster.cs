@@ -8,10 +8,12 @@ namespace Unascended.Magic
     /// <summary>
     /// The baseline test's player caster (docs/design/baseline-test.md, Step 2).
     /// Slice 1: the scroll wheel sets power through the BaselineControls file.
-    /// Slice 2b: a placeholder flux bar (lower left) that refills over time, left click spends the
-    /// Icicle's flux cost at the current power (no projectile yet; with too little flux nothing
-    /// happens), and debug keys: [ and ] step mastery, R refills flux. Power is capped by the
-    /// lower of mastery and the flux bar's capacity. The rules live in BaselineCasterState.
+    /// Slice 2b: a placeholder flux bar (lower left) that refills over time, and debug keys:
+    /// [ and ] step mastery, R refills flux. Power is capped by the lower of mastery and the
+    /// flux bar's capacity.
+    /// Slice 3a: left click starts a cast (only if the whole cost fits and no cast is growing).
+    /// Flux drains smoothly over the cast time, the bar does not refill meanwhile, and the readout
+    /// shows "Casting 45%". No icicle is drawn yet (slice 3b). The rules live in BaselineCasterState.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -44,6 +46,7 @@ namespace Unascended.Magic
         private InputAction refillAction;
 
         private string readout = "";
+        private int shownCastPercent = -1;
         private string fluxLabel = "";
         private int shownFluxWhole = -1;
         private GUIStyle readoutStyle;
@@ -81,6 +84,7 @@ namespace Unascended.Magic
 
         private void Update()
         {
+            // Refill when idle, drain while casting. The return value (cast finished) is for slice 3b.
             state.Tick(Time.deltaTime);
 
             bool changed = false;
@@ -91,8 +95,11 @@ namespace Unascended.Magic
             // Scroll is a "delta" control: this is how far the wheel moved since last frame.
             if (state.Selector.AddScroll(powerAction.ReadValue<float>()) != 0) changed = true;
 
-            // A click with too little flux does nothing (TryCast spends nothing and returns false).
-            if (castAction.WasPressedThisFrame()) state.TryCast();
+            // A click while casting, or with less flux than the whole cost, does nothing.
+            if (castAction.WasPressedThisFrame()) state.TryStartCast();
+
+            // The cast line changes during a cast; rebuild text only when the whole percent changes.
+            if (CastPercent(state) != shownCastPercent) changed = true;
 
             if (changed) RefreshReadout();
         }
@@ -117,7 +124,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 440f, 140f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 440f, 168f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -147,9 +154,11 @@ namespace Unascended.Magic
 
         private void RefreshReadout()
         {
+            shownCastPercent = CastPercent(state);
             readout = Describe(state.Power, tiers.TierForPower(state.Power), tiers.TierCount) + "\n" +
                       DescribeMastery(state.Mastery, state.Cap) + "\n" +
-                      string.Format(CultureInfo.InvariantCulture, "Click cost {0:0.0} flux", state.CurrentCost) +
+                      string.Format(CultureInfo.InvariantCulture, "Click cost {0:0.0} flux", state.CurrentCost) + "\n" +
+                      DescribeCast(shownCastPercent) +
                       "\nScroll: power   [ ]: mastery   R: refill";
         }
 
@@ -158,6 +167,22 @@ namespace Unascended.Magic
         {
             return string.Format(CultureInfo.InvariantCulture, "Power {0:0.00}  (tier {1} of {2})",
                 power, tier, tierCount);
+        }
+
+        /// <summary>Whole percent of the growing cast (0-100), or -1 when not casting.</summary>
+        public static int CastPercent(BaselineCasterState s)
+        {
+            if (!s.IsCasting) return -1;
+            int percent = (int)(s.CastProgress * 100f);
+            return percent > 100 ? 100 : percent;
+        }
+
+        /// <summary>The readout's cast line: "Casting 45%" for 45, or "Ready" for -1 (not casting).</summary>
+        public static string DescribeCast(int castPercent)
+        {
+            return castPercent < 0
+                ? "Ready"
+                : string.Format(CultureInfo.InvariantCulture, "Casting {0}%", castPercent);
         }
 
         /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>

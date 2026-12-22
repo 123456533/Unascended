@@ -97,11 +97,26 @@ Newest at the bottom. Add the date, the decision and the reason.
   - The icicle grows 2 m in front of the camera, back end fixed, tip growing toward the aim (placeholder, in data).
   - Shape: base width 1/8 of the length, 6 sides tapering to a point (placeholder, in data).
   - Colour: pale ice blue with a soft glow (emissive), to match the art reference's glowing magic (placeholder).
+- Refill during casting re-confirmed (2026-12-21, start of slice 3a): the owner's slice 3a request repeated the earlier suggestion "keeps refilling during a cast"; asked, the owner confirmed the recorded change: refill pauses while a cast grows.
 
-## Work stopped here (2026-12-21, end of Step 2 slice 2b, closed)
+- Slice 3a built (2026-12-21), with these code choices (not game rules):
+  - All in `BaselineCasterState` (no new class): `TryStartCast` replaces `TryCast`. It refuses (changes nothing) if a cast is growing or `Flux.CanAfford(cost)` is false, and otherwise fixes power (`CastPower`), cost and cast time at the click. No flux is spent at the click.
+  - `Tick(seconds)` now returns a bool: true on the frame the cast finishes (for slice 3b to fire the icicle). When not casting it refills; while casting it drains to cost x (elapsed / cast time), using exactly the cost on the last frame. A frame longer than the rest of the cast finishes it with exactly the cost and no refill in that frame (the leftover time is not refilled). A cast time of 0 finishes on the next Tick. Bad frame time (negative, NaN, infinite) throws.
+  - Drain takes at most what is left in the bar, to absorb float rounding. Rounding over many 60 fps frames can leave the bar about 0.00001 off the exact value; this can only matter for a click whose cost equals the flux left to the last decimal.
+  - The debug `R` key still works during a cast: it fills the bar and the cast drains the rest of its cost.
+  - Readout: a fifth line, "Ready" or "Casting 45%" (whole percent, rounded down). The text is rebuilt only when the percent changes. Readout box height 140 to 168 pixels.
+  - The scene file was not edited: the caster already links everything 3a needs (controls, caster data, tiers, Icicle), so only the script's code changed.
+  - Tests: `BaselineCasterStateTests` rewritten from 10 to 24 (the old click tests now run a whole cast). Also checked by hand: turning refill back on during casts made 11 of them fail (exit 8); restoring the rule made all 192 pass.
+
+## Work stopped here (2026-12-21, Step 2 slice 3a built, waiting for the owner's Play check)
+Step 2 slices 1, 2a and 2b are closed. Slice 3a is built and committed: EditMode 192 of 192 passed (178 before). Not checked: nothing run in Play mode yet; nobody has seen the "Casting" line or the smooth drain.
+
+Next: the owner's Play check for 3a, then close 3a, then build 3b (the icicle mesh grows in front of the camera, fires toward the cursor at 40 m/s, disappears after 3 s).
+
+Earlier note (end of slice 2b, closed), kept for the record:
 Step 2 slices 1, 2a and 2b are done, committed and checked by the owner in Play mode. EditMode: 178 of 178 passed. The scene now has the flux bar, left click spending flux (no projectile), mastery keys and the power cap from mastery and flux.
 
-Next: build Step 2 slice 3a in a fresh session (plan and all its values approved, see the entries above). 3a: click starts a cast only if the whole cost fits; flux drains smoothly over the cast time; no refill and no new cast while casting; power locked at the click; readout shows cast progress; no icicle drawn. Plain C# rules with tests first, then the scene, then the owner's Play check. Then 3b.
+Next (done since): build Step 2 slice 3a in a fresh session (plan and all its values approved, see the entries above). 3a: click starts a cast only if the whole cost fits; flux drains smoothly over the cast time; no refill and no new cast while casting; power locked at the click; readout shows cast progress; no icicle drawn. Plain C# rules with tests first, then the scene, then the owner's Play check. Then 3b.
 
 Not measured yet: frame rate, memory and draw calls with the new GUI (not needed until fracture).
 
