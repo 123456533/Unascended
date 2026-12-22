@@ -153,6 +153,17 @@ namespace Unascended.Tests
             StringAssert.Contains("scroll units per notch is 0", problems[0]);
         }
 
+        [TestCase("fluxCapacity", 0f, "flux capacity is 0")]
+        [TestCase("fluxRefillPerSecond", -1f, "flux refill per second is -1")]
+        [TestCase("startingMastery", -1f, "starting mastery is -1")]
+        [TestCase("masteryStep", 0f, "mastery step is 0")]
+        public void CasterBadFluxOrMasteryValueIsCaught(string field, float value, string expected)
+        {
+            var problems = ValidateEdited<BaselineCasterData>(field, p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
         [Test]
         public void TowerWithNoMaterialIsCaught()
         {

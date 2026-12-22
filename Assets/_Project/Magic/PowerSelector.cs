@@ -4,15 +4,17 @@ using UnityEngine;
 namespace Unascended.Magic
 {
     /// <summary>
-    /// Turns scroll wheel movement into a spell power from 0 to 1 (magic.md: "the scroll wheel
-    /// sets how powerful a cast is"). Plain C#, no Unity objects, so it can be tested directly.
+    /// Turns scroll wheel movement into a spell power from 0 up to a cap (magic.md: "the scroll
+    /// wheel sets how powerful a cast is"). The cap starts at 1 and can be set above 1.
+    /// Plain C#, no Unity objects, so it can be tested directly.
     ///
     /// Power is stored as a whole number of notches, and power = notches / notchesPerUnit.
     /// With a step of 0.05 there are 20 notches from 0 to 1, and notch 5 is exactly 0.25.
     /// Counting whole notches keeps tier boundaries exact instead of drifting by adding
     /// 0.05 again and again.
     ///
-    /// A cap (later set from mastery) limits how high power can go. Power starts at 0.
+    /// A cap limits how high power can go: the lower of the mastery limit and the flux limit
+    /// (see PowerLimit). Power starts at 0 and the cap starts at 1.
     /// </summary>
     public sealed class PowerSelector
     {
@@ -24,6 +26,12 @@ namespace Unascended.Magic
         /// so a wheel that reports 0.999 for one click still moves power by one step.
         /// </summary>
         public const float NotchTolerance = 0.01f;
+
+        /// <summary>
+        /// Highest cap in notches. Only there so a huge cap cannot overflow the notch count;
+        /// at a step of 0.05 it is power 50,000,000, far above anything reachable.
+        /// </summary>
+        public const int MaxNotches = 1_000_000_000;
 
         private readonly int notchesPerUnit;
         private readonly float scrollUnitsPerNotch;
@@ -53,7 +61,7 @@ namespace Unascended.Magic
         /// <summary>Highest power currently allowed, rounded down to a whole notch.</summary>
         public float Cap => (float)maxNotch / notchesPerUnit;
 
-        /// <summary>Current power as a notch count (0 to NotchesPerUnit).</summary>
+        /// <summary>Current power as a notch count (0 to the cap's notch count).</summary>
         public int Notch => notch;
 
         /// <summary>Notches from power 0 to power 1 (20 for a step of 0.05).</summary>
@@ -108,15 +116,18 @@ namespace Unascended.Magic
         }
 
         /// <summary>
-        /// Sets the highest allowed power (clamped to 0-1, rounded down to a whole notch).
+        /// Sets the highest allowed power, rounded down to a whole notch. There is no top limit
+        /// (power can go above 1, owner decision 2026-12-21); a cap below 0 counts as 0, and a
+        /// cap beyond MaxNotches (including infinity) counts as MaxNotches.
         /// If power is above the new cap, it drops to the cap. NaN throws.
         /// </summary>
         public void SetCap(float cap)
         {
             if (float.IsNaN(cap))
                 throw new ArgumentException("Power cap is NaN.", nameof(cap));
-            cap = Mathf.Clamp01(cap);
-            maxNotch = (int)Mathf.Floor(cap * notchesPerUnit + WholeNumberTolerance);
+            // double, so a huge cap cannot overflow before it is limited.
+            double notches = Math.Floor((double)Math.Max(0f, cap) * notchesPerUnit + WholeNumberTolerance);
+            maxNotch = (int)Math.Min(MaxNotches, notches);
             if (notch > maxNotch)
                 notch = maxNotch;
         }

@@ -14,3 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   powerStepPerNotch: 0.05
   scrollUnitsPerNotch: 1
+  fluxCapacity: 100
+  fluxRefillPerSecond: 10
+  startingMastery: 1
+  masteryStep: 0.25

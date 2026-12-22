@@ -149,6 +149,10 @@ namespace Unascended.Tests
                         problems.Add($"{label}: power step per notch is {caster.PowerStepPerNotch}, it must be above 0, " +
                                      "at most 1, and divide 1 evenly (for example 0.05, 0.1 or 0.25).");
                     CheckAbove(caster.ScrollUnitsPerNotch, 0f, "scroll units per notch", label, problems);
+                    CheckAbove(caster.FluxCapacity, 0f, "flux capacity", label, problems);
+                    CheckAtLeast(caster.FluxRefillPerSecond, "flux refill per second", label, problems);
+                    CheckAtLeast(caster.StartingMastery, "starting mastery", label, problems);
+                    CheckAbove(caster.MasteryStep, 0f, "mastery step", label, problems);
                     break;
 
                 default:

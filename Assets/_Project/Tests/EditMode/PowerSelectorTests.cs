@@ -7,8 +7,8 @@ using UnityEditor;
 namespace Unascended.Tests
 {
     /// <summary>
-    /// Checks PowerSelector (Step 2, slice 1): scroll notches move power from 0 to 1 in exact
-    /// steps, stop at 0 and at the cap, and land on the right power tier.
+    /// Checks PowerSelector (Step 2, slices 1 and 2a): scroll notches move power in exact steps,
+    /// stop at 0 and at the cap (1 at the start, higher caps allowed), and land on the right tier.
     /// </summary>
     public class PowerSelectorTests
     {
@@ -63,12 +63,57 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void StopsAtOne()
+        public void StopsAtTheStartingCapOfOne()
         {
             var selector = MakeSelector();
             for (int i = 0; i < 25; i++) selector.AddScroll(1f);
             Assert.AreEqual(1f, selector.Power);
-            Assert.AreEqual(0, selector.AddScroll(1f), "Scrolling past the top moves nothing");
+            Assert.AreEqual(0, selector.AddScroll(1f), "Scrolling past the cap moves nothing");
+        }
+
+        // Owner decision 2026-12-21: power can go above 1, limited only by the cap.
+        [Test]
+        public void CapAboveOneLetsPowerGoPastOneAndStopsAtTheCap()
+        {
+            var selector = MakeSelector();
+            selector.SetCap(2f);
+            Assert.AreEqual(2f, selector.Cap);
+            Assert.AreEqual(40, selector.AddScroll(45f), "Only 40 notches fit under a cap of 2");
+            Assert.AreEqual(2f, selector.Power, 0f, "Must be exact, not just close");
+            Assert.AreEqual(0, selector.AddScroll(1f), "Scrolling past the cap moves nothing");
+        }
+
+        [Test]
+        public void PowerAboveOneIsStillTierFour()
+        {
+            var tiers = AssetDatabase.LoadAssetAtPath<PowerTierTable>(TiersPath);
+            Assert.IsNotNull(tiers);
+            var selector = MakeSelector();
+            selector.SetCap(3f);
+            selector.AddScroll(51f); // power 2.55
+            Assert.AreEqual(2.55f, selector.Power, 1e-6f);
+            Assert.AreEqual(4, tiers.TierForPower(selector.Power));
+        }
+
+        [Test]
+        public void HugeOrInfiniteCapDoesNotOverflow()
+        {
+            var selector = MakeSelector();
+            selector.SetCap(float.PositiveInfinity);
+            Assert.AreEqual((float)PowerSelector.MaxNotches / 20, selector.Cap);
+            selector.SetCap(float.MaxValue);
+            Assert.AreEqual((float)PowerSelector.MaxNotches / 20, selector.Cap);
+            Assert.AreEqual(PowerSelector.MaxNotches, selector.StepNotches(int.MaxValue), "Huge step stops at the cap");
+        }
+
+        [Test]
+        public void NegativeCapCountsAsZero()
+        {
+            var selector = MakeSelector();
+            selector.AddScroll(3f);
+            selector.SetCap(-1f);
+            Assert.AreEqual(0f, selector.Cap);
+            Assert.AreEqual(0f, selector.Power);
         }
 
         [Test]
@@ -183,6 +228,11 @@ namespace Unascended.Tests
             Assert.IsNotNull(caster, "Could not load " + CasterPath);
             Assert.AreEqual(0.05f, caster.PowerStepPerNotch, "Owner decision: 0.05 per notch");
             Assert.AreEqual(1f, caster.ScrollUnitsPerNotch);
+            // Slice 2 placeholders approved by the owner (2026-12-21).
+            Assert.AreEqual(100f, caster.FluxCapacity);
+            Assert.AreEqual(10f, caster.FluxRefillPerSecond);
+            Assert.AreEqual(1f, caster.StartingMastery);
+            Assert.AreEqual(0.25f, caster.MasteryStep);
         }
 
         [Test]

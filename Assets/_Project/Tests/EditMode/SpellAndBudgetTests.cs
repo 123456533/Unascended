@@ -50,11 +50,35 @@ namespace Unascended.Tests
             Assert.Greater(icicle.CastTimeForPower(0.5f), icicle.CastTimeForPower(0f));
         }
 
-        [TestCase(-0.5f, 0.2f)]
-        [TestCase(1.5f, 10f)]
-        public void PowerOutsideZeroToOneIsClamped(float power, float expectedLength)
+        [Test]
+        public void PowerBelowZeroCountsAsZero()
+        {
+            Assert.AreEqual(0.2f, Load<IcicleSpellData>(IciclePath).LengthForPower(-0.5f), Tolerance);
+        }
+
+        // Owner decision 2026-12-21: above power 1, size, cost and cast time keep the same straight line.
+        [TestCase(1.5f, 14.9f)]
+        [TestCase(2f, 19.8f)]
+        [TestCase(2.55f, 25.19f)]
+        public void IcicleKeepsGrowingAbovePowerOne(float power, float expectedLength)
         {
             Assert.AreEqual(expectedLength, Load<IcicleSpellData>(IciclePath).LengthForPower(power), Tolerance);
+        }
+
+        [Test]
+        public void PowerTwoGivesTheWorkedExample()
+        {
+            var icicle = Load<IcicleSpellData>(IciclePath);
+            Assert.AreEqual(19.8f, icicle.LengthForPower(2f), Tolerance, "length in metres");
+            Assert.AreEqual(78f, icicle.FluxCostForPower(2f), Tolerance, "flux cost");
+            Assert.AreEqual(0.75f, icicle.CastTimeForPower(2f), Tolerance, "cast time in seconds");
+        }
+
+        [Test]
+        public void InfinitePowerThrows()
+        {
+            var icicle = Load<IcicleSpellData>(IciclePath);
+            Assert.Throws<ArgumentException>(() => icicle.LengthForPower(float.PositiveInfinity));
         }
 
         [Test]
