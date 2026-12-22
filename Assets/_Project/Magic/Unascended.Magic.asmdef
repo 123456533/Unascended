@@ -3,6 +3,7 @@
     "rootNamespace": "Unascended.Magic",
     "references": [
         "Unascended.Destruction",
+        "Unity.Collections",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

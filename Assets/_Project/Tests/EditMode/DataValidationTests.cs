@@ -134,6 +134,42 @@ namespace Unascended.Tests
             StringAssert.Contains("icicle length at power 0", problems[0]);
         }
 
+        [TestCase("flightSpeed", 0f, "icicle flight speed is 0")]
+        [TestCase("lifetimeSeconds", 0f, "icicle lifetime is 0")]
+        [TestCase("lifetimeSeconds", -3f, "icicle lifetime is -3")]
+        [TestCase("spawnDistance", -1f, "icicle spawn distance is -1")]
+        [TestCase("baseWidthPerLength", 0f, "icicle base width per length is 0")]
+        [TestCase("flightSpeed", float.PositiveInfinity, "must be finite")]
+        public void IcicleBadFlightOrShapeValueIsCaught(string field, float value, string expected)
+        {
+            var problems = ValidateEdited<IcicleSpellData>(field, p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
+        [TestCase(2)]
+        [TestCase(0)]
+        public void IcicleWithTooFewSidesIsCaught(int sides)
+        {
+            var problems = ValidateEdited<IcicleSpellData>("sides", p => p.intValue = sides);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains($"icicle has {sides} sides", problems[0]);
+        }
+
+        [Test]
+        public void IcicleHasTheAgreedShapeAndFlightValues()
+        {
+            // Owner decisions 2026-12-21 (docs/decisions.md): 6 sides, base width 1/8 of the length,
+            // back end 2 m in front of the camera, 40 m/s, gone after 3 s.
+            var icicle = AssetDatabase.LoadAssetAtPath<IcicleSpellData>(DataValidator.DataFolder + "/Spells/Icicle.asset");
+            Assert.IsNotNull(icicle);
+            Assert.AreEqual(6, icicle.Sides);
+            Assert.AreEqual(0.125f, icicle.BaseWidthPerLength);
+            Assert.AreEqual(2f, icicle.SpawnDistance);
+            Assert.AreEqual(40f, icicle.FlightSpeed);
+            Assert.AreEqual(3f, icicle.LifetimeSeconds);
+        }
+
         [TestCase(0.3f)]   // does not divide 1 evenly
         [TestCase(0f)]
         [TestCase(-0.05f)]

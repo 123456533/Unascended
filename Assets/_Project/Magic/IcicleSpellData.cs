@@ -37,6 +37,35 @@ namespace Unascended.Magic
         [Min(0f)]
         [SerializeField] private float castTimeAtMaxPower = 0.5f;
 
+        [Header("Shape (slice 3b, owner decision 2026-12-21, placeholder)")]
+        [Tooltip("Number of flat sides around the icicle. 6 = hexagonal.")]
+        [Min(3)]
+        [SerializeField] private int sides = 6;
+
+        [Tooltip("Width of the icicle's back end, measured corner to corner, as a fraction of its length. " +
+                 "0.125 = one eighth. It tapers from there to a point at the tip.")]
+        [Min(0.001f)]
+        [SerializeField] private float baseWidthPerLength = 0.125f;
+
+        [Header("Spawn and flight (slice 3b, owner decisions 2026-12-21, placeholders)")]
+        [Tooltip("Metres in front of the camera, along the aim, where the icicle's back end sits while it grows.")]
+        [Min(0f)]
+        [SerializeField] private float spawnDistance = 2f;
+
+        [Tooltip("Flight speed in metres per second. Straight line, no drop.")]
+        [Min(0.01f)]
+        [SerializeField] private float flightSpeed = 40f;
+
+        [Tooltip("Seconds a flying icicle lasts before it disappears (if it hits nothing).")]
+        [Min(0.01f)]
+        [SerializeField] private float lifetimeSeconds = 3f;
+
+        public int Sides => sides;
+        public float BaseWidthPerLength => baseWidthPerLength;
+        public float SpawnDistance => spawnDistance;
+        public float FlightSpeed => flightSpeed;
+        public float LifetimeSeconds => lifetimeSeconds;
+
         public float LengthForPower(float power) => Blend(lengthAtMinPower, lengthAtMaxPower, power);
         public float FluxCostForPower(float power) => Blend(fluxCostAtMinPower, fluxCostAtMaxPower, power);
         public float CastTimeForPower(float power) => Blend(castTimeAtMinPower, castTimeAtMaxPower, power);

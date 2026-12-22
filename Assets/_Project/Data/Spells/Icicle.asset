@@ -18,3 +18,8 @@ MonoBehaviour:
   fluxCostAtMaxPower: 40
   castTimeAtMinPower: 0.25
   castTimeAtMaxPower: 0.5
+  sides: 6
+  baseWidthPerLength: 0.125
+  spawnDistance: 2
+  flightSpeed: 40
+  lifetimeSeconds: 3

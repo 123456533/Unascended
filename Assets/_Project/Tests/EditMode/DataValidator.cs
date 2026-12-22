@@ -142,6 +142,16 @@ namespace Unascended.Tests
                     CheckAtLeast(icicle.FluxCostForPower(1f), "flux cost at power 1", label, problems);
                     CheckAtLeast(icicle.CastTimeForPower(0f), "cast time at power 0", label, problems);
                     CheckAtLeast(icicle.CastTimeForPower(1f), "cast time at power 1", label, problems);
+                    if (icicle.Sides < IcicleMesher.MinSides)
+                        problems.Add($"{label}: icicle has {icicle.Sides} sides, it needs at least {IcicleMesher.MinSides}.");
+                    CheckAbove(icicle.BaseWidthPerLength, 0f, "icicle base width per length", label, problems);
+                    CheckAtLeast(icicle.SpawnDistance, "icicle spawn distance", label, problems);
+                    CheckAbove(icicle.FlightSpeed, 0f, "icicle flight speed", label, problems);
+                    CheckAbove(icicle.LifetimeSeconds, 0f, "icicle lifetime", label, problems);
+                    // A finite check too, because "above 0" lets infinity through.
+                    if (float.IsInfinity(icicle.FlightSpeed) || float.IsInfinity(icicle.LifetimeSeconds) ||
+                        float.IsInfinity(icicle.SpawnDistance) || float.IsInfinity(icicle.BaseWidthPerLength))
+                        problems.Add($"{label}: icicle shape, spawn and flight values must be finite numbers.");
                     break;
 
                 case BaselineCasterData caster:
