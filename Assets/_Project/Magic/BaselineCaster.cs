@@ -7,14 +7,21 @@ namespace Unascended.Magic
 {
     /// <summary>
     /// The baseline test's player caster (docs/design/baseline-test.md, Step 2).
-    /// Slice 1: reads the scroll wheel through the BaselineControls file, turns it into a power
-    /// from 0 to 1 with a PowerSelector, and shows power and power tier in a corner readout.
-    /// Casting, flux and mastery come in later slices. Test-only placeholder.
+    /// Slice 1: the scroll wheel sets power through the BaselineControls file.
+    /// Slice 2b: a placeholder flux bar (lower left) that refills over time, left click spends the
+    /// Icicle's flux cost at the current power (no projectile yet; with too little flux nothing
+    /// happens), and debug keys: [ and ] step mastery, R refills flux. Power is capped by the
+    /// lower of mastery and the flux bar's capacity. The rules live in BaselineCasterState.
+    /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
     {
         public const string ActionMapName = "Baseline";
         public const string PowerActionName = "Power";
+        public const string CastActionName = "Cast";
+        public const string MasteryDownActionName = "MasteryDown";
+        public const string MasteryUpActionName = "MasteryUp";
+        public const string RefillFluxActionName = "RefillFlux";
 
         [Tooltip("The baseline controls file (Assets/_Project/Core/BaselineControls.inputactions).")]
         [SerializeField] private InputActionAsset controls;
@@ -25,31 +32,46 @@ namespace Unascended.Magic
         [Tooltip("Power tier table (Data/Tiers/PowerTiers.asset).")]
         [SerializeField] private PowerTierTable tiers;
 
-        private PowerSelector power;
+        [Tooltip("The spell whose flux cost a click spends (Data/Spells/Icicle.asset).")]
+        [SerializeField] private IcicleSpellData spell;
+
+        private BaselineCasterState state;
         private InputActionMap actionMap;
         private InputAction powerAction;
-        private string readout = "";
-        private GUIStyle readoutStyle;
+        private InputAction castAction;
+        private InputAction masteryDownAction;
+        private InputAction masteryUpAction;
+        private InputAction refillAction;
 
-        /// <summary>Current power from 0 to 1. 0 before the scene starts.</summary>
-        public float Power => power != null ? power.Power : 0f;
+        private string readout = "";
+        private string fluxLabel = "";
+        private int shownFluxWhole = -1;
+        private GUIStyle readoutStyle;
+        private GUIStyle fluxLabelStyle;
+
+        /// <summary>Current power. 0 before the scene starts.</summary>
+        public float Power => state != null ? state.Power : 0f;
 
         /// <summary>Power tier for the current power (1 to the table's tier count).</summary>
         public int Tier => tiers != null ? tiers.TierForPower(Power) : 0;
 
         private void Awake()
         {
-            if (controls == null || caster == null || tiers == null)
+            if (controls == null || caster == null || tiers == null || spell == null)
             {
                 Debug.LogError($"{nameof(BaselineCaster)} on '{name}' is missing a link " +
-                               "(Controls, Caster or Tiers). It is turned off.", this);
+                               "(Controls, Caster, Tiers or Spell). It is turned off.", this);
                 enabled = false;
                 return;
             }
 
             actionMap = controls.FindActionMap(ActionMapName, throwIfNotFound: true);
             powerAction = actionMap.FindAction(PowerActionName, throwIfNotFound: true);
-            power = new PowerSelector(caster.PowerStepPerNotch, caster.ScrollUnitsPerNotch);
+            castAction = actionMap.FindAction(CastActionName, throwIfNotFound: true);
+            masteryDownAction = actionMap.FindAction(MasteryDownActionName, throwIfNotFound: true);
+            masteryUpAction = actionMap.FindAction(MasteryUpActionName, throwIfNotFound: true);
+            refillAction = actionMap.FindAction(RefillFluxActionName, throwIfNotFound: true);
+            state = new BaselineCasterState(caster, spell);
             RefreshReadout();
         }
 
@@ -59,32 +81,76 @@ namespace Unascended.Magic
 
         private void Update()
         {
+            state.Tick(Time.deltaTime);
+
+            bool changed = false;
+            if (masteryDownAction.WasPressedThisFrame()) changed |= state.StepMastery(-1);
+            if (masteryUpAction.WasPressedThisFrame()) changed |= state.StepMastery(+1);
+            if (refillAction.WasPressedThisFrame()) state.RefillToFull();
+
             // Scroll is a "delta" control: this is how far the wheel moved since last frame.
-            float scroll = powerAction.ReadValue<float>();
-            if (power.AddScroll(scroll) != 0)
-                RefreshReadout();
+            if (state.Selector.AddScroll(powerAction.ReadValue<float>()) != 0) changed = true;
+
+            // A click with too little flux does nothing (TryCast spends nothing and returns false).
+            if (castAction.WasPressedThisFrame()) state.TryCast();
+
+            if (changed) RefreshReadout();
         }
 
         private void OnGUI()
         {
-            if (power == null) return;
+            if (state == null) return;
             if (readoutStyle == null)
             {
                 readoutStyle = new GUIStyle(GUI.skin.box)
                 {
                     fontSize = 20,
-                    alignment = TextAnchor.MiddleLeft,
+                    alignment = TextAnchor.UpperLeft,
                     padding = new RectOffset(12, 12, 8, 8),
                 };
                 readoutStyle.normal.textColor = Color.white;
+                fluxLabelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 18,
+                    alignment = TextAnchor.MiddleCenter,
+                };
+                fluxLabelStyle.normal.textColor = Color.white;
             }
-            GUI.Box(new Rect(10f, 10f, 360f, 64f), readout, readoutStyle);
+
+            GUI.Box(new Rect(10f, 10f, 440f, 140f), readout, readoutStyle);
+            DrawFluxBar();
+        }
+
+        /// <summary>Plain bar in the lower left: dark background, blue fill, "Flux 62 / 100" on top.</summary>
+        private void DrawFluxBar()
+        {
+            const float width = 300f, height = 28f, margin = 10f;
+            var back = new Rect(margin, Screen.height - margin - height, width, height);
+
+            // The label only changes when the whole-number flux changes, so no new text every frame.
+            int whole = Mathf.FloorToInt(state.Flux.Current);
+            if (whole != shownFluxWhole)
+            {
+                shownFluxWhole = whole;
+                fluxLabel = string.Format(CultureInfo.InvariantCulture, "Flux {0} / {1:0}", whole, state.Flux.Capacity);
+            }
+
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.DrawTexture(back, Texture2D.whiteTexture);
+            GUI.color = new Color(0.25f, 0.55f, 1f, 1f);
+            GUI.DrawTexture(new Rect(back.x, back.y, width * Mathf.Clamp01(state.Flux.Fraction), height),
+                Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(back, fluxLabel, fluxLabelStyle);
         }
 
         private void RefreshReadout()
         {
-            readout = Describe(power.Power, tiers.TierForPower(power.Power), tiers.TierCount) +
-                      "\nScroll the mouse wheel to change";
+            readout = Describe(state.Power, tiers.TierForPower(state.Power), tiers.TierCount) + "\n" +
+                      DescribeMastery(state.Mastery, state.Cap) + "\n" +
+                      string.Format(CultureInfo.InvariantCulture, "Click cost {0:0.0} flux", state.CurrentCost) +
+                      "\nScroll: power   [ ]: mastery   R: refill";
         }
 
         /// <summary>The readout's first line, e.g. "Power 0.25 (tier 2 of 4)". Decimal point is always '.'.</summary>
@@ -92,6 +158,12 @@ namespace Unascended.Magic
         {
             return string.Format(CultureInfo.InvariantCulture, "Power {0:0.00}  (tier {1} of {2})",
                 power, tier, tierCount);
+        }
+
+        /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>
+        public static string DescribeMastery(float mastery, float cap)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "Mastery {0:0.00}  (power cap {1:0.00})", mastery, cap);
         }
     }
 }

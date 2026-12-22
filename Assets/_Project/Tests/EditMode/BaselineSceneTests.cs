@@ -24,6 +24,7 @@ namespace Unascended.Tests
         private const string ControlsPath = "Assets/_Project/Core/BaselineControls.inputactions";
         private const string CasterPath = "Assets/_Project/Data/Caster/BaselineCaster.asset";
         private const string TiersPath = "Assets/_Project/Data/Tiers/PowerTiers.asset";
+        private const string IciclePath = "Assets/_Project/Data/Spells/Icicle.asset";
 
         private Scene scene;
         private TowerSpawner spawner;
@@ -113,6 +114,8 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<BaselineCasterData>(CasterPath)), "Caster");
             Assert.That(so.FindProperty("tiers").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<PowerTierTable>(TiersPath)), "Tiers");
+            Assert.That(so.FindProperty("spell").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<IcicleSpellData>(IciclePath)), "Spell");
         }
 
         private Camera FindMainCamera()

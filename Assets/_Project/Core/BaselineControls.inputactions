@@ -22,6 +22,33 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "MasteryDown",
+                    "type": "Button",
+                    "id": "e6a8c0d2-5f7b-4d9e-8a1c-3b4f6e8a0c25",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "MasteryUp",
+                    "type": "Button",
+                    "id": "f7b9d1e3-6a8c-4e0f-9b2d-4c5a7f9b1d36",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "RefillFlux",
+                    "type": "Button",
+                    "id": "a8c0e2f4-7b9d-4f1a-8c3e-5d6b8a0c2e47",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -44,6 +71,39 @@
                     "processors": "",
                     "groups": "",
                     "action": "Cast",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b9d1f3a5-8c0e-4a2b-9d4f-6e7c9b1d3f58",
+                    "path": "<Keyboard>/leftBracket",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "MasteryDown",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c0e2a4b6-9d1f-4b3c-8e5a-7f8d0c2e4a69",
+                    "path": "<Keyboard>/rightBracket",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "MasteryUp",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d1f3b5c7-0e2a-4c4d-9f6b-8a9e1d3f5b7a",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "RefillFlux",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -78,7 +78,17 @@ Newest at the bottom. Add the date, the decision and the reason.
   - The flux and mastery numbers live in `Data/Caster/BaselineCaster.asset` (rule 9): `fluxCapacity` 100, `fluxRefillPerSecond` 10, `startingMastery` 1, `masteryStep` 0.25. "Starts full" is in the code, not a data value. The validator checks capacity above 0, refill and starting mastery not negative, step above 0. Not checked: the validator does not compare the caster's capacity with the Icicle's cost at power 0 (two separate files with no link between them).
   - Slice 2a touched 8 existing files and added 4 new ones (plus their `.meta` files). That is more than the usual 3-4, but it is the scope the owner approved for 2a, and 7 of the files are tests or test helpers.
 
-## Work stopped here (2026-12-21, end of Step 2 slice 2a)
+- Slice 2b built (2026-12-21), with these code choices (not game rules):
+  - `BaselineCasterState` (new, plain C#, `Magic/`) holds the selector, the flux pool and mastery for one scene run, and keeps the selector's cap at `PowerLimit.Combined(mastery, flux limit)`. `Tick` refills, `TryCast` spends the Icicle's cost at the current power (refused and spends nothing if short), `StepMastery` is the `[` / `]` keys, `RefillToFull` is `R`. Reason: the scene script cannot be tested without Play mode; this class can. `BaselineCaster` only reads input, calls it, and draws.
+  - `BaselineCaster` now links the Icicle data file (new `spell` field; scene file edited with Unity closed) because a click needs the cost.
+  - Each frame, in order: refill, mastery keys, refill key, scroll, click. A key or click counts on the frame it is pressed (holding does not repeat).
+  - Controls file: actions `MasteryDown` (`<Keyboard>/leftBracket`), `MasteryUp` (`<Keyboard>/rightBracket`), `RefillFlux` (`<Keyboard>/r`). The Input System names keys by their place on a US keyboard, so on other layouts the keys in those places work.
+  - Readout (top left, debug GUI): power and tier, "Mastery 1.00 (power cap 1.00)", "Click cost 2.0 flux", and a key hint. The cost line was added so the Play check can see that higher power costs more. Flux bar (lower left): dark background, blue fill, "Flux 62 / 100" text, 300 x 28 pixels. Colours and sizes are placeholders.
+
+## Work stopped here (2026-12-21, end of Step 2 slice 2b build, waiting for the owner's Play check)
+Step 2 slice 2b (scene) is built and committed. EditMode: 178 of 178 passed (164 before; new: `BaselineCasterStateTests` 10, `BaselineControlsTests` +4 for the three key bindings and a fake keyboard and mouse triggering all four button actions, scene test now also checks the spell link). Also checked by hand: making a click spend nothing made 5 of the 10 state tests fail (exit 8), and restoring it made all 178 pass. Unity did not rewrite the hand-edited scene or controls file. Not checked: nothing run in Play mode yet; the bar and readout have not been seen by anyone. Next: the owner's Play check, then close slice 2b, then slice 3.
+
+Earlier note (end of slice 2a), kept for the record:
 Step 2 slice 2a (logic and tests) is done and committed. EditMode: 164 of 164 passed (120 before). No scene work: the scene still behaves exactly as after slice 1 (power 0 to 1, no flux bar), because nothing in the scene uses `FluxPool` or `PowerLimit` yet and the selector's cap still starts at 1.
 
 Also checked by hand: turning off the cost re-check in `PowerLimit.FromFlux` made `CapacityJustUnderANotchCostRoundsDown` fail (exit 8: a 100.7999 bar allowed 2.60, which costs 100.8), and restoring it made all 164 pass again. Not checked: nothing new was run in Play mode, and the Editor's Inspector was not opened for the new data fields.

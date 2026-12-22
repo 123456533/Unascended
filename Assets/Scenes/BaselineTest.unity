@@ -464,6 +464,7 @@ MonoBehaviour:
   controls: {fileID: -944628639613478452, guid: 61e8df7a9c4141208e5f51008a83c659, type: 3}
   caster: {fileID: 11400000, guid: ed260437c6684ba2aae764a9dafb4b67, type: 2}
   tiers: {fileID: 11400000, guid: db63fec908fb9a64fa43d8ef7bc8f9e2, type: 2}
+  spell: {fileID: 11400000, guid: 7ad73aad8b7d4825aa6a7250a2d9df8f, type: 2}
 --- !u!4 &1820455103
 Transform:
   m_ObjectHideFlags: 0

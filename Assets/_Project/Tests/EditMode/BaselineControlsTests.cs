@@ -37,6 +37,48 @@ namespace Unascended.Tests
             Assert.AreEqual("<Mouse>/leftButton", castAction.bindings[0].path);
         }
 
+        [TestCase(BaselineCaster.MasteryDownActionName, "<Keyboard>/leftBracket")]
+        [TestCase(BaselineCaster.MasteryUpActionName, "<Keyboard>/rightBracket")]
+        [TestCase(BaselineCaster.RefillFluxActionName, "<Keyboard>/r")]
+        public void DebugKeysAreBound(string actionName, string path)
+        {
+            InputAction action = LoadControls().FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true)
+                .FindAction(actionName, throwIfNotFound: true);
+            Assert.AreEqual(InputActionType.Button, action.type);
+            Assert.AreEqual(1, action.bindings.Count, actionName + " bindings");
+            Assert.AreEqual(path, action.bindings[0].path);
+        }
+
+        [Test]
+        public void PressingFakeKeysAndClickingTriggersTheActions()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            InputActionAsset controls = Object.Instantiate(LoadControls());
+            try
+            {
+                InputActionMap map = controls.FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true);
+                map.Enable();
+
+                Press(keyboard.rightBracketKey);
+                Assert.IsTrue(map.FindAction(BaselineCaster.MasteryUpActionName).WasPressedThisFrame(), "] -> MasteryUp");
+                Assert.IsFalse(map.FindAction(BaselineCaster.MasteryDownActionName).WasPressedThisFrame(), "] is not MasteryDown");
+
+                Press(keyboard.leftBracketKey);
+                Assert.IsTrue(map.FindAction(BaselineCaster.MasteryDownActionName).WasPressedThisFrame(), "[ -> MasteryDown");
+
+                Press(keyboard.rKey);
+                Assert.IsTrue(map.FindAction(BaselineCaster.RefillFluxActionName).WasPressedThisFrame(), "R -> RefillFlux");
+
+                Press(mouse.leftButton);
+                Assert.IsTrue(map.FindAction(BaselineCaster.CastActionName).WasPressedThisFrame(), "Left click -> Cast");
+            }
+            finally
+            {
+                Object.DestroyImmediate(controls);
+            }
+        }
+
         [TestCase(1f, 1, 0.05f)]
         [TestCase(-1f, 0, 0f)]   // already at 0, cannot go lower
         [TestCase(3f, 3, 0.15f)] // several clicks in one frame
