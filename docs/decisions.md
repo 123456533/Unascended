@@ -135,6 +135,12 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Hit positions are stored relative to the tower (tower-local), not only in world coordinates.
   - All commits pushed to GitHub (`origin/main` at `96b1001`, 18 commits sent; earlier commits had never been pushed).
 - Slice 4 split (4a colliders and impact, 4b hit record) proposed to the owner, not approved yet.
+- Slice 4 follow-up answers from the owner (2026-12-21):
+  - Save seed: a fixed placeholder value in a data file for now (the save system in Step 6 will make one per save).
+  - Floor hits: the icicle disappears and a marker appears, but no hit record is made. The Console prints "floor hit (not recorded)".
+  - Debug marker: a small cube about 0.3 m wide, at most 50 at a time with the oldest reused, size in a data file. Bright yellow, not magenta, because magenta looks like Unity's missing-material pink.
+  - Hit direction is stored both in world coordinates and relative to the tower, like the position.
+  - The owner approved the 4a/4b split with these changes and asked for the updated split before building (proposed below in chat, not approved yet).
 
 ## Work stopped here (2026-12-21, end of Step 2 slice 3b, closed)
 Step 2 slices 1, 2a, 2b, 3a and 3b are done, committed and checked by the owner in Play mode. EditMode: 250 of 250 passed. The scene now has the full placeholder cast: scroll sets power, a click starts a timed cast that drains flux, a pale blue glowing icicle grows 2 m along the cursor line, then flies toward the cursor at 40 m/s and disappears after 3 s. It passes through the tower: nothing detects hits yet.
