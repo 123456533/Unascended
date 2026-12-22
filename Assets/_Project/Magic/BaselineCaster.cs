@@ -13,7 +13,11 @@ namespace Unascended.Magic
     /// flux bar's capacity.
     /// Slice 3a: left click starts a cast (only if the whole cost fits and no cast is growing).
     /// Flux drains smoothly over the cast time, the bar does not refill meanwhile, and the readout
-    /// shows "Casting 45%". No icicle is drawn yet (slice 3b). The rules live in BaselineCasterState.
+    /// shows "Casting 45%". The rules live in BaselineCasterState.
+    /// Slice 3b: during the cast an icicle grows from nothing to full size, its back end 2 m in front
+    /// of the camera along the cursor's line, tip pointing where the cursor points. When the cast
+    /// finishes it flies that way at 40 m/s and disappears after 3 s (values in the Icicle data
+    /// file). No impact detection yet: it passes through the tower. Drawing is in IcicleProjectiles.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -24,6 +28,7 @@ namespace Unascended.Magic
         public const string MasteryDownActionName = "MasteryDown";
         public const string MasteryUpActionName = "MasteryUp";
         public const string RefillFluxActionName = "RefillFlux";
+        public const string AimActionName = "Aim";
 
         [Tooltip("The baseline controls file (Assets/_Project/Core/BaselineControls.inputactions).")]
         [SerializeField] private InputActionAsset controls;
@@ -37,7 +42,13 @@ namespace Unascended.Magic
         [Tooltip("The spell whose flux cost a click spends (Data/Spells/Icicle.asset).")]
         [SerializeField] private IcicleSpellData spell;
 
+        [Tooltip("Render material for the icicle (Art/Materials/IcicleIce: pale ice blue with a soft glow).")]
+        [SerializeField] private Material icicleMaterial;
+
         private BaselineCasterState state;
+        private IcicleProjectiles icicles;
+        private Camera aimCamera;
+        private InputAction aimAction;
         private InputActionMap actionMap;
         private InputAction powerAction;
         private InputAction castAction;
@@ -60,10 +71,17 @@ namespace Unascended.Magic
 
         private void Awake()
         {
-            if (controls == null || caster == null || tiers == null || spell == null)
+            if (controls == null || caster == null || tiers == null || spell == null || icicleMaterial == null)
             {
                 Debug.LogError($"{nameof(BaselineCaster)} on '{name}' is missing a link " +
-                               "(Controls, Caster, Tiers or Spell). It is turned off.", this);
+                               "(Controls, Caster, Tiers, Spell or Icicle Material). It is turned off.", this);
+                enabled = false;
+                return;
+            }
+            aimCamera = Camera.main;
+            if (aimCamera == null)
+            {
+                Debug.LogError($"{nameof(BaselineCaster)}: no camera tagged MainCamera to aim from. It is turned off.", this);
                 enabled = false;
                 return;
             }
@@ -74,7 +92,9 @@ namespace Unascended.Magic
             masteryDownAction = actionMap.FindAction(MasteryDownActionName, throwIfNotFound: true);
             masteryUpAction = actionMap.FindAction(MasteryUpActionName, throwIfNotFound: true);
             refillAction = actionMap.FindAction(RefillFluxActionName, throwIfNotFound: true);
+            aimAction = actionMap.FindAction(AimActionName, throwIfNotFound: true);
             state = new BaselineCasterState(caster, spell);
+            icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
             RefreshReadout();
         }
 
@@ -82,10 +102,19 @@ namespace Unascended.Magic
 
         private void OnDisable() => actionMap?.Disable();
 
+        private void OnDestroy() => icicles?.Dispose();
+
         private void Update()
         {
-            // Refill when idle, drain while casting. The return value (cast finished) is for slice 3b.
-            state.Tick(Time.deltaTime);
+            // Refill when idle, drain while casting. True on the frame the cast finishes.
+            bool castFinished = state.Tick(Time.deltaTime);
+
+            // Move the icicles already flying first, so one fired this frame starts at its spawn point.
+            icicles.Tick(Time.deltaTime);
+
+            // Aim follows the cursor while the icicle grows; it fires where the cursor points when done.
+            Ray aim = aimCamera.ScreenPointToRay(aimAction.ReadValue<Vector2>());
+            if (castFinished) icicles.Fire(aim, spell.LengthForPower(state.CastPower));
 
             bool changed = false;
             if (masteryDownAction.WasPressedThisFrame()) changed |= state.StepMastery(-1);
@@ -97,6 +126,13 @@ namespace Unascended.Magic
 
             // A click while casting, or with less flux than the whole cost, does nothing.
             if (castAction.WasPressedThisFrame()) state.TryStartCast();
+
+            // Grows from nothing (progress 0) to the full length for the power fixed at the click.
+            if (state.IsCasting)
+                icicles.ShowGrowing(aim, IcicleMesher.LengthWhileGrowing(
+                    spell.LengthForPower(state.CastPower), state.CastProgress));
+            else
+                icicles.HideGrowing();
 
             // The cast line changes during a cast; rebuild text only when the whole percent changes.
             if (CastPercent(state) != shownCastPercent) changed = true;
@@ -157,7 +193,7 @@ namespace Unascended.Magic
             shownCastPercent = CastPercent(state);
             readout = Describe(state.Power, tiers.TierForPower(state.Power), tiers.TierCount) + "\n" +
                       DescribeMastery(state.Mastery, state.Cap) + "\n" +
-                      string.Format(CultureInfo.InvariantCulture, "Click cost {0:0.0} flux", state.CurrentCost) + "\n" +
+                      DescribeCost(state.CurrentCost, spell.LengthForPower(state.Power)) + "\n" +
                       DescribeCast(shownCastPercent) +
                       "\nScroll: power   [ ]: mastery   R: refill";
         }
@@ -167,6 +203,13 @@ namespace Unascended.Magic
         {
             return string.Format(CultureInfo.InvariantCulture, "Power {0:0.00}  (tier {1} of {2})",
                 power, tier, tierCount);
+        }
+
+        /// <summary>The readout's cost line, e.g. "Click cost 40.0 flux   Icicle 10.00 m".</summary>
+        public static string DescribeCost(float cost, float icicleLength)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "Click cost {0:0.0} flux   Icicle {1:0.00} m",
+                cost, icicleLength);
         }
 
         /// <summary>Whole percent of the growing cast (0-100), or -1 when not casting.</summary>

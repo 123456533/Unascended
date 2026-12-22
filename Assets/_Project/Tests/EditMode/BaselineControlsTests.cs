@@ -50,6 +50,39 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void AimIsOnTheMousePosition()
+        {
+            InputAction action = LoadControls().FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true)
+                .FindAction(BaselineCaster.AimActionName, throwIfNotFound: true);
+            Assert.AreEqual(InputActionType.Value, action.type);
+            Assert.AreEqual("Vector2", action.expectedControlType);
+            Assert.AreEqual(1, action.bindings.Count, "Aim bindings");
+            Assert.AreEqual("<Mouse>/position", action.bindings[0].path);
+        }
+
+        [Test]
+        public void MovingAFakeMouseMovesTheAim()
+        {
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            InputActionAsset controls = Object.Instantiate(LoadControls());
+            try
+            {
+                InputAction aim = controls.FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true)
+                    .FindAction(BaselineCaster.AimActionName, throwIfNotFound: true);
+                aim.Enable();
+
+                Set(mouse.position, new Vector2(640f, 360f));
+                Assert.AreEqual(new Vector2(640f, 360f), aim.ReadValue<Vector2>());
+                Set(mouse.position, new Vector2(10f, 700f));
+                Assert.AreEqual(new Vector2(10f, 700f), aim.ReadValue<Vector2>());
+            }
+            finally
+            {
+                Object.DestroyImmediate(controls);
+            }
+        }
+
+        [Test]
         public void PressingFakeKeysAndClickingTriggersTheActions()
         {
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
