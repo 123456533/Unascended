@@ -76,9 +76,9 @@ Step 2 slice 1 (input and the power value) is done and checked: 120 of 120 EditM
 
 Not measured in slice 1: frame rate and memory (nothing heavy was added; the readout text is rebuilt only when power changes).
 
-Next: Step 2 slice 2 (placeholder flux bar and debug mastery). The owner answered refill rate, mastery, debug keys and bar style (entries above). Because power now goes above 1, slice 2 touches more files than planned, so it is proposed as two slices: 2a pure logic and data with tests (power above 1, flux pool, power cap = lower of the mastery cap and the flux cap), and 2b the scene (left click spends flux, the bar, the debug keys, Play check).
+Next: Step 2 slice 2a (logic and tests), then 2b. The owner answered refill rate, mastery, debug keys and bar style (entries above). Because power now goes above 1, slice 2 touches more files than planned, so it is split into two slices (owner approved): 2a pure logic and data with tests (power above 1, flux pool, power cap = lower of the mastery cap and the flux cap), and 2b the scene (left click spends flux, the bar, the debug keys, Play check).
 
-Proposed placeholders for slice 2, waiting on owner approval:
+Placeholders for slice 2, approved by the owner (2026-12-21), along with the 2a/2b split. Next session: build slice 2a only.
 - Power cap from mastery: cap = mastery (mastery 1 allows power 1, mastery 2 allows power 2). Mastery starts at 1. `[` / `]` step it by 0.25 and it cannot go below 0.
 - Above power 1, length, flux cost and cast time keep the same straight line as from 0 to 1. Power 2 is a 19.8 m icicle costing 78 flux, cast in 0.75 s.
 - Flux capacity 100, starting full. With these numbers the flux cap is power 2.55 (cost 98.9, a 25.2 m icicle, 0.89 s cast); 2.60 would cost 100.8, more than 100.
