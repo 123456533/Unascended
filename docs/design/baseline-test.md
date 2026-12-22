@@ -4,12 +4,14 @@ Purpose: prove the riskiest technology (runtime fracture, structural collapse, c
 
 ## The spell: Icicle (placeholder)
 Taken from the owner's own example in magic.md. Not a final spell.
-- Left click fires an icicle projectile. The scroll wheel sets power from 0 to 1.
-- Power scales size: about 0.2 m long at power 0 (hand-sized) to about 10 m long at power 1 (house-sized) (tune).
+- Left click fires an icicle projectile. The scroll wheel sets power, starting from 0.
+- Power scales size: about 0.2 m long at power 0 (hand-sized) to about 10 m long at power 1 (house-sized) (tune). Power can go above 1 (owner decision 2026-12-21), and size keeps growing past house-sized.
 - Higher power uses more flux and has a slightly longer cast time (tune).
-- The flux bar can be a simple placeholder. Mastery is a plain variable for the test, set from a debug key.
+- The flux bar can be a simple placeholder: plain bar in the lower left, refills at 10 flux per second (owner decision, tune).
+- Mastery is a plain variable for the test, set from debug keys. It has no upper limit (owner decision): higher mastery lets power go higher, with no fixed top.
+- Power is also limited by the flux bar's capacity (owner decision): the player cannot scroll power higher than the power whose flux cost would be more than the maximum flux.
 - On impact, the icicle shatters and delivers a hit: position, direction, power tier and a random seed.
-- Power tiers for the test: 4 tiers, mapping power 0-0.25, 0.25-0.5, 0.5-0.75, 0.75-1.
+- Power tiers for the test: 4 tiers, mapping power 0-0.25, 0.25-0.5, 0.5-0.75, 0.75 and above. Power above 1 is still tier 4 (owner decision): bigger icicles do not break stone more than tier 4 does.
 
 ## The tower
 - A stone tower about 20 m tall and 6 m wide, built as a hierarchy of convex chunks: top-level slabs, which split into medium chunks, then shards, then rubble.
