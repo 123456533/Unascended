@@ -14,7 +14,12 @@ namespace Unascended.Destruction
     /// Each slab object sits at its slab's centre and its mesh is stored relative to that centre,
     /// so later physics can spin a piece around its own middle.
     ///
-    /// Not here yet, on purpose: colliders, physics, the attachment graph and fracture.
+    /// Slice 4a (Step 2): each slab gets a convex MeshCollider built from its own mesh (a slab is
+    /// convex, so the collider is exactly its shape), and the floor gets a BoxCollider of its size.
+    /// Each collider has an <see cref="ImpactTarget"/> next to it naming its slab number, or the floor.
+    /// No Rigidbody: the tower does not move yet.
+    ///
+    /// Not here yet, on purpose: physics bodies, the attachment graph and fracture.
     /// Runs once at start, not every frame, so the small allocations here are fine.
     /// </summary>
     public sealed class TowerSpawner : MonoBehaviour
@@ -66,6 +71,10 @@ namespace Unascended.Destruction
 
             SpawnTower();
             SpawnFloor();
+
+            // Tell the physics system where the new colliders are now, so raycasts made before the
+            // next physics step (and in Edit mode tests, where physics never steps) see them.
+            Physics.SyncTransforms();
         }
 
         /// <summary>Destroys the spawned objects and their meshes.</summary>
@@ -110,7 +119,13 @@ namespace Unascended.Destruction
                     SlabMesher.AppendSlab(cornerArray, chunk.CornerStart, vertices, normals, triangles);
 
                     Mesh mesh = MakeMesh($"Slab {chunk.Id:000}", vertices, normals, triangles, centre);
-                    MakeObject($"Slab {chunk.Id:000}", TowerRoot, centre, mesh, slabMaterial);
+                    GameObject slab = MakeObject($"Slab {chunk.Id:000}", TowerRoot, centre, mesh, slabMaterial);
+
+                    // Convex: PhysX wraps the mesh's 8 corners, which for a convex slab is the slab itself.
+                    var slabCollider = slab.AddComponent<MeshCollider>();
+                    slabCollider.convex = true;
+                    slabCollider.sharedMesh = mesh;
+                    ImpactTarget.AddTo(slab, chunk.Id);
                 }
                 SlabCount = chunks.Length;
             }
@@ -156,7 +171,11 @@ namespace Unascended.Destruction
                 float3 centre = SlabGeometry.Centre(corners, 0);
                 SlabMesher.AppendSlab(corners, 0, vertices, normals, triangles);
                 Mesh mesh = MakeMesh("Floor", vertices, normals, triangles, centre);
-                Floor = MakeObject("Floor", transform, centre, mesh, floorMaterial).transform;
+                GameObject floor = MakeObject("Floor", transform, centre, mesh, floorMaterial);
+                // The object sits at the floor's centre, so the box is centred on it.
+                floor.AddComponent<BoxCollider>().size = new Vector3(floorSize.x, floorThickness, floorSize.y);
+                ImpactTarget.AddTo(floor, ImpactTarget.FloorId);
+                Floor = floor.transform;
             }
             finally
             {

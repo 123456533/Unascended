@@ -200,6 +200,25 @@ namespace Unascended.Tests
             StringAssert.Contains(expected, problems[0]);
         }
 
+        [TestCase(0f, "hit marker size is 0")]
+        [TestCase(-0.3f, "hit marker size is -0.3")]
+        [TestCase(float.PositiveInfinity, "hit marker size must be a finite number")]
+        public void CasterBadHitMarkerSizeIsCaught(float value, string expected)
+        {
+            var problems = ValidateEdited<BaselineCasterData>("hitMarkerSize", p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
+        [TestCase(0)]
+        [TestCase(-5)]
+        public void CasterHitMarkerCountBelowOneIsCaught(int value)
+        {
+            var problems = ValidateEdited<BaselineCasterData>("hitMarkerMaxCount", p => p.intValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains($"hit marker count is {value}", problems[0]);
+        }
+
         [Test]
         public void TowerWithNoMaterialIsCaught()
         {

@@ -4,7 +4,8 @@ namespace Unascended.Magic
 {
     /// <summary>
     /// Tunable numbers for the baseline test's player caster (docs/design/baseline-test.md).
-    /// Scroll-to-power settings (slice 1), and the placeholder flux bar and mastery numbers (slice 2).
+    /// Scroll-to-power settings (slice 1), the placeholder flux bar and mastery numbers (slice 2),
+    /// and the debug hit markers (slice 4a).
     /// All values are owner-approved placeholders to tune (docs/decisions.md, 2026-12-21).
     /// Test-only placeholder: not the final flux or spellbook system.
     /// </summary>
@@ -33,7 +34,16 @@ namespace Unascended.Magic
         [Tooltip("How much one debug key press raises or lowers mastery. Mastery has no upper limit and cannot go below 0.")]
         [SerializeField] private float masteryStep = 0.25f;
 
+        [Header("Hit markers (debug placeholder)")]
+        [Tooltip("Width in metres of the yellow cube shown where an icicle hits.")]
+        [SerializeField] private float hitMarkerSize = 0.3f;
+
+        [Tooltip("Most hit markers shown at once. When all are in use, the oldest moves to the new hit.")]
+        [SerializeField] private int hitMarkerMaxCount = 50;
+
         public float PowerStepPerNotch => powerStepPerNotch;
+        public float HitMarkerSize => hitMarkerSize;
+        public int HitMarkerMaxCount => hitMarkerMaxCount;
         public float ScrollUnitsPerNotch => scrollUnitsPerNotch;
         public float FluxCapacity => fluxCapacity;
         public float FluxRefillPerSecond => fluxRefillPerSecond;

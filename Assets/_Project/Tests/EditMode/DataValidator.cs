@@ -163,6 +163,11 @@ namespace Unascended.Tests
                     CheckAtLeast(caster.FluxRefillPerSecond, "flux refill per second", label, problems);
                     CheckAtLeast(caster.StartingMastery, "starting mastery", label, problems);
                     CheckAbove(caster.MasteryStep, 0f, "mastery step", label, problems);
+                    CheckAbove(caster.HitMarkerSize, 0f, "hit marker size", label, problems);
+                    if (float.IsInfinity(caster.HitMarkerSize))
+                        problems.Add($"{label}: hit marker size must be a finite number.");
+                    if (caster.HitMarkerMaxCount < 1)
+                        problems.Add($"{label}: hit marker count is {caster.HitMarkerMaxCount}, it must be at least 1.");
                     break;
 
                 default:

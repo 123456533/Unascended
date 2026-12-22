@@ -18,3 +18,5 @@ MonoBehaviour:
   fluxRefillPerSecond: 10
   startingMastery: 1
   masteryStep: 0.25
+  hitMarkerSize: 0.3
+  hitMarkerMaxCount: 50

@@ -97,5 +97,62 @@ namespace Unascended.Tests
             Assert.Throws<System.ArgumentException>(
                 () => new IcicleFlight(new float3(float.NaN, 0f, 0f), new float3(0f, 0f, 1f), 40f, 3f));
         }
+
+        // ---- Slice 4a: the stretch of path checked for hits each frame ----
+
+        [Test]
+        public void TipIsOneLengthAheadOfTheBackEnd()
+        {
+            IcicleFlight f = FromRealData(new float3(0f, 5f, 0f), new float3(1f, 0f, 0f));
+            AssertNear(new float3(2f, 5f, 0f), f.TipAt(0f, 2f), "At firing");
+            AssertNear(new float3(22f, 5f, 0f), f.TipAt(0.5f, 2f), "After 0.5 s (20 m)");
+        }
+
+        [Test]
+        public void FirstStretchStartsAtTheBackEndSoAGrownTipIsCovered()
+        {
+            IcicleFlight f = FromRealData(new float3(0f, 0f, 0f), new float3(0f, 0f, 1f));
+            f.SweepFor(0f, 1f / 60f, 5f, out float3 start, out float3 end);
+            AssertNear(new float3(0f, 0f, 0f), start, "Starts at the back end, behind the 5 m tip");
+            AssertNear(new float3(0f, 0f, 5f + 40f / 60f), end, "Ends at the tip after one frame");
+        }
+
+        [Test]
+        public void LaterStretchStartsJustBehindTheLastTip()
+        {
+            IcicleFlight f = FromRealData(new float3(0f, 0f, 0f), new float3(0f, 0f, 1f));
+            f.SweepFor(0.5f, 0.6f, 1f, out float3 start, out float3 end);
+            AssertNear(new float3(0f, 0f, 21f - IcicleFlight.SweepOverlap), start, "Last tip, minus the small overlap");
+            AssertNear(new float3(0f, 0f, 25f), end, "Tip now");
+        }
+
+        [Test]
+        public void StretchStopsAtTheLifetime()
+        {
+            IcicleFlight f = FromRealData(new float3(0f, 0f, 0f), new float3(0f, 0f, 1f));
+            f.SweepFor(2.9f, 3.5f, 1f, out _, out float3 end);
+            AssertNear(new float3(0f, 0f, 121f), end, "Tip at exactly 3 s (120 m + 1 m length), not 3.5 s");
+        }
+
+        [TestCase(30f)]
+        [TestCase(60f)]
+        [TestCase(144f)]
+        public void StretchesJoinWithNoGapsAtAnyFrameRate(float fps)
+        {
+            IcicleFlight f = FromRealData(new float3(0f, 0f, 0f), new float3(0f, 0f, 1f));
+            float dt = 1f / fps;
+            float previousEnd = 0f;
+            float age = 0f;
+            while (!f.IsExpired(age))
+            {
+                float before = age;
+                age += dt;
+                f.SweepFor(before, age, 0.2f, out float3 start, out float3 end);
+                Assert.That(start.z, Is.LessThanOrEqualTo(previousEnd + 1e-5f), $"Gap before the stretch starting at {start.z}");
+                Assert.That(end.z, Is.GreaterThan(start.z), "Stretch goes forward");
+                previousEnd = end.z;
+            }
+            Assert.That(previousEnd, Is.EqualTo(120.2f).Within(1e-3f), "Last stretch ends at the tip at 3 s");
+        }
     }
 }

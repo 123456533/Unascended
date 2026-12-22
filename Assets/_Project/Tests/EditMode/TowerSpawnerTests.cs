@@ -8,7 +8,8 @@ namespace Unascended.Tests
 {
     /// <summary>
     /// Checks that TowerSpawner turns the real tower data file into scene objects (Step 1, slice 4):
-    /// one object per slab, the right meshes and sizes, a floor, and no colliders or physics yet.
+    /// one object per slab, the right meshes and sizes, and a floor. Slice 4a (Step 2): a collider
+    /// that fits each slab and the floor, each labelled with its slab number, and still no physics bodies.
     /// Runs in Edit mode with no rendering. Whether it looks right is checked by eye in the Editor.
     /// </summary>
     public class TowerSpawnerTests
@@ -77,12 +78,94 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void NoCollidersOrPhysicsYet()
+        public void NoPhysicsBodiesYet()
         {
             spawner.Spawn();
 
-            Assert.That(host.GetComponentsInChildren<Collider>().Length, Is.EqualTo(0));
+            // Colliders only (slice 4a). Nothing moves until the attachment graph (Step 4).
             Assert.That(host.GetComponentsInChildren<Rigidbody>().Length, Is.EqualTo(0));
+            Assert.That(host.GetComponentsInChildren<Collider>().Length, Is.EqualTo(181), "180 slabs and the floor");
+        }
+
+        [Test]
+        public void EverySlabHasAConvexColliderOfItsOwnShapeLabelledWithItsNumber()
+        {
+            spawner.Spawn();
+
+            int index = 0;
+            foreach (Transform slab in spawner.TowerRoot)
+            {
+                var collider = slab.GetComponent<MeshCollider>();
+                Assert.That(collider, Is.Not.Null, slab.name + " has no MeshCollider");
+                Assert.That(collider.convex, Is.True, slab.name + " collider is not convex");
+                Assert.That(collider.isTrigger, Is.False, slab.name);
+                Assert.That(collider.sharedMesh, Is.SameAs(slab.GetComponent<MeshFilter>().sharedMesh),
+                    slab.name + " collider is not built from its own mesh");
+
+                var target = slab.GetComponent<ImpactTarget>();
+                Assert.That(target, Is.Not.Null, slab.name + " has no ImpactTarget");
+                Assert.That(target.SlabId, Is.EqualTo(index), slab.name + " has the wrong slab number");
+                Assert.That(target.IsFloor, Is.False, slab.name);
+                Assert.That(slab.name, Is.EqualTo($"Slab {index:000}"));
+                index++;
+            }
+            Assert.That(index, Is.EqualTo(180));
+        }
+
+        [Test]
+        public void EverySlabColliderFitsItsSlabExactly()
+        {
+            spawner.Spawn();
+
+            // A collider fits when every corner of the slab is on its surface (the closest collider
+            // point to a corner is the corner), and a point 5 cm straight out from any face, at any
+            // of the face's corners, is exactly 5 cm away from it (so the collider is no bigger).
+            const float Out = 0.05f;
+            foreach (Transform slab in spawner.TowerRoot)
+            {
+                var collider = slab.GetComponent<MeshCollider>();
+                Mesh mesh = slab.GetComponent<MeshFilter>().sharedMesh;
+                Vector3[] verts = mesh.vertices;
+                Vector3[] normals = mesh.normals;
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    Vector3 corner = slab.TransformPoint(verts[v]);
+                    Vector3 closest = collider.ClosestPoint(corner);
+                    Assert.That(Vector3.Distance(corner, closest), Is.LessThan(1e-3f),
+                        $"{slab.name}: corner {corner} is outside its collider");
+
+                    Vector3 outside = corner + slab.TransformDirection(normals[v]) * Out;
+                    float gap = Vector3.Distance(outside, collider.ClosestPoint(outside));
+                    Assert.That(gap, Is.EqualTo(Out).Within(1e-3f),
+                        $"{slab.name}: a point {Out} m outside face corner {corner} is {gap} m from the collider");
+                }
+
+                Bounds rendered = slab.GetComponent<MeshRenderer>().bounds;
+                Assert.That(Vector3.Distance(collider.bounds.min, rendered.min), Is.LessThan(1e-3f), slab.name + " bounds min");
+                Assert.That(Vector3.Distance(collider.bounds.max, rendered.max), Is.LessThan(1e-3f), slab.name + " bounds max");
+            }
+        }
+
+        [Test]
+        public void FloorHasABoxColliderOfItsSizeLabelledAsFloor()
+        {
+            spawner.Spawn();
+
+            var box = spawner.Floor.GetComponent<BoxCollider>();
+            Assert.That(box, Is.Not.Null, "Floor has no BoxCollider");
+            Assert.That(box.isTrigger, Is.False);
+            Bounds b = box.bounds;
+            Assert.That(b.min.x, Is.EqualTo(-20f).Within(Tolerance));
+            Assert.That(b.max.x, Is.EqualTo(20f).Within(Tolerance));
+            Assert.That(b.min.z, Is.EqualTo(-20f).Within(Tolerance));
+            Assert.That(b.max.z, Is.EqualTo(20f).Within(Tolerance));
+            Assert.That(b.min.y, Is.EqualTo(-1f).Within(Tolerance));
+            Assert.That(b.max.y, Is.EqualTo(0f).Within(Tolerance), "Top of the floor box is the ground");
+
+            var target = spawner.Floor.GetComponent<ImpactTarget>();
+            Assert.That(target, Is.Not.Null, "Floor has no ImpactTarget");
+            Assert.That(target.IsFloor, Is.True);
+            Assert.That(target.SlabId, Is.EqualTo(ImpactTarget.FloorId));
         }
 
         [Test]

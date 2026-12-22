@@ -8,7 +8,8 @@ namespace Unascended.Magic
     /// until its lifetime runs out (owner decisions: 40 m/s, 3 s, values in the Icicle data file).
     /// Pure code: the position is worked out from the time since firing, not by adding up frames,
     /// so it does not drift and the same time always gives the same place.
-    /// No impact detection yet (slice 4): the icicle passes through everything.
+    /// Slice 4a adds <see cref="SweepFor"/>: the stretch of path the tip covered in one frame,
+    /// which IcicleProjectiles checks for hits.
     /// </summary>
     public readonly struct IcicleFlight
     {
@@ -47,5 +48,35 @@ namespace Unascended.Magic
 
         /// <summary>True once the lifetime has run out (at exactly the lifetime it is gone).</summary>
         public bool IsExpired(float seconds) => seconds >= Lifetime;
+
+        /// <summary>
+        /// How far back each frame's stretch starts before the previous frame's tip, in metres, so a
+        /// surface lying exactly on the join between two frames' stretches is still found.
+        /// </summary>
+        public const float SweepOverlap = 0.001f;
+
+        /// <summary>Tip position of an icicle of the given length, the given number of seconds after firing.</summary>
+        public float3 TipAt(float seconds, float length) => PositionAt(seconds) + Direction * length;
+
+        /// <summary>
+        /// The stretch of the path to check for hits in one frame (slice 4a): from where the tip was
+        /// at <paramref name="fromSeconds"/> to where it is at <paramref name="toSeconds"/>, so the
+        /// icicle cannot skip through a slab however long the frame or however small the icicle.
+        ///
+        /// The first frame (<paramref name="fromSeconds"/> 0) starts at the back end at firing, so a
+        /// tip that grew into a wall before firing is still caught. Later frames start
+        /// <see cref="SweepOverlap"/> before the previous tip. The end stops at the lifetime, so a
+        /// frame that passes 3 s checks exactly up to 3 s and no further.
+        /// Taken together the stretches cover the line from the back end to the tip at the lifetime
+        /// with no gaps, whatever the frame lengths, so the first hit is the same at any frame rate.
+        /// </summary>
+        public void SweepFor(float fromSeconds, float toSeconds, float length, out float3 start, out float3 end)
+        {
+            float to = math.min(toSeconds, Lifetime);
+            start = fromSeconds <= 0f
+                ? Origin
+                : TipAt(fromSeconds, length) - Direction * SweepOverlap;
+            end = TipAt(to, length);
+        }
     }
 }
