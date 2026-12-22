@@ -85,7 +85,16 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Controls file: actions `MasteryDown` (`<Keyboard>/leftBracket`), `MasteryUp` (`<Keyboard>/rightBracket`), `RefillFlux` (`<Keyboard>/r`). The Input System names keys by their place on a US keyboard, so on other layouts the keys in those places work.
   - Readout (top left, debug GUI): power and tier, "Mastery 1.00 (power cap 1.00)", "Click cost 2.0 flux", and a key hint. The cost line was added so the Play check can see that higher power costs more. Flux bar (lower left): dark background, blue fill, "Flux 62 / 100" text, 300 x 28 pixels. Colours and sizes are placeholders.
 
-## Work stopped here (2026-12-21, end of Step 2 slice 2b build, waiting for the owner's Play check)
+- Step 2 slice 2b closed (2026-12-21): the owner ran the Play check and reported that nothing differed from the expected results. Checked: the starting readout and full bar; clicks at power 0.50 and 1.00 drained about 21 and 40; a third quick click at power 1.00 with about 20 left did nothing; the bar refilled at about 10 per second and stopped at 100; `R` filled it; mastery `]` / `[` moved the cap and pulled power down; at mastery 4 the cap was 2.55 (flux limit), one click at 2.55 drained to about 1 and the next did nothing; no Console errors. After the check, with Unity closed: EditMode 178 of 178 passed, and opening the project in the Editor changed no files.
+
+## Work stopped here (2026-12-21, end of Step 2 slice 2b, closed)
+Step 2 slices 1, 2a and 2b are done, committed and checked by the owner in Play mode. EditMode: 178 of 178 passed. The scene now has the flux bar, left click spending flux (no projectile), mastery keys and the power cap from mastery and flux.
+
+Next: Step 2 slice 3 (spawning and launching the icicle with size from power, aiming from the fixed camera toward the mouse cursor). Before building it, the owner must answer the open values: icicle speed and gravity (suggested 40 m/s, straight line), lifetime (suggested 3 s), icicle colour. Also open for slice 3: whether a cast waits for the Icicle's cast time before it fires, and whether flux is spent at the click or when it fires (slice 2b spends at the click). Propose a short slice 3 plan first and wait for approval.
+
+Not measured yet: frame rate, memory and draw calls with the new GUI (not needed until fracture).
+
+Earlier note (end of slice 2b build, before the owner's Play check), kept for the record:
 Step 2 slice 2b (scene) is built and committed. EditMode: 178 of 178 passed (164 before; new: `BaselineCasterStateTests` 10, `BaselineControlsTests` +4 for the three key bindings and a fake keyboard and mouse triggering all four button actions, scene test now also checks the spell link). Also checked by hand: making a click spend nothing made 5 of the 10 state tests fail (exit 8), and restoring it made all 178 pass. Unity did not rewrite the hand-edited scene or controls file. Not checked: nothing run in Play mode yet; the bar and readout have not been seen by anyone. Next: the owner's Play check, then close slice 2b, then slice 3.
 
 Earlier note (end of slice 2a), kept for the record:
