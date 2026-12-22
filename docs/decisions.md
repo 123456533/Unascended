@@ -54,7 +54,10 @@ Newest at the bottom. Add the date, the decision and the reason.
 - `BaselineSceneTests` (3 tests) opens the saved scene and checks the spawner, its links and floor values, and that every corner of the spawned tower's bounds is inside the Main Camera's view at 16:9 and 4:3.
 
 - Step 1 closed (2026-12-21): the owner checked the tower in Play mode. Whole tower visible, flat-shaded faces, no holes or missing faces. Baseline recorded in `docs/spike-results.md` (first entry; the file is new). Frame rate, memory and draw calls were not measured in Step 1.
-- Step 2 plan proposed (four slices: (1) colliders and the `Hit` record with a fixed-formula seed, (2) test fly camera and crosshair, (3) casting and flying the icicle with impact detection, (4) placeholder flux bar and mastery). Not approved yet.
+- Step 2 plan proposed (four slices: (1) colliders and the `Hit` record with a fixed-formula seed, (2) test fly camera and crosshair, (3) casting and flying the icicle with impact detection, (4) placeholder flux bar and mastery). Not approved yet. (Replaced by the plan below.)
+- Step 2 plan approved by the owner (2026-12-21), replacing the one above: (1) input and the power value, (2) placeholder flux bar and debug mastery, (3) spawning and launching the icicle with size from power, (4) impact detection and the hit log (expected to split into 4a colliders and 4b hit record). Aiming: fixed camera, icicle flies from the camera toward the mouse cursor; no fly camera in Step 2.
+- Input: the project uses the Input System package only (Project Settings `activeInputHandler: 1`, "Input System Package (New)"). The old `UnityEngine.Input` calls would throw. The template's `Assets/InputSystem_Actions.inputactions` stays untouched (owner decision) and is still the project-wide actions asset; the baseline test uses its own controls file.
+- Deleted the template's `Assets/Readme.asset` and `Assets/TutorialInfo/` (owner decision, own commit). Checked first: no asset, scene or setting references their GUIDs, and no project code uses them. EditMode tests still passed (82 of 82) after the deletion.
 
 ## Work stopped here (2026-12-21, end of Step 1)
 Baseline test Step 1 is done and checked: built, 82 of 82 EditMode tests passed, and the owner's visual check in Play mode passed. Step 2 has not started; no code for it exists.
