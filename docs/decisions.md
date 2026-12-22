@@ -89,10 +89,19 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Slice 3 answers from the owner (2026-12-21, placeholders to tune): the icicle flies at 40 m/s in a straight line with no drop; it disappears after 3 s if it hits nothing; the shot waits for the cast time after the click; during the cast time a basic animation grows the icicle until it reaches its full size; flux is spent gradually while it grows (not at the click); no new cast can start while one is growing. Recorded in `baseline-test.md`. With the current data, cast time is 0.25 s at power 0, 0.5 s at power 1, 0.75 s at power 2 and 0.89 s at power 2.55. Still open: icicle colour. Replaces slice 2b's "spend the whole cost at the click".
 - Slice 3 plan proposed (2026-12-21), not approved yet: split into 3a (the cast takes time: click starts a cast, flux drains gradually over the cast time, clicks are ignored while casting, readout shows cast progress; no icicle drawn) and 3b (the icicle: low-poly mesh grows in front of the camera during the cast, then flies toward the cursor at 40 m/s and disappears after 3 s; no impact detection, so it passes through the tower until slice 4). Suggested defaults awaiting the owner: start check (a cast starts only if the bar holds the whole cost at the click), power and aim locking, refill during casting, icicle thickness, spawn point, colour.
+- Slice 3 plan approved by the owner (2026-12-21): 3a (cast timing, gradual flux, no icicle drawn) then 3b (the icicle). All suggested defaults approved except one:
+  - Refill pauses while casting (owner's change): the bar does not refill while a cast is growing, so a cast drains exactly its cost. Refill resumes when the icicle fires.
+  - Start check: a cast starts only if the bar holds the whole cost at the click; otherwise nothing happens. With refill paused and the whole cost checked up front, a started cast can never run out partway.
+  - Power is locked at the click; scrolling during a cast changes power for the next cast only.
+  - Aim follows the cursor while the icicle grows; it fires toward where the cursor points when it finishes.
+  - The icicle grows 2 m in front of the camera, back end fixed, tip growing toward the aim (placeholder, in data).
+  - Shape: base width 1/8 of the length, 6 sides tapering to a point (placeholder, in data).
+  - Colour: pale ice blue with a soft glow (emissive), to match the art reference's glowing magic (placeholder).
+
 ## Work stopped here (2026-12-21, end of Step 2 slice 2b, closed)
 Step 2 slices 1, 2a and 2b are done, committed and checked by the owner in Play mode. EditMode: 178 of 178 passed. The scene now has the flux bar, left click spending flux (no projectile), mastery keys and the power cap from mastery and flux.
 
-Next: the owner approves (or changes) the slice 3 plan (3a cast timing, 3b the icicle; see the entries above) and answers the suggested defaults and the colour. Then build 3a, ideally in a fresh session. (Speed, lifetime, cast waiting and gradual flux were answered on 2026-12-21.)
+Next: build Step 2 slice 3a in a fresh session (plan and all its values approved, see the entries above). 3a: click starts a cast only if the whole cost fits; flux drains smoothly over the cast time; no refill and no new cast while casting; power locked at the click; readout shows cast progress; no icicle drawn. Plain C# rules with tests first, then the scene, then the owner's Play check. Then 3b.
 
 Not measured yet: frame rate, memory and draw calls with the new GUI (not needed until fracture).
 
