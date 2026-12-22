@@ -108,10 +108,19 @@ Newest at the bottom. Add the date, the decision and the reason.
   - The scene file was not edited: the caster already links everything 3a needs (controls, caster data, tiers, Icicle), so only the script's code changed.
   - Tests: `BaselineCasterStateTests` rewritten from 10 to 24 (the old click tests now run a whole cast). Also checked by hand: turning refill back on during casts made 11 of them fail (exit 8); restoring the rule made all 192 pass.
 
-## Work stopped here (2026-12-21, Step 2 slice 3a built, waiting for the owner's Play check)
+- Step 2 slice 3a closed (2026-12-21): the owner ran the Play check and reported that everything looked as expected. Checked: the "Ready" line and full bar at the start; a click at power 1 showed "Casting N%" for about half a second while the bar slid smoothly to about 60 with no refill, then refill resumed; fast repeated clicks during a cast counted once; a click with about 20 left at power 1 did nothing; at mastery 4 and power 2.55, scrolling down during the cast did not change it (bar drained to about 1) and the next cast used the lower cost; no Console errors. After the check, with Unity closed: EditMode 192 of 192 passed, and opening the project in the Editor changed no files.
+
+## Work stopped here (2026-12-21, end of Step 2 slice 3a, closed)
+Step 2 slices 1, 2a, 2b and 3a are done, committed and checked by the owner in Play mode. EditMode: 192 of 192 passed. The scene now has timed casts: a click starts a cast only if the whole cost fits, flux drains smoothly over the cast time with no refill, clicks during a cast are ignored, power is fixed at the click, and the readout shows "Ready" or "Casting N%". No icicle is drawn yet.
+
+Next: Step 2 slice 3b in a fresh session (plan and values approved, see the slice 3 entries above): a low-poly icicle (6 sides, base width 1/8 of the length, pointed, pale ice blue with a soft glow) grows 2 m in front of the camera during the cast with its back end fixed and its tip toward the cursor, then fires where the cursor points when `Tick` returns true, flies at 40 m/s in a straight line and disappears after 3 s. No impact detection (it passes through the tower until slice 4). The shape and spawn values go in the Icicle data file. Before building, propose 3b's slice size (it may need splitting into logic and scene parts, like 2a/2b) and wait for approval. Then slice 4 (impact and the `Hit` record).
+
+Not measured yet: frame rate, memory and draw calls (not needed until fracture).
+
+Earlier note (end of slice 3a build, before the owner's Play check), kept for the record:
 Step 2 slices 1, 2a and 2b are closed. Slice 3a is built and committed: EditMode 192 of 192 passed (178 before). Not checked: nothing run in Play mode yet; nobody has seen the "Casting" line or the smooth drain.
 
-Next: the owner's Play check for 3a, then close 3a, then build 3b (the icicle mesh grows in front of the camera, fires toward the cursor at 40 m/s, disappears after 3 s).
+Next (done since): the owner's Play check for 3a, then close 3a, then build 3b (the icicle mesh grows in front of the camera, fires toward the cursor at 40 m/s, disappears after 3 s).
 
 Earlier note (end of slice 2b, closed), kept for the record:
 Step 2 slices 1, 2a and 2b are done, committed and checked by the owner in Play mode. EditMode: 178 of 178 passed. The scene now has the flux bar, left click spending flux (no projectile), mastery keys and the power cap from mastery and flux.
