@@ -7,6 +7,8 @@ Taken from the owner's own example in magic.md. Not a final spell.
 - Left click fires an icicle projectile. The scroll wheel sets power, starting from 0.
 - Power scales size: about 0.2 m long at power 0 (hand-sized) to about 10 m long at power 1 (house-sized) (tune). Power can go above 1 (owner decision 2026-12-21), and size keeps growing past house-sized.
 - Higher power uses more flux and has a slightly longer cast time (tune).
+- Casting takes the cast time (owner decision 2026-12-21): the icicle does not fire at the click. During the cast time a placeholder animation grows the icicle until it reaches its full size, then it fires. Flux is spent gradually while it grows, not all at the click. The player cannot start another cast while one is growing.
+- The icicle flies at 40 m/s in a straight line with no drop, and disappears after 3 seconds if it hits nothing (owner decision, tune).
 - The flux bar can be a simple placeholder: plain bar in the lower left, refills at 10 flux per second (owner decision, tune).
 - Mastery is a plain variable for the test, set from debug keys. It has no upper limit (owner decision): higher mastery lets power go higher, with no fixed top.
 - Power is also limited by the flux bar's capacity (owner decision): the player cannot scroll power higher than the power whose flux cost would be more than the maximum flux.
