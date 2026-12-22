@@ -466,6 +466,7 @@ MonoBehaviour:
   tiers: {fileID: 11400000, guid: db63fec908fb9a64fa43d8ef7bc8f9e2, type: 2}
   spell: {fileID: 11400000, guid: 7ad73aad8b7d4825aa6a7250a2d9df8f, type: 2}
   icicleMaterial: {fileID: 2100000, guid: 26f492548904491bbd9833de1e27cbae, type: 2}
+  markerMaterial: {fileID: 2100000, guid: 303be985857642c7b6cef9516a877620, type: 2}
 --- !u!4 &1820455103
 Transform:
   m_ObjectHideFlags: 0

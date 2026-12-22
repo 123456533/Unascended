@@ -17,7 +17,10 @@ namespace Unascended.Magic
     /// Slice 3b: during the cast an icicle grows from nothing to full size, its back end 2 m in front
     /// of the camera along the cursor's line, tip pointing where the cursor points. When the cast
     /// finishes it flies that way at 40 m/s and disappears after 3 s (values in the Icicle data
-    /// file). No impact detection yet: it passes through the tower. Drawing is in IcicleProjectiles.
+    /// file). Drawing is in IcicleProjectiles.
+    /// Slice 4a: the icicle stops where its tip meets a slab or the floor, and a small yellow cube
+    /// marks the spot (at most 50, oldest reused; DebugMarkers). A floor hit prints
+    /// "floor hit (not recorded)". The hit record comes in slice 4b.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -45,8 +48,15 @@ namespace Unascended.Magic
         [Tooltip("Render material for the icicle (Art/Materials/IcicleIce: pale ice blue with a soft glow).")]
         [SerializeField] private Material icicleMaterial;
 
+        [Tooltip("Render material for the hit markers (Art/Materials/DebugMarker: plain bright yellow).")]
+        [SerializeField] private Material markerMaterial;
+
+        /// <summary>Console line for a floor hit (owner decision: floor hits make no hit record).</summary>
+        public const string FloorHitMessage = "floor hit (not recorded)";
+
         private BaselineCasterState state;
         private IcicleProjectiles icicles;
+        private DebugMarkers markers;
         private Camera aimCamera;
         private InputAction aimAction;
         private InputActionMap actionMap;
@@ -71,10 +81,11 @@ namespace Unascended.Magic
 
         private void Awake()
         {
-            if (controls == null || caster == null || tiers == null || spell == null || icicleMaterial == null)
+            if (controls == null || caster == null || tiers == null || spell == null || icicleMaterial == null ||
+                markerMaterial == null)
             {
                 Debug.LogError($"{nameof(BaselineCaster)} on '{name}' is missing a link " +
-                               "(Controls, Caster, Tiers, Spell or Icicle Material). It is turned off.", this);
+                               "(Controls, Caster, Tiers, Spell, Icicle Material or Marker Material). It is turned off.", this);
                 enabled = false;
                 return;
             }
@@ -95,6 +106,7 @@ namespace Unascended.Magic
             aimAction = actionMap.FindAction(AimActionName, throwIfNotFound: true);
             state = new BaselineCasterState(caster, spell);
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
+            markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
             RefreshReadout();
         }
 
@@ -102,7 +114,11 @@ namespace Unascended.Magic
 
         private void OnDisable() => actionMap?.Disable();
 
-        private void OnDestroy() => icicles?.Dispose();
+        private void OnDestroy()
+        {
+            icicles?.Dispose();
+            markers?.Dispose();
+        }
 
         private void Update()
         {
@@ -110,7 +126,14 @@ namespace Unascended.Magic
             bool castFinished = state.Tick(Time.deltaTime);
 
             // Move the icicles already flying first, so one fired this frame starts at its spawn point.
+            // An icicle that hit something this frame is already gone; mark where it hit.
             icicles.Tick(Time.deltaTime);
+            for (int i = 0; i < icicles.Impacts.Count; i++)
+            {
+                IcicleImpact impact = icicles.Impacts[i];
+                markers.Show(impact.Point);
+                if (impact.IsFloor) Debug.Log(FloorHitMessage, this);
+            }
 
             // Aim follows the cursor while the icicle grows; it fires where the cursor points when done.
             Ray aim = aimCamera.ScreenPointToRay(aimAction.ReadValue<Vector2>());

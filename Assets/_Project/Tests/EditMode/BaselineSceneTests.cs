@@ -26,6 +26,7 @@ namespace Unascended.Tests
         private const string TiersPath = "Assets/_Project/Data/Tiers/PowerTiers.asset";
         private const string IciclePath = "Assets/_Project/Data/Spells/Icicle.asset";
         private const string IcicleMaterialPath = "Assets/_Project/Art/Materials/IcicleIce.mat";
+        private const string MarkerMaterialPath = "Assets/_Project/Art/Materials/DebugMarker.mat";
 
         private Scene scene;
         private TowerSpawner spawner;
@@ -119,6 +120,14 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<IcicleSpellData>(IciclePath)), "Spell");
             Assert.That(so.FindProperty("icicleMaterial").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(IcicleMaterialPath)), "Icicle Material");
+            Assert.That(so.FindProperty("markerMaterial").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(MarkerMaterialPath)), "Marker Material");
+        }
+
+        [Test]
+        public void FloorHitConsoleLineIsTheAgreedText()
+        {
+            Assert.AreEqual("floor hit (not recorded)", BaselineCaster.FloorHitMessage);
         }
 
         private Camera FindMainCamera()
