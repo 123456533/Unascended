@@ -37,11 +37,11 @@ Starting budgets (tune by measurement and record changes in `docs/decisions.md`)
 - No per-frame heap allocations in hot paths.
 
 ## Game summary (details in the design docs)
-- Single-player. Every player gets the same world. Each save stores only the player's destruction events.
+- Single-player. Every player gets the same world. Each save stores only the player's destruction.
 - 9 planets plus many moons. Planets are 100 to 1000 km around, stored as a data value.
 - Flight with a staff costs no flux. The player can fly up to low and high orbit seamlessly. Interplanetary travel is by portal only.
 - Combat: Flux bar, up to 3 equipped spellbooks (2-4 spells each) plus a staff or sword, scroll wheel sets spell power, mastery raises the power cap, toggle spells shade part of the flux bar.
-- Destruction: runtime faceted chunk fracture, structural collapse, two progression levels, indestructible materials, per-save event log.
+- Destruction: runtime faceted chunk fracture, structural collapse, two progression levels, indestructible materials, per-save snapshots of modified structures (no replay on load).
 - Art: low-poly, flat-shaded, faceted, with glowing emissive magic. Physical-matter spells must fit this style. Spellbooks are hand-made models.
 - Not in the design: orbital-alignment magic. Do not build it.
 

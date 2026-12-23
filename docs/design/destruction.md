@@ -20,14 +20,24 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Budgets: a cap on live physics chunks, a minimum chunk size (set per progression stage), debris that settles into the world or dissolves, and heavy work spread across frames or run in Burst jobs.
 
 ## Persistence
-- Each save holds a log of destruction events: position, spell power tier, and a deterministic random seed.
-- Fracture is deterministic from the seed, so loading a save replays the events and rebuilds the same fragments.
-- Long logs are compacted into compressed snapshots per area. Settled debris is saved as transforms or dissolved after a cap.
-- The shared world (baked terrain and cities) is never saved per player. Only the destruction log is.
+Snapshot-first (owner decision 2026-12-23): a save stores the result of the destruction, not the steps that led to it.
+
+- Each save holds a snapshot of every modified structure: its remaining chunks, with their shapes, positions and attachments (which chunks are joined to each other and to the anchor). Structures the player never changed are not saved.
+- Loading reads the snapshot and builds the chunks directly. Nothing is re-simulated: no fracture, no collapse, no replayed hits.
+- Settled debris is saved as transforms or dissolved after a cap.
+- Every hit still makes a hit record with a deterministic random seed. The seed gives fracture its variety, and the records are used for debugging and for a determinism test (same hits and seeds on a fresh structure give the same chunks). A save must load correctly without them.
+- Exception, planet-scale events far away: these are stored as parametric event records (a short description of the event: what, where, how big, and its seed). Their detail is regenerated on demand when the player comes near. This is the only case where a save relies on regeneration.
+- The shared world (baked terrain and cities) is never saved per player. Only the player's destruction is.
+
+Reasons for not replaying an event log:
+- Load time: replaying redoes every fracture and collapse, so loading gets slower with every hit ever made. Loading a snapshot depends only on what is left.
+- Fragility: a replay only matches if the code and the CPU's arithmetic give exactly the same results. A change to the fracture code, or a different computer, could change or break old saves.
+- Compounding bugs: each replayed hit builds on the one before, so one small difference early on grows into a very different structure.
 
 ## Open
 - The exact hardness tier list, and the power tier list.
 - Minimum chunk sizes for each stage.
 - Which scripted planetary events exist.
 - Which out-of-the-way spellbooks give large-scale destruction, and how big it can get.
+- How local terrain destruction (craters, not structures) is divided up for snapshots.
 - How destruction interacts with enemies and large battles.
