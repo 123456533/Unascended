@@ -192,7 +192,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Pieces do not fall in Step 3. They stay in place, drawn about 2% smaller so cracks show. Falling comes with Step 4.
   - Depth = power tier - hardness tier + 1. Zero or less means no effect; indestructible always means no effect.
   - Starting amounts. Depth 1: about 6 small shards within 0.4 m of the hit plus 3 large pieces. Depth 2: about 8 larger pieces within 0.8 m plus 3 large. Depth 3: about 10 medium chunks across the slab. Depth 4: about 30 pieces across the slab, smallest near the hit.
-  - Only the slab that was hit breaks, even for a 10 m icicle, until penetration exists.
+  - Only the slab that was hit breaks, even for a 10 m icicle, until penetration exists. (Replaced later on 2026-12-23: breaking spreads to neighbouring slabs, see below.)
   - Chunks under 0.5 m (twice the 0.25 m minimum) stop breaking.
 - Room for penetration: fracture receives only a shape, points or a count, and a seed, never tiers or the spell, so an energy rule can later replace the one function that picks depth. Changes needed then: material toughness, projectile density, mass and speed in hit records, an icicle that flies on after a hit (several records per shot), hit detection over the icicle's full width, and breaking that finishes before the icicle moves on. Open then: whether hardness tiers still block a hit with enough energy.
 - Slice 3a built (2026-12-23), with these code choices (not game rules):
@@ -217,8 +217,15 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 3 slice 3b closed (2026-12-23): the owner ran the Play check and reported that everything was good. Drawn size stays at 0.98 (2% smaller). The owner gave no break times, so break time in Play mode is still not recorded (3e measures it).
 
+- Breaking spreads to neighbouring slabs (owner decision 2026-12-23, after the slice 3b Play check). In the owner's words: destruction should act like real life, and since the tower is one material, the neighbouring slabs should be affected too.
+  - This replaces the Step 3 answer "Only the slab that was hit breaks". It does not wait for penetration.
+  - Slab seams are how the tower is built in code, not weak lines in the stone, so damage must not stop at a seam. Indestructible materials still never break.
+  - The approved plan for slices 3c to 3e assumed one slab per hit, so it needs revising before 3c is built. No code changed yet: today a hit still breaks one slab.
+  - Open, to settle with the owner before 3c: how far damage reaches at each depth, whether weak hits near a seam cross it, whether cracks run on unbroken across a seam, and whether this goes inside 3c or in its own slice.
+  - To watch: more slabs per hit means more pieces, colliders and break time, so it presses on the 33 ms frame limit and the 300 live chunk cap (once pieces fall, Step 4).
+
 ## Work stopped here (2026-12-23, Step 3 slice 3b closed)
-Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next: slice 3c in a fresh session (depth from tier and hardness, points crowded near the impact, amounts per depth in a new data file with validator checks). Its plan and answers are above; no open questions.
+Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next, in a fresh session: revise the plan for slices 3c to 3e so that breaking spreads to neighbouring slabs (owner decision above), settle its open questions with the owner, and get approval before building 3c.
 
 Not measured yet: break time in Play mode (the readout shows it, no numbers written down), frame rate, memory and draw calls (3e). Not checked: identical pieces on a different computer.
 

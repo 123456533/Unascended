@@ -25,7 +25,7 @@ Taken from the owner's own example in magic.md. Not a final spell.
 ## Steps (in order; finish and measure each)
 1. Build the chunk hierarchy and render the tower.
 2. Fire the icicle at it and detect impacts.
-3. Fracture the chunk that was hit, with Voronoi cells that get smaller near the impact. Depth depends on power tier.
+3. Fracture the chunk that was hit and the neighbouring ones the damage reaches (owner decision 2026-12-23), with Voronoi cells that get smaller near the impact. Depth depends on power tier.
 4. Build the attachment graph. Chunks no longer connected to the anchor detach and fall as physics debris.
 5. Cap live debris. Debris below the minimum size dissolves.
 6. Save a snapshot of the tower to disk: its remaining chunks, with shapes, positions and attachments. Reload by building the tower directly from the snapshot, with no re-simulation (see Persistence in destruction.md).
