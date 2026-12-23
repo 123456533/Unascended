@@ -72,6 +72,51 @@ namespace Unascended.Destruction
                 Faces.Add(face);
             }
         }
+
+        /// <summary>Replaces the contents of <paramref name="shape"/> with a copy of one piece.</summary>
+        public void CopyTo(int piece, ref ConvexShape shape)
+        {
+            ConvexPiece info = Pieces[piece];
+            shape.Clear();
+            for (int i = 0; i < info.CornerCount; i++) shape.Corners.Add(Corners[info.CornerStart + i]);
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = Faces[info.FaceStart + f];
+                int from = face.LoopStart;
+                face.LoopStart = shape.Loops.Length;
+                for (int k = 0; k < face.LoopCount; k++) shape.Loops.Add(Loops[from + k]);
+                shape.Faces.Add(face);
+            }
+        }
+
+        /// <summary>Removes a piece and closes the gap, so the pieces after it move one place forward.</summary>
+        public void RemoveAt(int piece)
+        {
+            // A piece's loops sit together, starting at its first face's loop (see Add).
+            ConvexPiece gone = Pieces[piece];
+            int loopStart = Faces[gone.FaceStart].LoopStart;
+            int loopCount = 0;
+            for (int f = 0; f < gone.FaceCount; f++) loopCount += Faces[gone.FaceStart + f].LoopCount;
+
+            Corners.RemoveRange(gone.CornerStart, gone.CornerCount);
+            Loops.RemoveRange(loopStart, loopCount);
+            Faces.RemoveRange(gone.FaceStart, gone.FaceCount);
+            Pieces.RemoveAt(piece);
+
+            for (int f = gone.FaceStart; f < Faces.Length; f++)
+            {
+                ConvexFace face = Faces[f];
+                face.LoopStart -= loopCount;
+                Faces[f] = face;
+            }
+            for (int i = piece; i < Pieces.Length; i++)
+            {
+                ConvexPiece info = Pieces[i];
+                info.CornerStart -= gone.CornerCount;
+                info.FaceStart -= gone.FaceCount;
+                Pieces[i] = info;
+            }
+        }
     }
 
     /// <summary>
