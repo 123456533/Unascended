@@ -33,8 +33,8 @@ namespace Unascended.Destruction
     /// Each piece is drawn slightly smaller so cracks show, but its collider has the exact shape, so
     /// a shot cannot slip through a crack.
     ///
-    /// For now every hit makes the same number of pieces, and pieces do not break again. Slices 3c
-    /// and 3d replace both rules.
+    /// How much a hit breaks depends on its power tier and the material's hardness (slice 3c, amounts in
+    /// <see cref="FractureData"/>). For now only the slab that was hit breaks, and pieces do not break again.
     /// </summary>
     public sealed class DestructibleStructure : MonoBehaviour
     {
@@ -42,20 +42,21 @@ namespace Unascended.Destruction
         private readonly List<Mesh> pieceMeshes = new List<Mesh>();
         private Material[] outsideAndInterior;
         private Material[] interiorOnly;
-        private int piecesPerHit;
-        private float drawnScale;
+        private DestructibleMaterial material;
+        private FractureData fracture;
 
         /// <summary>The chunks that exist now, or null before Init and after Release.</summary>
         public LiveChunks Live { get; private set; }
 
-        public void Init(Material outside, Material interior, int piecesPerHit, float drawnScale)
+        /// <summary>Without a material or fracture data the structure stands, but hits break nothing.</summary>
+        public void Init(Material outside, Material interior, DestructibleMaterial material, FractureData fracture)
         {
             Release();
             Live = new LiveChunks();
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
-            this.piecesPerHit = piecesPerHit;
-            this.drawnScale = drawnScale;
+            this.material = material;
+            this.fracture = fracture;
         }
 
         private void OnDestroy() => Release();
@@ -91,7 +92,7 @@ namespace Unascended.Destruction
             target = CurrentTarget(target, worldPoint);
             if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record)) return false;
             if (target.Structure.TryGetComponent(out DestructibleStructure structure))
-                structure.TryBreak(record.SlabId, record.Seed, out result);
+                structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result);
             return true;
         }
 
@@ -112,15 +113,21 @@ namespace Unascended.Destruction
             return go != null ? go.GetComponent<ImpactTarget>() : null;
         }
 
-        /// <summary>Breaks a whole slab. Returns false, changing nothing, for pieces and missing chunks.</summary>
-        public bool TryBreak(int chunkId, uint seed, out BreakResult result)
+        /// <summary>
+        /// Breaks a whole slab around a hit (in the structure's own coordinates). Returns false, changing
+        /// nothing, for pieces, missing chunks and hits too weak for the material.
+        /// </summary>
+        public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
         {
             result = default;
+            if (material == null || fracture == null) return false;
+            int depth = FractureData.DepthFor(powerTier, material.HardnessTier, material.Indestructible);
+            if (depth < 1) return false;
             int index = Live.IndexOf(chunkId);
             if (index < 0 || Live[index].Level != ChunkLevel.Slab) return false;
 
             long start = Stopwatch.GetTimestamp();
-            int count = Live.Break(chunkId, piecesPerHit, seed);
+            int count = Live.Break(chunkId, hit, fracture.AmountsFor(depth), seed);
             RemoveObject(chunkId);
             AddPieceObjects(Live.Count - count);
             // So raycasts made before the next physics step already see the new colliders.
@@ -184,7 +191,7 @@ namespace Unascended.Destruction
             pieceMeshes.Add(exact);
 
             // Drawn mesh: slightly smaller. One part per material, skipping an empty outside part.
-            for (int v = 0; v < vertices.Length; v++) vertices[v] *= drawnScale;
+            for (int v = 0; v < vertices.Length; v++) vertices[v] *= fracture.PieceDrawnScale;
             bool hasOutside = outside.Length > 0;
             var drawn = new Mesh { name = pieceName };
             drawn.SetVertices(vertices.AsArray());

@@ -29,6 +29,7 @@ namespace Unascended.Tests
         private const string IcicleMaterialPath = "Assets/_Project/Art/Materials/IcicleIce.mat";
         private const string MarkerMaterialPath = "Assets/_Project/Art/Materials/DebugMarker.mat";
 
+        private const string FracturePath = "Assets/_Project/Data/Fracture/BaselineFracture.asset";
         private const string SavePath = "Assets/_Project/Data/Saves/BaselineSave.asset";
 
         private Scene scene;
@@ -68,8 +69,8 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(FloorMaterialPath)), "Floor Material");
             Assert.That(so.FindProperty("interiorMaterial").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(InteriorMaterialPath)), "Interior Material");
-            Assert.That(so.FindProperty("piecesPerHit").intValue, Is.EqualTo(8), "Pieces Per Hit");
-            Assert.That(so.FindProperty("pieceDrawnScale").floatValue, Is.EqualTo(0.98f), "Piece Drawn Scale");
+            Assert.That(so.FindProperty("fracture").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<FractureData>(FracturePath)), "Fracture");
             Assert.That(so.FindProperty("floorSize").vector2Value, Is.EqualTo(new Vector2(40f, 40f)), "Floor Size");
             Assert.That(so.FindProperty("floorThickness").floatValue, Is.EqualTo(1f), "Floor Thickness");
         }

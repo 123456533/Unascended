@@ -45,13 +45,8 @@ namespace Unascended.Destruction
         [Tooltip("Floor thickness in metres. The floor's top is at y = 0, where the tower stands.")]
         [SerializeField] private float floorThickness = 1f;
 
-        [Tooltip("Pieces a slab breaks into, at every power tier. Temporary: slice 3c replaces it with a data file.")]
-        [Min(2)]
-        [SerializeField] private int piecesPerHit = 8;
-
-        [Tooltip("Size pieces are drawn at, so cracks show. 0.98 is 2% smaller. Colliders keep the exact shape. Temporary: moves into the slice 3c data file.")]
-        [Range(0.5f, 1f)]
-        [SerializeField] private float pieceDrawnScale = 0.98f;
+        [Tooltip("How much hits break, by strength (Data/Fracture/BaselineFracture).")]
+        [SerializeField] private FractureData fracture;
 
         private readonly List<Mesh> spawnedMeshes = new List<Mesh>();
 
@@ -86,6 +81,8 @@ namespace Unascended.Destruction
             if (slabMaterial == null) Debug.LogWarning("TowerSpawner: no slab material set. Slabs will draw pink.", this);
             if (interiorMaterial == null) Debug.LogWarning("TowerSpawner: no interior material set. Broken faces will draw pink.", this);
             if (floorMaterial == null) Debug.LogWarning("TowerSpawner: no floor material set. The floor will draw pink.", this);
+
+            if (fracture == null) Debug.LogWarning("TowerSpawner: no fracture data set. Hits will break nothing.", this);
 
             SpawnTower();
             SpawnFloor();
@@ -130,7 +127,7 @@ namespace Unascended.Destruction
                 TowerRoot = root.transform;
                 TowerRoot.SetParent(transform, false);
                 Structure = root.AddComponent<DestructibleStructure>();
-                Structure.Init(slabMaterial, interiorMaterial, piecesPerHit, pieceDrawnScale);
+                Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture);
 
                 for (int i = 0; i < chunks.Length; i++)
                 {

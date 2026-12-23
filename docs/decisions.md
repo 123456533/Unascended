@@ -236,7 +236,20 @@ Newest at the bottom. Add the date, the decision and the reason.
   - 3d2: parts of one piece on both sides of a seam are joined if the result is still convex and its volume matches. Simulated: a tier 4 hit drops from about 135 parts to about 45 or more. Seam cracks may stay at the inside of the tower's 12 corners.
   - Safeguard for 3d2 (owner): joining seams is the riskiest part. If it turns out far more complex than planned, stop and ask the owner before going on. It is an optimisation (it helps the 300 live chunk cap) more than a design need.
 
-## Work stopped here (2026-12-23, Step 3 slice 3b closed)
+- Slice 3c built (2026-12-23), with these code choices (not game rules):
+  - `FractureData` and `Data/Fracture/BaselineFracture.asset`: reach, near pieces and large pieces for each depth, plus the drawn size (0.98). `FractureData.DepthFor` is the one place that turns tier and hardness into a depth. A depth past the end of the list uses the last entry. The validator checks the file.
+  - `VoronoiFracture.ScatterAround`: near points sit between the hit and the reach, closer together near the hit. Large points sit outside the reach but at most twice as far, which boxes the small pieces in a little. If hardly any of the slab lies outside the reach, fewer large pieces are made.
+  - The temporary fields on `TowerSpawner` are gone. Without fracture data it warns, and hits break nothing.
+  - A hit too weak for the material is still recorded.
+  - Tests: EditMode 357 to 399. Also checked by hand: passing the hit position in world coordinates made the new moved-tower test fail (exit 8); restoring the code made all pass.
+  - The collider test now allows 1 cm at a corner (was 5 mm): one flat sliver out of 2,700 pieces had two corners 6 mm off. Faces, which stop shots, were within 0.7 mm (limit stays 1 mm).
+  - To judge in the Play check: depth 1 pieces are bigger than "small shards within 0.4 m" suggests. Their corners reach about 0.8 m from the hit, because 3 large flat-sided pieces cannot wrap tightly around a small spot. In a trial, 7 large pieces made the small ones about half the volume. Not changed: 3 is the approved number.
+  - Break time in Edit mode tests (not Play mode), one slab: tiers 1 to 3 about 2 ms, tier 4 about 6 ms, slowest 8 to 9 ms (one first break took 28 ms). Tier 4 is already near the 8 ms limit from the plan with one slab, so 3d1 will very likely pass it. Watch this in 3d1 instead of waiting for 3f.
+
+## Work stopped here (2026-12-23, Step 3 slice 3c built, before the owner's Play check)
+Slice 3c (stronger hits break more, smallest pieces near the hit, still one slab per hit) is built and committed in two parts: EditMode 399 of 399 passed. Not checked: nothing run in Play mode; nobody has seen the pieces. Next: the owner's Play check (one hit per tier on fresh slabs, write down the four break times), then close 3c, then build 3d1 in a fresh session.
+
+Earlier note (end of slice 3b, closed), kept for the record:
 Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next, in a fresh session: write the revised plan for the rest of Step 3 (3c, then a new slice for spreading to neighbouring slabs, then the old 3d and 3e), using the answers above and proposing reach distances. Get the owner's approval before building 3c.
 
 Not measured yet: break time in Play mode (the readout shows it, no numbers written down), frame rate, memory and draw calls (3e). Not checked: identical pieces on a different computer.

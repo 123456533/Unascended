@@ -418,8 +418,7 @@ MonoBehaviour:
   floorMaterial: {fileID: 2100000, guid: da7e2edbf52bcc44296b8f63f9e57564, type: 2}
   floorSize: {x: 40, y: 40}
   floorThickness: 1
-  piecesPerHit: 8
-  pieceDrawnScale: 0.98
+  fracture: {fileID: 11400000, guid: f51aad4ee5104efda0b99d12c2c5b0e9, type: 2}
 --- !u!4 &1450238803
 Transform:
   m_ObjectHideFlags: 0
