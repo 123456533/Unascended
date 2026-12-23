@@ -228,6 +228,14 @@ Newest at the bottom. Add the date, the decision and the reason.
     - Spreading is its own slice, right after 3c. So 3c still breaks only the slab that was hit.
   - To watch: more slabs per hit means more pieces, colliders and break time, so it presses on the 33 ms frame limit and the 300 live chunk cap (once pieces fall, Step 4).
 
+- Step 3 revised plan approved by the owner (2026-12-23). Order: 3c (strength matters, one slab per hit), 3d1 (breaking spreads to neighbours), 3d2 (seams disappear), 3e (old 3d: pieces break again), 3f (old 3e: measure). One slice per session, each committed in parts as before.
+  - Reach from the impact point, by depth: 0.4 m, 0.8 m, 1.5 m, 2.5 m for depths 1 to 4. Placeholders to tune, kept in a data file. Reach follows depth (tier - hardness + 1), so harder materials are damaged less far. For stone (hardness 1), depth equals tier.
+  - A rough simulation of random hits (not measured in Unity) gives about 2, 4, 8 and 19 slabs in reach. A tier 4 hit covers about 5 m of a 6 m wide tower; the owner calls that a strong test.
+  - 3c keeps the approved amounts, applied to the slab that was hit: 6 small + 3 large, 8 + 3, 10, 30.
+  - 3d1: one set of crack points per hit cuts every slab in reach, so cracks line up across seams, but seams still show as cracks. Small pieces are then counted per hit, not per slab (6, 8, 16, 30), plus 1 or 2 large leftovers per affected slab. A slab grazed by only a few centimetres stays whole.
+  - 3d2: parts of one piece on both sides of a seam are joined if the result is still convex and its volume matches. Simulated: a tier 4 hit drops from about 135 parts to about 45 or more. Seam cracks may stay at the inside of the tower's 12 corners.
+  - Safeguard for 3d2 (owner): joining seams is the riskiest part. If it turns out far more complex than planned, stop and ask the owner before going on. It is an optimisation (it helps the 300 live chunk cap) more than a design need.
+
 ## Work stopped here (2026-12-23, Step 3 slice 3b closed)
 Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next, in a fresh session: write the revised plan for the rest of Step 3 (3c, then a new slice for spreading to neighbouring slabs, then the old 3d and 3e), using the answers above and proposing reach distances. Get the owner's approval before building 3c.
 
