@@ -167,8 +167,21 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Parametric event records with on-demand regeneration are kept only for planet-scale events far away. Reason: storing every chunk at that scale is not practical.
 - Cost to watch: snapshots are larger than a hit log. The baseline's 100 KB save limit was set for the log, so Step 6 measures the real size and the limit is set again. The format is still readable JSON first, binary if it is too big.
 - Documents only. No code changed; no save code exists yet.
+- Step 2 slice 4a closed (2026-12-23): the owner reported the Play checks done and slices 1 to 4a done. No problems were reported.
+- Slice 4b built (2026-12-23), with these code choices (not game rules):
+  - `HitSeed`: seed = Mix(Mix(save seed) + hit number x 0x9E3779B9), 32-bit whole numbers that wrap around, where Mix is the published MurmurHash3 finishing step written out in our own code. Every step is reversible, so two hits in one save never share a seed. A seed can be 0 (one hit number in 4 billion), so Step 3 must not feed it to a random generator that refuses 0 (`Unity.Mathematics.Random` does).
+  - `HitRecord`: plain numbers only (number, slab, power, tier, seed, position and direction in world and tower-relative coordinates). `HitLog`: the list in memory; a hit's number is its place in the list. Floor hits and unlabelled objects are refused and use no number.
+  - `ImpactTarget` now also names the structure its slab belongs to (the `Tower` object), which tower-relative values are measured from. So the caster needs no link to the tower.
+  - The recorded power is the one fixed at the click, carried by the icicle, not the wheel's power at impact.
+  - Hits that land in the same frame are listed in the order they happened (time of impact, then firing order). Before, that order was not guaranteed, so a slow frame could have swapped two hits' numbers and seeds.
+  - `BaselineSaveData` type and `Data/Saves/BaselineSave.asset` (save seed 12345). The validator rejects 0 as "not set". Linked on the caster in the scene (one line added with Unity closed; Unity did not rewrite it).
+  - Readout: two more lines for the last hit (number, slab, tier, seed, then tower-relative position), and a bigger box.
+  - Tests: EditMode 285 to 303. The pinned seeds were worked out by a separate Perl script, not by the C# code. Same records at 144, 60, 30 and 2 fps and with uneven frames. Also checked by hand: removing the same-frame sorting made the frame rate test fail (exit 8: at 2 fps hit 0 was recorded on slab 13 instead of 108); restoring it made all 303 pass again.
 
-## Work stopped here (2026-12-22, Step 2 slice 4a built, waiting for the owner's Play check)
+## Work stopped here (2026-12-23, Step 2 slice 4b built, waiting for the owner's Play check)
+Step 2 slices 1 to 4a are closed. Slice 4b is built and committed in two parts: EditMode 303 of 303 passed. Not checked: nothing run in Play mode; nobody has seen the last-hit lines or the bigger readout box. Next: the owner's Play check, then close 4b and Step 2, then plan Step 3 (fracture) in a fresh session.
+
+Earlier note (end of slice 4a build, before the owner's Play check), kept for the record:
 Step 2 slices 1 to 3b are closed. Slice 4a is built and committed in two parts: EditMode 285 of 285 passed. Not checked: nothing run in Play mode; nobody has seen the markers, the icicle stopping at the tower, or the floor Console line. Next: the owner's Play check, then close 4a, then build 4b (the hit record) in a fresh session.
 
 Earlier note (end of Step 2 slice 3b, closed), kept for the record:

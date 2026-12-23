@@ -28,6 +28,8 @@ namespace Unascended.Tests
         private const string IcicleMaterialPath = "Assets/_Project/Art/Materials/IcicleIce.mat";
         private const string MarkerMaterialPath = "Assets/_Project/Art/Materials/DebugMarker.mat";
 
+        private const string SavePath = "Assets/_Project/Data/Saves/BaselineSave.asset";
+
         private Scene scene;
         private TowerSpawner spawner;
 
@@ -122,6 +124,8 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(IcicleMaterialPath)), "Icicle Material");
             Assert.That(so.FindProperty("markerMaterial").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(MarkerMaterialPath)), "Marker Material");
+            Assert.That(so.FindProperty("save").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<BaselineSaveData>(SavePath)), "Save");
         }
 
         [Test]
