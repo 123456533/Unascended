@@ -19,7 +19,10 @@ namespace Unascended.Destruction
     /// Each collider has an <see cref="ImpactTarget"/> next to it naming its slab number, or the floor.
     /// No Rigidbody: the tower does not move yet.
     ///
-    /// Not here yet, on purpose: physics bodies, the attachment graph and fracture.
+    /// Step 3 slice 3b: the Tower object gets a <see cref="DestructibleStructure"/>, which swaps a slab that
+    /// is hit for its pieces.
+    ///
+    /// Not here yet, on purpose: physics bodies and the attachment graph.
     /// Runs once at start, not every frame, so the small allocations here are fine.
     /// </summary>
     public sealed class TowerSpawner : MonoBehaviour
@@ -30,6 +33,9 @@ namespace Unascended.Destruction
         [Tooltip("Render material for the outside of the slabs (placeholder stone look).")]
         [SerializeField] private Material slabMaterial;
 
+        [Tooltip("Render material for faces made by breaking (Art/Materials/StoneInterior, darker).")]
+        [SerializeField] private Material interiorMaterial;
+
         [Tooltip("Render material for the floor (placeholder, darker than the stone).")]
         [SerializeField] private Material floorMaterial;
 
@@ -39,10 +45,21 @@ namespace Unascended.Destruction
         [Tooltip("Floor thickness in metres. The floor's top is at y = 0, where the tower stands.")]
         [SerializeField] private float floorThickness = 1f;
 
+        [Tooltip("Pieces a slab breaks into, at every power tier. Temporary: slice 3c replaces it with a data file.")]
+        [Min(2)]
+        [SerializeField] private int piecesPerHit = 8;
+
+        [Tooltip("Size pieces are drawn at, so cracks show. 0.98 is 2% smaller. Colliders keep the exact shape. Temporary: moves into the slice 3c data file.")]
+        [Range(0.5f, 1f)]
+        [SerializeField] private float pieceDrawnScale = 0.98f;
+
         private readonly List<Mesh> spawnedMeshes = new List<Mesh>();
 
         /// <summary>Parent object of all slab objects, or null before spawning.</summary>
         public Transform TowerRoot { get; private set; }
+
+        /// <summary>The breakable tower: its current chunks and their objects. Null before spawning.</summary>
+        public DestructibleStructure Structure { get; private set; }
 
         /// <summary>The floor object, or null before spawning.</summary>
         public Transform Floor { get; private set; }
@@ -67,6 +84,7 @@ namespace Unascended.Destruction
                 return;
             }
             if (slabMaterial == null) Debug.LogWarning("TowerSpawner: no slab material set. Slabs will draw pink.", this);
+            if (interiorMaterial == null) Debug.LogWarning("TowerSpawner: no interior material set. Broken faces will draw pink.", this);
             if (floorMaterial == null) Debug.LogWarning("TowerSpawner: no floor material set. The floor will draw pink.", this);
 
             SpawnTower();
@@ -80,6 +98,9 @@ namespace Unascended.Destruction
         /// <summary>Destroys the spawned objects and their meshes.</summary>
         public void Clear()
         {
+            // Not "!= null": when Play stops, the object may already be gone but still needs releasing.
+            if (!ReferenceEquals(Structure, null)) Structure.Release();
+            Structure = null;
             if (TowerRoot != null) DestroySafely(TowerRoot.gameObject);
             if (Floor != null) DestroySafely(Floor.gameObject);
             for (int i = 0; i < spawnedMeshes.Count; i++)
@@ -108,6 +129,8 @@ namespace Unascended.Destruction
                 var root = new GameObject("Tower");
                 TowerRoot = root.transform;
                 TowerRoot.SetParent(transform, false);
+                Structure = root.AddComponent<DestructibleStructure>();
+                Structure.Init(slabMaterial, interiorMaterial, piecesPerHit, pieceDrawnScale);
 
                 for (int i = 0; i < chunks.Length; i++)
                 {
@@ -126,6 +149,7 @@ namespace Unascended.Destruction
                     slabCollider.convex = true;
                     slabCollider.sharedMesh = mesh;
                     ImpactTarget.AddTo(slab, chunk.Id, TowerRoot);
+                    Structure.AddSlab(chunk, cornerArray, slab);
                 }
                 SlabCount = chunks.Length;
             }

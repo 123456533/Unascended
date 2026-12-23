@@ -12,7 +12,7 @@ namespace Unascended.Destruction
         /// <summary>Position in the list of recorded hits, counting from 0.</summary>
         public readonly int Number;
 
-        /// <summary>The slab that was hit (Chunk.Id).</summary>
+        /// <summary>The slab or piece that was hit (its chunk number, <see cref="LiveChunk.Id"/>).</summary>
         public readonly int SlabId;
 
         /// <summary>Spell power, fixed at the click that started the cast.</summary>

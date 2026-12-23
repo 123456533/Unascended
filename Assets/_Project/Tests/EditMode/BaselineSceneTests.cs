@@ -20,6 +20,7 @@ namespace Unascended.Tests
         private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
         private const string TowerPath = "Assets/_Project/Data/Towers/BaselineTower.asset";
         private const string SlabMaterialPath = "Assets/_Project/Art/Materials/StoneExterior.mat";
+        private const string InteriorMaterialPath = "Assets/_Project/Art/Materials/StoneInterior.mat";
         private const string FloorMaterialPath = "Assets/_Project/Art/Materials/FloorPlaceholder.mat";
         private const string ControlsPath = "Assets/_Project/Core/BaselineControls.inputactions";
         private const string CasterPath = "Assets/_Project/Data/Caster/BaselineCaster.asset";
@@ -65,6 +66,10 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(SlabMaterialPath)), "Slab Material");
             Assert.That(so.FindProperty("floorMaterial").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(FloorMaterialPath)), "Floor Material");
+            Assert.That(so.FindProperty("interiorMaterial").objectReferenceValue,
+                Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(InteriorMaterialPath)), "Interior Material");
+            Assert.That(so.FindProperty("piecesPerHit").intValue, Is.EqualTo(8), "Pieces Per Hit");
+            Assert.That(so.FindProperty("pieceDrawnScale").floatValue, Is.EqualTo(0.98f), "Piece Drawn Scale");
             Assert.That(so.FindProperty("floorSize").vector2Value, Is.EqualTo(new Vector2(40f, 40f)), "Floor Size");
             Assert.That(so.FindProperty("floorThickness").floatValue, Is.EqualTo(1f), "Floor Thickness");
         }

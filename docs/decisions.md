@@ -202,8 +202,25 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Plain C#, written to suit Burst, but not compiled with Burst.
   - Tests: EditMode 303 to 334. All 180 slabs at 1, 2, 8 and 30 pieces: closed, convex, total volume within 0.01%. No overlaps, pieces stay inside the slab, outside area is kept, each piece is the part closest to its point, same seed is bit-identical on this computer, different seeds differ, bad input throws, and thousands of random cuts, half of them exactly through existing corners. `PieceChecks` holds the shared geometry checks.
   - Also checked by hand: cutting 1 cm short of halfway made 6 tests fail, and not closing the opening made 15 fail (exit 8 both times); restoring the code made all 334 pass.
+- Slice 3b built (2026-12-23), with these code choices (not game rules):
+  - `LiveChunks`: the list of chunks that exist now, with exact shapes (this is what Step 6 saves). Breaking removes a chunk and adds its pieces at the end. Numbers carry on after the slabs (180, 181, ...) and are never reused, so the list is always in number order.
+  - Anchoring: a piece is anchored only if its parent was and one of its original outside faces lies flat on the floor (within 0.1 mm).
+  - `ConvexMesher`: mesh data for any convex piece, with outside faces (`StoneExterior`) and cut faces (`StoneInterior`) in separate lists.
+  - `DestructibleStructure`: sits on the `Tower` object and swaps a hit slab's object for one per piece. The caster reaches it through the label on whatever was hit, so it needs no link to the tower.
+  - Only the drawn mesh is 2% smaller. Colliders have the exact shape, so a shot cannot slip through a crack. Each piece therefore has two meshes.
+  - Two hits on one slab in the same frame: the first breaks it, the second is recorded on the piece now at that spot. Otherwise records would depend on the frame rate.
+  - Piece count (8) and drawn size (0.98) are fields on `TowerSpawner` for now. They move into the slice 3c data file.
+  - Readout: "Last break: 8 pieces in 1.23 ms (187 in tower)". The time covers cutting, meshes, colliders and scene objects. The last-hit line now says "chunk" instead of "slab", because it can be a piece.
+  - Tests: EditMode 334 to 357. Also checked by hand: two deliberate bugs (every piece of a bottom slab stays anchored; colliders shrunk like the drawn mesh) made 3 tests fail (exit 8); restoring the code made all pass.
+  - Found while testing: Unity's `Collider.ClosestPoint` was up to 18 cm wrong on some pieces whose colliders are right. Rays, which the icicle uses, met every corner of all 1,440 pieces within 5 mm and every face within 1 mm. Do not use `ClosestPoint` for exact work on pieces.
+  - To watch: from the camera (27 m from the tower) a 2% crack is about half a pixel wide, so it may be hard to see. The owner judges this in the Play check.
 
-## Work stopped here (2026-12-23, Step 3 slice 3a built)
+## Work stopped here (2026-12-23, Step 3 slice 3b built)
+Slice 3b (an icicle hit swaps the slab for 8 pieces) is built and committed in two parts: EditMode 357 of 357 passed. Not checked: nothing run in Play mode; nobody has seen the pieces, the cracks, the darker inside faces or the new readout line. Next: the owner's Play check, then close 3b, then slice 3c in a fresh session.
+
+Not measured yet: break time in Play mode (the readout shows it), frame rate, memory and draw calls (3e). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3a), kept for the record:
 Slice 3a (fracture math) is built and committed: EditMode 334 of 334 passed. Nothing in the scene uses it yet, so the game looks and plays as before and 3a needs no Play check. Next: slice 3b (a hit breaks the slab into 8 pieces) in a fresh session. Its plan and all answers are above; no open questions.
 
 Not measured yet: how long a break takes, frame rate, memory and draw calls (break time from 3b, the rest in 3e). Not checked: identical pieces on a different computer.

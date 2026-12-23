@@ -119,10 +119,10 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void ReadoutShowsNumberSlabTierSeedAndTowerPosition()
+        public void ReadoutShowsNumberChunkTierSeedAndTowerPosition()
         {
             log.TryRecord(slab, 0.6f, 3, new Vector3(3f, 5f, 0.25f), Vector3.left, out _);
-            Assert.AreEqual("Last hit #0   slab 87   tier 3   seed 1667532479\n   on tower (3.00, 5.00, 0.25)",
+            Assert.AreEqual("Last hit #0   chunk 87   tier 3   seed 1667532479\n   on tower (3.00, 5.00, 0.25)",
                 BaselineCaster.DescribeLastHit(log.Hits));
             Assert.AreEqual("Last hit: none yet\n", BaselineCaster.DescribeLastHit(new HitLog(1u).Hits));
         }

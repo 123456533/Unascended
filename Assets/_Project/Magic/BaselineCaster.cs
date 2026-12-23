@@ -24,6 +24,8 @@ namespace Unascended.Magic
     /// "floor hit (not recorded)".
     /// Slice 4b: each slab hit is added to a list in memory (HitLog) with its number, power, tier,
     /// seed and place, and the readout shows the last one. Floor hits are not recorded.
+    /// Step 3 slice 3b: a slab hit also breaks the slab into pieces (DestructibleStructure), and the
+    /// readout shows the last break: how many pieces, how long it took, and the tower's chunk count.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -64,6 +66,7 @@ namespace Unascended.Magic
         private IcicleProjectiles icicles;
         private DebugMarkers markers;
         private HitLog hits;
+        private BreakResult lastBreak;
         private Camera aimCamera;
         private InputAction aimAction;
         private InputActionMap actionMap;
@@ -142,8 +145,9 @@ namespace Unascended.Magic
                 IcicleImpact impact = icicles.Impacts[i];
                 markers.Show(impact.Point);
                 if (impact.IsFloor) Debug.Log(FloorHitMessage, this);
-                changed |= hits.TryRecord(impact.Target, impact.Power, tiers.TierForPower(impact.Power),
-                    impact.Point, impact.Direction, out _);
+                changed |= DestructibleStructure.ApplyHit(hits, impact.Target, impact.Power,
+                    tiers.TierForPower(impact.Power), impact.Point, impact.Direction, out _, out BreakResult broke);
+                if (broke.PieceCount > 0) lastBreak = broke;
             }
 
             // Aim follows the cursor while the icicle grows; it fires where the cursor points when done.
@@ -193,7 +197,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 218f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 246f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -228,7 +232,8 @@ namespace Unascended.Magic
                       DescribeMastery(state.Mastery, state.Cap) + "\n" +
                       DescribeCost(state.CurrentCost, spell.LengthForPower(state.Power)) + "\n" +
                       DescribeCast(shownCastPercent) + "\n" +
-                      DescribeLastHit(hits.Hits) +
+                      DescribeLastHit(hits.Hits) + "\n" +
+                      DescribeLastBreak(lastBreak) +
                       "\nScroll: power   [ ]: mastery   R: refill";
         }
 
@@ -263,7 +268,7 @@ namespace Unascended.Magic
         }
 
         /// <summary>
-        /// The readout's two last-hit lines: "Last hit #0   slab 87   tier 3   seed 1667532479", then
+        /// The readout's two last-hit lines: "Last hit #0   chunk 87   tier 3   seed 1667532479", then
         /// where it is relative to the tower. "Last hit: none yet" and a blank line before the first.
         /// </summary>
         public static string DescribeLastHit(IReadOnlyList<HitRecord> hits)
@@ -271,8 +276,17 @@ namespace Unascended.Magic
             if (hits.Count == 0) return "Last hit: none yet\n";
             HitRecord h = hits[hits.Count - 1];
             return string.Format(CultureInfo.InvariantCulture,
-                "Last hit #{0}   slab {1}   tier {2}   seed {3}\n   on tower ({4:0.00}, {5:0.00}, {6:0.00})",
+                "Last hit #{0}   chunk {1}   tier {2}   seed {3}\n   on tower ({4:0.00}, {5:0.00}, {6:0.00})",
                 h.Number, h.SlabId, h.Tier, h.Seed, h.LocalPosition.x, h.LocalPosition.y, h.LocalPosition.z);
+        }
+
+        /// <summary>The readout's break line, e.g. "Last break: 8 pieces in 1.23 ms   (187 in tower)".</summary>
+        public static string DescribeLastBreak(BreakResult b)
+        {
+            return b.PieceCount == 0
+                ? "Last break: none yet"
+                : string.Format(CultureInfo.InvariantCulture, "Last break: {0} pieces in {1:0.00} ms   ({2} in tower)",
+                    b.PieceCount, b.Milliseconds, b.ChunksNow);
         }
 
         /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>

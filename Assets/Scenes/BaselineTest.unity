@@ -414,9 +414,12 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   tower: {fileID: 11400000, guid: a425450dc3974c1f80127bd398c24b74, type: 2}
   slabMaterial: {fileID: 2100000, guid: 8c4e8ef8ee7a84647ad72ed436e47e95, type: 2}
+  interiorMaterial: {fileID: 2100000, guid: 517a8e43b83a94c4081b10fd9404d59e, type: 2}
   floorMaterial: {fileID: 2100000, guid: da7e2edbf52bcc44296b8f63f9e57564, type: 2}
   floorSize: {x: 40, y: 40}
   floorThickness: 1
+  piecesPerHit: 8
+  pieceDrawnScale: 0.98
 --- !u!4 &1450238803
 Transform:
   m_ObjectHideFlags: 0
