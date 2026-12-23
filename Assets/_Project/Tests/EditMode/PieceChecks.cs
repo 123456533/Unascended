@@ -104,6 +104,22 @@ namespace Unascended.Tests
         }
 
         /// <summary>
+        /// The smallest distance between two parallel planes that hold the piece between them, trying the
+        /// direction of each of its faces.
+        /// </summary>
+        public static double Thickness(in ConvexPieces p, int piece)
+        {
+            ConvexPiece info = p.Pieces[piece];
+            double thickness = double.MaxValue;
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                Project(p, info, p.Faces[info.FaceStart + f].Normal, out double lo, out double hi);
+                thickness = math.min(thickness, hi - lo);
+            }
+            return thickness;
+        }
+
+        /// <summary>
         /// True if two pieces share some volume (touching does not count). Separating-axis test: two
         /// convex solids are apart exactly when, along some direction, their shadows do not overlap.
         /// It is enough to try each face direction and each cross of two edge directions.

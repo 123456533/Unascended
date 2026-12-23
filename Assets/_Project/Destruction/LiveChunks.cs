@@ -39,12 +39,22 @@ namespace Unascended.Destruction
         private ConvexPieces broken;   // working space for Break
         private ConvexShape shape;     // working space
 
+        // Working space for BreakAround: the slabs one hit reaches, the crack points, and pieces per slab.
+        private ConvexPieces inReach;
+        private NativeList<int> inReachIds;
+        private NativeList<double3> points;
+        private NativeList<int> pieceCounts;
+
         public LiveChunks()
         {
             chunks = new NativeList<LiveChunk>(256, Allocator.Persistent);
             shapes = new ConvexPieces(Allocator.Persistent);
             broken = new ConvexPieces(Allocator.Persistent);
             shape = new ConvexShape(Allocator.Persistent);
+            inReach = new ConvexPieces(Allocator.Persistent);
+            inReachIds = new NativeList<int>(32, Allocator.Persistent);
+            points = new NativeList<double3>(64, Allocator.Persistent);
+            pieceCounts = new NativeList<int>(32, Allocator.Persistent);
         }
 
         public void Dispose()
@@ -54,6 +64,10 @@ namespace Unascended.Destruction
             shapes.Dispose();
             broken.Dispose();
             shape.Dispose();
+            inReach.Dispose();
+            inReachIds.Dispose();
+            points.Dispose();
+            pieceCounts.Dispose();
         }
 
         public int Count => chunks.Length;
@@ -119,6 +133,58 @@ namespace Unascended.Destruction
             return ReplaceWithBroken(index);
         }
 
+        /// <summary>
+        /// Breaks the slab that was hit and every other whole slab within reach, all along the same cracks
+        /// (slice 3d1). A slab stays whole when the reach goes less than <paramref name="grazeDepth"/>
+        /// metres into it, or when no crack crosses it. The hit is in the structure's own coordinates.
+        /// Puts the broken slabs in <paramref name="brokenIds"/>, in number order, and returns how many
+        /// pieces were made. They are the last ones in the list, slab after slab in that same order.
+        /// </summary>
+        public int BreakAround(int hitId, float3 hit, in FractureAmounts amounts, float grazeDepth, uint seed,
+            NativeList<int> brokenIds)
+        {
+            brokenIds.Clear();
+            int hitIndex = IndexOf(hitId);
+            if (hitIndex < 0) throw new ArgumentException($"Chunk {hitId} does not exist.", nameof(hitId));
+
+            inReach.Clear();
+            inReachIds.Clear();
+            int hitShape = -1;
+            for (int i = 0; i < chunks.Length; i++)
+            {
+                if (i == hitIndex) hitShape = inReach.Count;
+                else if (chunks[i].Level != ChunkLevel.Slab || !Reaches(i, hit, amounts.reach - grazeDepth)) continue;
+                shapes.CopyTo(i, ref shape);
+                inReach.Add(shape);
+                inReachIds.Add(chunks[i].Id);
+            }
+
+            // Cut everything first: if it throws, the list is still untouched.
+            SpreadFracture.Scatter(inReach, hitShape, hit, amounts, seed, points);
+            SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts);
+
+            int made = 0, first = 0;
+            for (int s = 0; s < inReachIds.Length; s++)
+            {
+                int count = pieceCounts[s];
+                if (count > 1)
+                {
+                    ReplaceWithBroken(IndexOf(inReachIds[s]), first, count);
+                    brokenIds.Add(inReachIds[s]);
+                    made += count;
+                }
+                first += count;
+            }
+            return made;
+        }
+
+        /// <summary>True when a chunk comes closer to a point than this distance.</summary>
+        private bool Reaches(int index, double3 point, double distance)
+        {
+            if (SpreadFracture.Outside(shapes, index, point) >= distance) return false;   // quick, rules out most
+            return math.distance(SpreadFracture.ClosestPoint(shapes, index, point), point) < distance;
+        }
+
         private int LoadShape(int id)
         {
             int index = IndexOf(id);
@@ -127,12 +193,15 @@ namespace Unascended.Destruction
             return index;
         }
 
-        private int ReplaceWithBroken(int index)
+        private int ReplaceWithBroken(int index) => ReplaceWithBroken(index, 0, broken.Count);
+
+        /// <summary>Replaces a chunk with some of the pieces in the working space.</summary>
+        private int ReplaceWithBroken(int index, int first, int count)
         {
             LiveChunk parent = chunks[index];
             chunks.RemoveAt(index);
             shapes.RemoveAt(index);
-            for (int i = 0; i < broken.Count; i++)
+            for (int i = first; i < first + count; i++)
             {
                 broken.CopyTo(i, ref shape);
                 shapes.Add(shape);
@@ -144,7 +213,7 @@ namespace Unascended.Destruction
                     Anchored = parent.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
                 });
             }
-            return broken.Count;
+            return count;
         }
 
         /// <summary>

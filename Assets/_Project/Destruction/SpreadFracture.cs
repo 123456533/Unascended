@@ -1,0 +1,331 @@
+using System;
+using Unity.Collections;
+using Unity.Mathematics;
+
+namespace Unascended.Destruction
+{
+    /// <summary>
+    /// Breaks several touching shapes with one hit (Step 3 slice 3d1). One set of crack points is made
+    /// for the whole hit, and every shape is cut by all of them, so the cracks on both sides of a seam
+    /// are the same planes and line up.
+    ///
+    /// Plain numbers in, plain numbers out: which shapes are in reach is decided by <see cref="LiveChunks"/>.
+    /// </summary>
+    public static class SpreadFracture
+    {
+        /// <summary>Tries per small point that land in the stone. The best of them is used.</summary>
+        private const int TriesPerPoint = 8;
+
+        /// <summary>Limit on tries, because some land in the air between or beside the shapes.</summary>
+        private const int MostTriesPerPoint = 64;
+
+        private const int TriesPerLargePoint = 32;
+
+        /// <summary>How far outside a shape (metres) a point still counts as in it, so seams have no gap.</summary>
+        private const double SeamTolerance = 1e-6;
+
+        // ---- Distance ----
+
+        /// <summary>The spot in a shape nearest to a point: the point itself when it is inside.</summary>
+        public static double3 ClosestPoint(in ConvexPieces shapes, int shape, double3 point)
+        {
+            ConvexPiece info = shapes.Pieces[shape];
+            bool inside = true;
+            double bestSquared = double.MaxValue;
+            double3 best = point;
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = shapes.Faces[info.FaceStart + f];
+                double3 normal = face.Normal;
+                double inFront = math.dot(normal, point - Corner(shapes, info, face, 0));
+                if (inFront <= 0.0) continue;   // the nearest spot is on a face the point is in front of
+                inside = false;
+
+                // Straight down onto the face, if that lands between its edges. Else the nearest edge.
+                double3 candidate = point - normal * inFront;
+                bool onFace = true;
+                for (int k = 0; k < face.LoopCount; k++)
+                {
+                    double3 a = Corner(shapes, info, face, k), along = Corner(shapes, info, face, k + 1) - a;
+                    if (math.dot(math.cross(along, candidate - a), normal) >= 0.0) continue;
+                    onFace = false;
+                    double3 onEdge = a + along * math.saturate(math.dot(point - a, along) / math.lengthsq(along));
+                    Keep(onEdge, point, ref best, ref bestSquared);
+                }
+                if (onFace) Keep(candidate, point, ref best, ref bestSquared);
+            }
+            return inside ? point : best;
+        }
+
+        private static void Keep(double3 candidate, double3 point, ref double3 best, ref double bestSquared)
+        {
+            double squared = math.distancesq(candidate, point);
+            if (squared >= bestSquared) return;
+            best = candidate;
+            bestSquared = squared;
+        }
+
+        private static double3 Corner(in ConvexPieces shapes, ConvexPiece info, ConvexFace face, int k) =>
+            shapes.Corners[info.CornerStart + shapes.Loops[face.LoopStart + k % face.LoopCount]];
+
+        /// <summary>How far a point is in front of the face it is most in front of. 0 or less: inside.</summary>
+        public static double Outside(in ConvexPieces shapes, int shape, double3 point)
+        {
+            ConvexPiece info = shapes.Pieces[shape];
+            double outside = double.MinValue;
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = shapes.Faces[info.FaceStart + f];
+                outside = math.max(outside, math.dot((double3)face.Normal, point - Corner(shapes, info, face, 0)));
+            }
+            return outside;
+        }
+
+        // ---- Points ----
+
+        /// <summary>
+        /// Replaces <paramref name="points"/> with the crack points of one hit. First the small ones: within
+        /// the reach, closest together at the hit, and shared by all shapes. Then the large ones, outside the
+        /// reach: up to LargePieces in the shape that was hit and one in each other shape. A shape that lies
+        /// completely within the reach gets no large one. The same input always gives the same points.
+        /// </summary>
+        /// <param name="hitShape">Which of the shapes was hit.</param>
+        public static void Scatter(in ConvexPieces shapes, int hitShape, double3 hit, in FractureAmounts amounts,
+            uint seed, NativeList<double3> points)
+        {
+            if (!(amounts.reach > 0f) || !math.isfinite(amounts.reach))
+                throw new ArgumentException($"Reach is {amounts.reach}, it must be above 0.", nameof(amounts));
+            if (amounts.nearPieces < 1 || amounts.largePieces < 0)
+                throw new ArgumentException("Needs at least 1 near piece and no negative counts.", nameof(amounts));
+            if (!math.all(math.isfinite(hit))) throw new ArgumentException("The hit is not a real position.", nameof(hit));
+            points.Clear();
+
+            var stone = new Sampler(shapes, Allocator.Temp);
+            try
+            {
+                // A hit is found with a collider, so it can lie slightly outside the shape.
+                hit = ClosestPoint(shapes, hitShape, hit);
+                var random = new HitRandom(seed);
+                for (int i = 0; i < amounts.nearPieces; i++)
+                    points.Add(NearPoint(shapes, hitShape, hit, amounts.reach, stone, points, ref random));
+
+                int nearCount = points.Length;
+                for (int s = 0; s < shapes.Count; s++)
+                {
+                    int most = s == hitShape ? amounts.largePieces : math.min(1, amounts.largePieces);
+                    for (int i = 0; i < most; i++)
+                    {
+                        if (!TryLargePoint(shapes, s, hit, amounts.reach, stone, points, nearCount, ref random, out double3 p))
+                            break;
+                        points.Add(p);
+                    }
+                }
+            }
+            finally
+            {
+                stone.Dispose();
+            }
+        }
+
+        private static double3 NearPoint(in ConvexPieces shapes, int hitShape, double3 hit, double reach, in Sampler stone,
+            NativeList<double3> points, ref HitRandom random)
+        {
+            double3 best = default;
+            double bestScore = -1.0;
+            int landed = 0;
+            for (int attempt = 0; attempt < MostTriesPerPoint && landed < TriesPerPoint; attempt++)
+            {
+                double3 p = SlideTowardHit(stone.Anywhere(ref random), hit, reach, ref random);
+                if (!InAny(shapes, p)) continue;
+                landed++;
+
+                // Gap to the other points, compared with the distance from the hit: points close to the hit
+                // may sit close together, points further out may not.
+                double score = math.sqrt(NearestSquared(p, points, 0)) / (math.distance(p, hit) + 0.1 * reach);
+                if (score > bestScore)
+                {
+                    best = p;
+                    bestScore = score;
+                }
+            }
+            // The line from the hit to a spot in the shape that was hit never leaves that shape.
+            return landed > 0 ? best : SlideTowardHit(stone.In(hitShape, ref random), hit, reach, ref random);
+        }
+
+        private static double3 SlideTowardHit(double3 spot, double3 hit, double reach, ref HitRandom random)
+        {
+            double3 away = spot - hit;
+            double length = math.length(away);
+            double slide = random.NextDouble();
+            if (length > reach) slide *= reach / length;
+            return hit + away * slide;
+        }
+
+        /// <summary>
+        /// A spot in one shape, outside the reach but at most twice as far, so it boxes the small pieces in at
+        /// about the reach. Out of all tries, the one furthest from the other large points.
+        /// </summary>
+        private static bool TryLargePoint(in ConvexPieces shapes, int shape, double3 hit, double reach, in Sampler stone,
+            NativeList<double3> points, int nearCount, ref HitRandom random, out double3 best)
+        {
+            best = default;
+            double bestDistance = -1.0;
+            double3 closest = ClosestPoint(shapes, shape, hit);
+            for (int attempt = 0; attempt < TriesPerLargePoint; attempt++)
+            {
+                double3 p = stone.In(shape, ref random);
+                double distance = math.distance(p, hit);
+                if (distance <= reach) continue;
+                if (distance > 2.0 * reach) p = AtDistance(closest, p, hit, 2.0 * reach);
+
+                double nearest = NearestSquared(p, points, points.Length == nearCount ? 0 : nearCount);
+                if (nearest > bestDistance)
+                {
+                    best = p;
+                    bestDistance = nearest;
+                }
+            }
+            return bestDistance >= 0.0;
+        }
+
+        /// <summary>The spot between a (nearer to the hit) and b (further) that is exactly this far from the hit.</summary>
+        private static double3 AtDistance(double3 a, double3 b, double3 hit, double distance)
+        {
+            double3 along = b - a, from = a - hit;
+            double half = math.dot(along, from), squared = math.lengthsq(along);
+            double root = math.sqrt(math.max(0.0, half * half - squared * (math.lengthsq(from) - distance * distance)));
+            return a + along * math.saturate((root - half) / squared);
+        }
+
+        private static bool InAny(in ConvexPieces shapes, double3 p)
+        {
+            for (int s = 0; s < shapes.Count; s++)
+                if (Outside(shapes, s, p) <= SeamTolerance) return true;
+            return false;
+        }
+
+        private static double NearestSquared(double3 p, NativeList<double3> points, int from)
+        {
+            double nearest = 1e30;
+            for (int j = from; j < points.Length; j++) nearest = math.min(nearest, math.distancesq(p, points[j]));
+            return nearest;
+        }
+
+        /// <summary>
+        /// Picks random spots in the shapes. Each shape is split into four-cornered solids (its centre plus
+        /// one triangle of a face). Picking one by volume, then a spot in it, always lands in the stone.
+        /// </summary>
+        private struct Sampler : IDisposable
+        {
+            private NativeList<double3x4> solids;
+            private NativeList<double> volumeUpTo;
+            private NativeList<int> firstSolid;   // of each shape, plus one entry for the end
+
+            public Sampler(in ConvexPieces shapes, Allocator allocator)
+            {
+                solids = new NativeList<double3x4>(256, allocator);
+                volumeUpTo = new NativeList<double>(256, allocator);
+                firstSolid = new NativeList<int>(shapes.Count + 1, allocator);
+                double total = 0.0;
+                for (int s = 0; s < shapes.Count; s++)
+                {
+                    firstSolid.Add(solids.Length);
+                    ConvexPiece info = shapes.Pieces[s];
+                    double3 centre = double3.zero;
+                    for (int c = 0; c < info.CornerCount; c++) centre += shapes.Corners[info.CornerStart + c];
+                    centre /= info.CornerCount;
+                    for (int f = 0; f < info.FaceCount; f++)
+                    {
+                        ConvexFace face = shapes.Faces[info.FaceStart + f];
+                        double3 a = Corner(shapes, info, face, 0);
+                        for (int k = 1; k + 1 < face.LoopCount; k++)
+                        {
+                            double3 b = Corner(shapes, info, face, k), c = Corner(shapes, info, face, k + 1);
+                            total += math.abs(math.dot(a - centre, math.cross(b - centre, c - centre))) / 6.0;
+                            solids.Add(new double3x4(centre, a, b, c));
+                            volumeUpTo.Add(total);
+                        }
+                    }
+                }
+                firstSolid.Add(solids.Length);
+            }
+
+            public void Dispose()
+            {
+                solids.Dispose();
+                volumeUpTo.Dispose();
+                firstSolid.Dispose();
+            }
+
+            public double3 Anywhere(ref HitRandom random) => Pick(0, solids.Length, ref random);
+
+            public double3 In(int shape, ref HitRandom random) =>
+                Pick(firstSolid[shape], firstSolid[shape + 1], ref random);
+
+            private double3 Pick(int from, int to, ref HitRandom random)
+            {
+                double below = from == 0 ? 0.0 : volumeUpTo[from - 1];
+                double pick = below + random.NextDouble() * (volumeUpTo[to - 1] - below);
+                int index = from;
+                while (index < to - 1 && volumeUpTo[index] <= pick) index++;
+                double3x4 s = solids[index];
+                return VoronoiFracture.PointInSolid(s.c0, s.c1, s.c2, s.c3, ref random);
+            }
+        }
+
+        // ---- Cutting ----
+
+        /// <summary>
+        /// Cuts every shape by the same points. Replaces <paramref name="pieces"/> with the pieces of the
+        /// first shape, then of the second and so on, and <paramref name="counts"/> with how many each made.
+        /// </summary>
+        public static void Cut(in ConvexPieces shapes, NativeArray<double3> points, ref ConvexPieces pieces,
+            NativeList<int> counts)
+        {
+            VoronoiFracture.CheckPoints(points);
+            pieces.Clear();
+            counts.Clear();
+            var shape = new ConvexShape(Allocator.Temp);
+            var current = new ConvexShape(Allocator.Temp);
+            var next = new ConvexShape(Allocator.Temp);
+            var clipper = new ConvexClipper(Allocator.Temp);
+            try
+            {
+                for (int s = 0; s < shapes.Count; s++)
+                {
+                    shapes.CopyTo(s, ref shape);
+                    int before = pieces.Count;
+                    for (int i = 0; i < points.Length; i++)
+                    {
+                        // Most points own nothing of most shapes. Finding that out first saves all their cuts.
+                        if (OwnsNothing(shape, points, i)) continue;
+                        if (VoronoiFracture.CutCell(shape, points, i, ref current, ref next, ref clipper))
+                            pieces.Add(current);
+                    }
+                    counts.Add(pieces.Count - before);
+                }
+            }
+            finally
+            {
+                shape.Dispose();
+                current.Dispose();
+                next.Dispose();
+                clipper.Dispose();
+            }
+        }
+
+        /// <summary>True when one other point is closer to every corner, and so to the whole convex shape.</summary>
+        private static bool OwnsNothing(in ConvexShape shape, NativeArray<double3> points, int i)
+        {
+            for (int j = 0; j < points.Length; j++)
+            {
+                if (j == i) continue;
+                bool allCloser = true;
+                for (int c = 0; c < shape.Corners.Length && allCloser; c++)
+                    allCloser = math.distancesq(shape.Corners[c], points[j]) < math.distancesq(shape.Corners[c], points[i]);
+                if (allCloser) return true;
+            }
+            return false;
+        }
+    }
+}

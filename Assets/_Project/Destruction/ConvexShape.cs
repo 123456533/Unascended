@@ -129,6 +129,14 @@ namespace Unascended.Destruction
             planeEdges.Dispose();
         }
 
+        /// <summary>True when some of the shape lies past the plane, so <see cref="Clip"/> would change it.</summary>
+        public static bool Cuts(in ConvexShape source, double3 normal, double offset)
+        {
+            for (int i = 0; i < source.Corners.Length; i++)
+                if (math.dot(normal, source.Corners[i]) - offset > OnPlaneTolerance) return true;
+            return false;
+        }
+
         /// <summary>
         /// Writes the part of <paramref name="source"/> where dot(normal, point) is at most
         /// <paramref name="offset"/> into <paramref name="result"/> (a different shape). The opening left

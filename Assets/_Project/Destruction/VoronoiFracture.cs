@@ -175,6 +175,28 @@ namespace Unascended.Destruction
         /// </summary>
         public static void Fracture(in ConvexShape shape, NativeArray<double3> points, ref ConvexPieces pieces)
         {
+            CheckPoints(points);
+            pieces.Clear();
+            var current = new ConvexShape(Allocator.Temp);
+            var next = new ConvexShape(Allocator.Temp);
+            var clipper = new ConvexClipper(Allocator.Temp);
+            try
+            {
+                for (int i = 0; i < points.Length; i++)
+                {
+                    if (CutCell(shape, points, i, ref current, ref next, ref clipper)) pieces.Add(current);
+                }
+            }
+            finally
+            {
+                current.Dispose();
+                next.Dispose();
+                clipper.Dispose();
+            }
+        }
+
+        internal static void CheckPoints(NativeArray<double3> points)
+        {
             if (points.Length < 1) throw new ArgumentException("Fracture needs at least 1 point.", nameof(points));
             for (int i = 0; i < points.Length; i++)
             {
@@ -186,34 +208,26 @@ namespace Unascended.Destruction
                         throw new ArgumentException($"Points {j} and {i} are in the same place.", nameof(points));
                 }
             }
+        }
 
-            pieces.Clear();
-            var current = new ConvexShape(Allocator.Temp);
-            var next = new ConvexShape(Allocator.Temp);
-            var clipper = new ConvexClipper(Allocator.Temp);
-            try
+        /// <summary>
+        /// Cuts out the part of the shape closest to point <paramref name="i"/> and leaves it in
+        /// <paramref name="current"/>. Returns false when the point owns nothing.
+        /// </summary>
+        internal static bool CutCell(in ConvexShape shape, NativeArray<double3> points, int i, ref ConvexShape current,
+            ref ConvexShape next, ref ConvexClipper clipper)
+        {
+            current.CopyFrom(shape);
+            for (int j = 0; j < points.Length; j++)
             {
-                for (int i = 0; i < points.Length; i++)
-                {
-                    current.CopyFrom(shape);
-                    bool anythingLeft = true;
-                    for (int j = 0; j < points.Length && anythingLeft; j++)
-                    {
-                        if (j == i) continue;
-                        double3 normal = math.normalize(points[j] - points[i]);
-                        double offset = math.dot(normal, (points[i] + points[j]) * 0.5);
-                        anythingLeft = clipper.Clip(current, normal, offset, ref next);
-                        (current, next) = (next, current);
-                    }
-                    if (anythingLeft) pieces.Add(current);
-                }
+                if (j == i) continue;
+                double3 normal = math.normalize(points[j] - points[i]);
+                double offset = math.dot(normal, (points[i] + points[j]) * 0.5);
+                if (!ConvexClipper.Cuts(current, normal, offset)) continue;
+                if (!clipper.Clip(current, normal, offset, ref next)) return false;
+                (current, next) = (next, current);
             }
-            finally
-            {
-                current.Dispose();
-                next.Dispose();
-                clipper.Dispose();
-            }
+            return true;
         }
 
         /// <summary>
@@ -398,7 +412,13 @@ namespace Unascended.Destruction
             double pick = random.NextDouble() * total;
             int index = 0;
             while (index < volumeUpTo.Length - 1 && volumeUpTo[index] <= pick) index++;
+            int3 c = triangles[index];
+            return PointInSolid(centre, shape.Corners[c.x], shape.Corners[c.y], shape.Corners[c.z], ref random);
+        }
 
+        /// <summary>A random spot in the four-cornered solid between these points, evenly spread.</summary>
+        internal static double3 PointInSolid(double3 centre, double3 a, double3 b, double3 c, ref HitRandom random)
+        {
             // Three random numbers fill a cube. Folding the parts outside back in fills the
             // four-cornered solid evenly.
             double s = random.NextDouble(), t = random.NextDouble(), u = random.NextDouble();
@@ -419,9 +439,7 @@ namespace Unascended.Destruction
                 u = s + t + u - 1.0;
                 s = 1.0 - t - old;
             }
-            int3 c = triangles[index];
-            return centre + (shape.Corners[c.x] - centre) * s + (shape.Corners[c.y] - centre) * t +
-                   (shape.Corners[c.z] - centre) * u;
+            return centre + (a - centre) * s + (b - centre) * t + (c - centre) * u;
         }
     }
 }
