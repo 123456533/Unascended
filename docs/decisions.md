@@ -246,7 +246,14 @@ Newest at the bottom. Add the date, the decision and the reason.
   - To judge in the Play check: depth 1 pieces are bigger than "small shards within 0.4 m" suggests. Their corners reach about 0.8 m from the hit, because 3 large flat-sided pieces cannot wrap tightly around a small spot. In a trial, 7 large pieces made the small ones about half the volume. Not changed: 3 is the approved number.
   - Break time in Edit mode tests (not Play mode), one slab: tiers 1 to 3 about 2 ms, tier 4 about 6 ms, slowest 8 to 9 ms (one first break took 28 ms). Tier 4 is already near the 8 ms limit from the plan with one slab, so 3d1 will very likely pass it. Watch this in 3d1 instead of waiting for 3f.
 
-## Work stopped here (2026-12-23, Step 3 slice 3c built, before the owner's Play check)
+- Step 3 slice 3c closed (2026-12-23): after being asked for the Play check, the owner reported "looks good". The amounts stay as they are, including 3 large pieces at depths 1 and 2. The owner gave no break times, so break time in Play mode is still not recorded.
+
+## Work stopped here (2026-12-23, Step 3 slice 3c closed)
+Slice 3c is done and committed: EditMode 399 of 399 passed. Next, in a fresh session: slice 3d1 (breaking spreads to neighbouring slabs; plan and values above). Start 3d1 by proposing how to keep a tier 4 hit within the frame limit (for example spreading the work over several frames), because one slab alone already takes about 6 ms in Edit mode tests.
+
+Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3c build, before the owner's Play check), kept for the record:
 Slice 3c (stronger hits break more, smallest pieces near the hit, still one slab per hit) is built and committed in two parts: EditMode 399 of 399 passed. Not checked: nothing run in Play mode; nobody has seen the pieces. Next: the owner's Play check (one hit per tier on fresh slabs, write down the four break times), then close 3c, then build 3d1 in a fresh session.
 
 Earlier note (end of slice 3b, closed), kept for the record:
