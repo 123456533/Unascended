@@ -178,7 +178,15 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Readout: two more lines for the last hit (number, slab, tier, seed, then tower-relative position), and a bigger box.
   - Tests: EditMode 285 to 303. The pinned seeds were worked out by a separate Perl script, not by the C# code. Same records at 144, 60, 30 and 2 fps and with uneven frames. Also checked by hand: removing the same-frame sorting made the frame rate test fail (exit 8: at 2 fps hit 0 was recorded on slab 13 instead of 108); restoring it made all 303 pass again.
 
-## Work stopped here (2026-12-23, Step 2 slice 4b built, waiting for the owner's Play check)
+- Step 2 slice 4b closed (2026-12-23): the owner ran the Play check and reported that everything worked. Checked: "none yet" at the start and the text fits the box; hits numbered #0, #1, #2 with exactly the pinned seeds (1667532479, 645339372, 3209483079); sensible slab numbers and tower-relative positions; a floor hit leaves a marker and the Console line but no record and uses no number; the tier is the one at the click, not at impact; numbering and seeds start again after a restart; no Console errors.
+- Step 2 (fire the icicle and detect impacts) closed (2026-12-23): all slices (1, 2a, 2b, 3a, 3b, 4a, 4b) are built and checked by the owner in Play mode.
+
+## Work stopped here (2026-12-23, Step 2 closed, Step 3 not planned yet)
+Step 2 is done: EditMode 303 of 303 passed, and the owner checked every slice in Play mode. Next: in a fresh session, propose a plan for Step 3 (fracture the slab that was hit, with Voronoi cells that get smaller near the impact, depth from the power tier), split into small slices, and wait for approval before building.
+
+Not measured yet: frame rate, memory and draw calls (needed from Step 3 on).
+
+Earlier note (end of slice 4b build, before the owner's Play check), kept for the record:
 Step 2 slices 1 to 4a are closed. Slice 4b is built and committed in two parts: EditMode 303 of 303 passed. Not checked: nothing run in Play mode; nobody has seen the last-hit lines or the bigger readout box. Next: the owner's Play check, then close 4b and Step 2, then plan Step 3 (fracture) in a fresh session.
 
 Earlier note (end of slice 4a build, before the owner's Play check), kept for the record:
