@@ -220,12 +220,16 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Breaking spreads to neighbouring slabs (owner decision 2026-12-23, after the slice 3b Play check). In the owner's words: destruction should act like real life, and since the tower is one material, the neighbouring slabs should be affected too.
   - This replaces the Step 3 answer "Only the slab that was hit breaks". It does not wait for penetration.
   - Slab seams are how the tower is built in code, not weak lines in the stone, so damage must not stop at a seam. Indestructible materials still never break.
-  - The approved plan for slices 3c to 3e assumed one slab per hit, so it needs revising before 3c is built. No code changed yet: today a hit still breaks one slab.
-  - Open, to settle with the owner before 3c: how far damage reaches at each depth, whether weak hits near a seam cross it, whether cracks run on unbroken across a seam, and whether this goes inside 3c or in its own slice.
+  - The approved plan for slices 3c to 3e assumed one slab per hit, so it needs revising. No code changed yet: today a hit still breaks one slab.
+  - Answers (the owner agreed to all four suggestions, 2026-12-23):
+    - Reach is a distance from the impact that grows with power: well under a metre for weak hits, several slabs for the strongest. Exact distances are still to be proposed, as values in the data file.
+    - A weak hit right next to a seam chips both slabs.
+    - Cracks run straight across seams, so seams disappear inside the damaged area.
+    - Spreading is its own slice, right after 3c. So 3c still breaks only the slab that was hit.
   - To watch: more slabs per hit means more pieces, colliders and break time, so it presses on the 33 ms frame limit and the 300 live chunk cap (once pieces fall, Step 4).
 
 ## Work stopped here (2026-12-23, Step 3 slice 3b closed)
-Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next, in a fresh session: revise the plan for slices 3c to 3e so that breaking spreads to neighbouring slabs (owner decision above), settle its open questions with the owner, and get approval before building 3c.
+Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next, in a fresh session: write the revised plan for the rest of Step 3 (3c, then a new slice for spreading to neighbouring slabs, then the old 3d and 3e), using the answers above and proposing reach distances. Get the owner's approval before building 3c.
 
 Not measured yet: break time in Play mode (the readout shows it, no numbers written down), frame rate, memory and draw calls (3e). Not checked: identical pieces on a different computer.
 
