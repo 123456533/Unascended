@@ -215,10 +215,12 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Found while testing: Unity's `Collider.ClosestPoint` was up to 18 cm wrong on some pieces whose colliders are right. Rays, which the icicle uses, met every corner of all 1,440 pieces within 5 mm and every face within 1 mm. Do not use `ClosestPoint` for exact work on pieces.
   - To watch: from the camera (27 m from the tower) a 2% crack is about half a pixel wide, so it may be hard to see. The owner judges this in the Play check.
 
-## Work stopped here (2026-12-23, Step 3 slice 3b built)
-Slice 3b (an icicle hit swaps the slab for 8 pieces) is built and committed in two parts: EditMode 357 of 357 passed. Not checked: nothing run in Play mode; nobody has seen the pieces, the cracks, the darker inside faces or the new readout line. Next: the owner's Play check, then close 3b, then slice 3c in a fresh session.
+- Step 3 slice 3b closed (2026-12-23): the owner ran the Play check and reported that everything was good. Drawn size stays at 0.98 (2% smaller). The owner gave no break times, so break time in Play mode is still not recorded (3e measures it).
 
-Not measured yet: break time in Play mode (the readout shows it), frame rate, memory and draw calls (3e). Not checked: identical pieces on a different computer.
+## Work stopped here (2026-12-23, Step 3 slice 3b closed)
+Slice 3b (an icicle hit swaps the slab for 8 pieces) is done, committed and checked by the owner in Play mode: EditMode 357 of 357 passed. Next: slice 3c in a fresh session (depth from tier and hardness, points crowded near the impact, amounts per depth in a new data file with validator checks). Its plan and answers are above; no open questions.
+
+Not measured yet: break time in Play mode (the readout shows it, no numbers written down), frame rate, memory and draw calls (3e). Not checked: identical pieces on a different computer.
 
 Earlier note (end of slice 3a), kept for the record:
 Slice 3a (fracture math) is built and committed: EditMode 334 of 334 passed. Nothing in the scene uses it yet, so the game looks and plays as before and 3a needs no Play check. Next: slice 3b (a hit breaks the slab into 8 pieces) in a fresh session. Its plan and all answers are above; no open questions.
