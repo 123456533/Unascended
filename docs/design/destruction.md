@@ -19,6 +19,9 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Planet-scale terrain: destruction is local. Detail is generated only near the player. Events far away are stored as compact records and refined from their seeds when the player comes near.
 - Budgets: a cap on live physics chunks, a minimum chunk size (set per progression stage), debris that settles into the world or dissolves, and heavy work spread across frames or run in Burst jobs.
 
+## Penetration (planned, not built)
+Large-mass projectiles can penetrate: the front shatters on impact and the remaining mass continues into the structure, losing energy as it breaks material, until it stops or exits. This will be a simplified deterministic energy model, not a full physics simulation. Debris from shattering is visual physics.
+
 ## Persistence
 Snapshot-first (owner decision 2026-12-23): a save stores the result of the destruction, not the steps that led to it.
 
@@ -41,3 +44,5 @@ Reasons for not replaying an event log:
 - Which out-of-the-way spellbooks give large-scale destruction, and how big it can get.
 - How local terrain destruction (craters, not structures) is divided up for snapshots.
 - How destruction interacts with enemies and large battles.
+- Penetration: how energy cost is computed from hardness and chunk volume.
+- Penetration: how wide a channel a projectile carves.

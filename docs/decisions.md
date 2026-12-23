@@ -180,8 +180,35 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 2 slice 4b closed (2026-12-23): the owner ran the Play check and reported that everything worked. Checked: "none yet" at the start and the text fits the box; hits numbered #0, #1, #2 with exactly the pinned seeds (1667532479, 645339372, 3209483079); sensible slab numbers and tower-relative positions; a floor hit leaves a marker and the Console line but no record and uses no number; the tier is the one at the click, not at impact; numbering and seeds start again after a restart; no Console errors.
 - Step 2 (fire the icicle and detect impacts) closed (2026-12-23): all slices (1, 2a, 2b, 3a, 3b, 4a, 4b) are built and checked by the owner in Play mode.
+- Step 3 (fracture) plan approved by the owner (2026-12-23), five slices, one per session:
+  - 3a: fracture math only, plain C#, evenly scattered points, nothing visible.
+  - 3b: an icicle hit swaps the slab for 8 pieces at every tier. Needs a mesher for any convex piece (`StoneInterior` on interior faces), a live list of the tower's current chunks (exact shapes; chunk numbers never reused; the thing Step 6 saves), and a readout of piece count and break time in ms. Hitting a piece again is recorded but breaks nothing. Only pieces touching the floor stay anchored.
+  - 3c: depth from tier and hardness, points crowded near the impact, amounts per depth in a new data file with validator checks.
+  - 3d: pieces break again by the same rules down to the minimum size. Tests: volume holds after 50 hits; the same 50 hits on a fresh tower give the same chunks.
+  - 3e: measure tier 4 hits, single and rapid, into `docs/spike-results.md`. Optimise only if a frame passes 33 ms or one break takes over 8 ms, and then only the part measured slow. Building colliders is expected (not measured) to cost more than the cutting, and Burst would not fix that.
+  - 3b to 3d are each committed in parts: logic and tests, then scene and docs, then a closing note after the owner's Play check.
+- Step 3 answers from the owner (2026-12-23, placeholders to tune):
+  - Penetration by large-mass projectiles is planned, not built. The text and two open questions are in `destruction.md`.
+  - Pieces do not fall in Step 3. They stay in place, drawn about 2% smaller so cracks show. Falling comes with Step 4.
+  - Depth = power tier - hardness tier + 1. Zero or less means no effect; indestructible always means no effect.
+  - Starting amounts. Depth 1: about 6 small shards within 0.4 m of the hit plus 3 large pieces. Depth 2: about 8 larger pieces within 0.8 m plus 3 large. Depth 3: about 10 medium chunks across the slab. Depth 4: about 30 pieces across the slab, smallest near the hit.
+  - Only the slab that was hit breaks, even for a 10 m icicle, until penetration exists.
+  - Chunks under 0.5 m (twice the 0.25 m minimum) stop breaking.
+- Room for penetration: fracture receives only a shape, points or a count, and a seed, never tiers or the spell, so an energy rule can later replace the one function that picks depth. Changes needed then: material toughness, projectile density, mass and speed in hit records, an icicle that flies on after a hit (several records per shot), hit detection over the icicle's full width, and breaking that finishes before the icicle moves on. Open then: whether hardness tiers still block a hit with enough energy.
+- Slice 3a built (2026-12-23), with these code choices (not game rules):
+  - `HitRandom`: random stream from a hit's seed, built on `HitSeed.Mix`. Seed 0 works. Never change it; tests pin values worked out by a separate Perl script.
+  - `ConvexShape` and `ConvexClipper`: a solid with any number of flat faces, and a plane cut. The opening is closed by following its rim from edge to edge, with no angles or trig. Each face stores its direction and whether a cut made it (`Interior`). Cutting uses doubles; finished pieces are floats. Corners within 0.000001 m of the plane count as on it. An opening that is not one closed loop throws an error.
+  - `VoronoiFracture`: scatters points (each is the best of 8 tries, farthest from the others), then cuts the shape halfway to every other point. `ConvexPieces` holds complete shapes, so drawing or saving needs no seed.
+  - Plain C#, written to suit Burst, but not compiled with Burst.
+  - Tests: EditMode 303 to 334. All 180 slabs at 1, 2, 8 and 30 pieces: closed, convex, total volume within 0.01%. No overlaps, pieces stay inside the slab, outside area is kept, each piece is the part closest to its point, same seed is bit-identical on this computer, different seeds differ, bad input throws, and thousands of random cuts, half of them exactly through existing corners. `PieceChecks` holds the shared geometry checks.
+  - Also checked by hand: cutting 1 cm short of halfway made 6 tests fail, and not closing the opening made 15 fail (exit 8 both times); restoring the code made all 334 pass.
 
-## Work stopped here (2026-12-23, Step 2 closed, Step 3 not planned yet)
+## Work stopped here (2026-12-23, Step 3 slice 3a built)
+Slice 3a (fracture math) is built and committed: EditMode 334 of 334 passed. Nothing in the scene uses it yet, so the game looks and plays as before and 3a needs no Play check. Next: slice 3b (a hit breaks the slab into 8 pieces) in a fresh session. Its plan and all answers are above; no open questions.
+
+Not measured yet: how long a break takes, frame rate, memory and draw calls (break time from 3b, the rest in 3e). Not checked: identical pieces on a different computer.
+
+Earlier note (end of Step 2), kept for the record:
 Step 2 is done: EditMode 303 of 303 passed, and the owner checked every slice in Play mode. Next: in a fresh session, propose a plan for Step 3 (fracture the slab that was hit, with Voronoi cells that get smaller near the impact, depth from the power tier), split into small slices, and wait for approval before building.
 
 Not measured yet: frame rate, memory and draw calls (needed from Step 3 on).
