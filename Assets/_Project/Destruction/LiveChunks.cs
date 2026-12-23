@@ -125,14 +125,6 @@ namespace Unascended.Destruction
             return ReplaceWithBroken(index);
         }
 
-        /// <summary>The same, with the smallest pieces near a hit (in the structure's own coordinates).</summary>
-        public int Break(int id, float3 hit, in FractureAmounts amounts, uint seed)
-        {
-            int index = LoadShape(id);
-            VoronoiFracture.FractureAround(shape, hit, amounts, seed, ref broken);
-            return ReplaceWithBroken(index);
-        }
-
         /// <summary>
         /// Breaks the slab that was hit and every other whole slab within reach, all along the same cracks
         /// (slice 3d1). A slab stays whole when the reach goes less than <paramref name="grazeDepth"/>

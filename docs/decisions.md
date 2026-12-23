@@ -248,7 +248,25 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 3 slice 3c closed (2026-12-23): after being asked for the Play check, the owner reported "looks good". The amounts stay as they are, including 3 large pieces at depths 1 and 2. The owner gave no break times, so break time in Play mode is still not recorded.
 
-## Work stopped here (2026-12-23, Step 3 slice 3c closed)
+- Slice 3d1 built (2026-12-23): a hit breaks every whole slab within reach along one shared set of cracks. Code choices (not game rules):
+  - `SpreadFracture`: small points for the whole hit (6, 8, 16, 30), within the reach and inside the stone, then large points. Every slab in reach is cut by all of them, so both sides of a seam are cut by the same planes. It replaces the one-slab version from 3c.
+  - "1 or 2 large leftovers per slab" became: the slab that was hit gets up to 2 at depths 1 and 2 and up to 1 at depths 3 and 4; each neighbour gets 1; a slab completely inside the reach gets none. These are counts of points: a neighbour's piece can cross the seam, so a slab can end up with more parts than that. Joining them is 3d2.
+  - "Grazed by only a few centimetres" became 5 cm (`grazeDepth` in the fracture data file).
+  - A hit on a piece still breaks nothing, not even whole slabs beside it. Pieces near a new hit do not break either. Both are 3e.
+  - Frame limit: the hit decides all shapes at once (about 7 ms at tier 4). Only making the scene objects is spread over frames, at most about 8 ms per frame (`buildMillisecondsPerFrame` in the fracture data file). The slab that was hit is swapped at once. The others keep their old object, which has the same outline, until their turn, so shots never find a gap and frame rate cannot change the result.
+  - Readout: "Last break: 133 pieces from 17 slabs   (296 in tower)", then "24.1 ms over 4 frames, longest 8.3 ms". The box is a little taller.
+  - Measured over 60 random hits per tier (pieces, most pieces, slabs): tier 1: 15, 32, 2.0. Tier 2: 31, 43, 3.9. Tier 3: 65, 83, 8.1. Tier 4: 133, 166, 17.2. The tier 4 numbers match the plan's simulation (about 135).
+  - Time in Edit mode tests, not Play mode: a 143-piece tier 4 break took 23 to 24 ms in total, spread over 3 frames, longest 10.5 ms. Without spreading it would all be in one frame, close to the 33 ms limit before anything is drawn.
+  - Tests: EditMode 399 to 448. Checked by hand with deliberate bugs, all caught: cracks shifted 1 cm in one slab, no graze rule, waiting slabs made hollow, hits on waiting slabs lost (this one only after a shot was added to the frame rate test).
+  - Collider check changed: facets under 0.5 mm wide are no longer aimed at (every missed ray was at one under 0.25 mm), and up to 4 pieces per broken tower may have a sharp tip trimmed by 1 to 3 cm (measured: about 5 pieces in 28,000, worst 2.4 cm). The old limit was 1 cm.
+  - To watch: a tier 4 hit makes about 8 pieces under 5 cm thick, mostly where a crack runs close beside a seam. 3d2 should join many of them. If not, they matter once pieces fall (Step 4) and for the 300 chunk cap.
+
+## Work stopped here (2026-12-23, Step 3 slice 3d1 built, not yet checked by the owner)
+Slice 3d1 is built and committed in two parts: EditMode 448 of 448 passed. Not checked: nothing run in Play mode; nobody has seen the spread or the new readout lines, or felt whether a tier 4 hit stutters. Next: the owner's Play check (hit near a seam; tier 4; nothing outside the reach breaks; write down the time lines), then close 3d1, then 3d2 (joining across seams) in a fresh session. If 3d2 turns out far more complex than planned, stop and ask the owner.
+
+Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3c, closed), kept for the record:
 Slice 3c is done and committed: EditMode 399 of 399 passed. Next, in a fresh session: slice 3d1 (breaking spreads to neighbouring slabs; plan and values above). Start 3d1 by proposing how to keep a tier 4 hit within the frame limit (for example spreading the work over several frames), because one slab alone already takes about 6 ms in Edit mode tests.
 
 Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.

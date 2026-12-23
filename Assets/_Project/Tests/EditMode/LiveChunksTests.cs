@@ -187,27 +187,38 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void BreakingAroundAHitReplacesTheChunkTheSameWay()
+        public void BreakingAroundAHitNumbersPiecesSlabBySlabAndKeepsAnchors()
         {
-            float3 hit = live.Shapes.Corners[live.Shapes.Pieces[5].CornerStart];
-            double volume = PieceChecks.Volume(live.Shapes, 5);
-            int made = live.Break(5, hit, new FractureAmounts(0.8f, 8, 3), Seed);
-
-            Assert.That(made, Is.InRange(8, 11));
-            Assert.AreEqual(179 + made, live.Count);
-            Assert.AreEqual(-1, live.IndexOf(5));
-            double pieces = 0.0;
-            for (int i = 179; i < live.Count; i++)
+            // Slab 5 stands on the floor. The hit is at its top corner, so slabs beside and above break too.
+            var broken = new NativeList<int>(Allocator.Persistent);
+            try
             {
-                Assert.AreEqual(i + 1, live[i].Id);
-                Assert.AreEqual(5, live[i].ParentId);
-                Assert.AreEqual(ChunkLevel.Medium, live[i].Level);
-                pieces += PieceChecks.Volume(live.Shapes, i);
-            }
-            Assert.AreEqual(volume, pieces, volume * 1e-4);
+                float3 hit = corners[slabs[5].CornerStart + 4];
+                int made = live.BreakAround(5, hit, new FractureAmounts(0.8f, 8, 2), 0.05f, Seed, broken);
 
-            Assert.Throws<ArgumentException>(() => live.Break(6, hit, new FractureAmounts(0f, 8, 3), Seed));
-            Assert.AreEqual(179 + made, live.Count, "A refused break changes nothing");
+                Assert.Greater(broken.Length, 2);
+                Assert.AreEqual(180 - broken.Length + made, live.Count);
+                Assert.AreEqual(180 + made, live.NextId);
+                int slab = 0;
+                for (int i = 0; i < made; i++)
+                {
+                    int at = live.Count - made + i;
+                    LiveChunk piece = live[at];
+                    while (slab < broken.Length && piece.ParentId != broken[slab]) slab++;
+                    Assert.Less(slab, broken.Length, "Parents are the broken slabs, in that order");
+                    Assert.AreEqual(180 + i, piece.Id);
+                    Assert.AreEqual(ChunkLevel.Medium, piece.Level);
+                    ConvexPiece info = live.Shapes.Pieces[at];
+                    float lowest = float.MaxValue;
+                    for (int c = 0; c < info.CornerCount; c++)
+                        lowest = math.min(lowest, live.Shapes.Corners[info.CornerStart + c].y);
+                    Assert.AreEqual(lowest < 1e-4f, piece.Anchored, $"Piece {piece.Id}, lowest corner {lowest} m");
+                }
+            }
+            finally
+            {
+                broken.Dispose();
+            }
         }
 
         [Test]

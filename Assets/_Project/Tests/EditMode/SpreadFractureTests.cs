@@ -170,8 +170,8 @@ namespace Unascended.Tests
                     if (distance <= reach) distance = DistanceTo(s, hit);
                     bool isBroken = brokenSlabs.Contains(s);
                     int index = live.IndexOf(s);
-                    Assert.AreEqual(isBroken, index < 0, $"Hit {n} slab {s}");
-                    if (distance > reach - Graze + 1e-3) Assert.IsFalse(isBroken, $"Hit {n}: slab {s} is {distance} m away");
+                    if (isBroken != index < 0) Assert.Fail($"Hit {n} slab {s}");
+                    if (isBroken && distance > reach - Graze + 1e-3) Assert.Fail($"Hit {n}: slab {s} broke {distance} m away");
                     if (distance < reach - Graze - 1e-3)
                     {
                         inReach++;
@@ -179,8 +179,10 @@ namespace Unascended.Tests
                     }
                     if (isBroken) continue;
                     ConvexPiece now = live.Shapes.Pieces[index];
-                    for (int c = 0; c < 8; c++)
-                        Assert.AreEqual(whole.Corners[s * 8 + c], live.Shapes.Corners[now.CornerStart + c], $"Slab {s} moved");
+                    bool same = now.CornerCount == 8;
+                    for (int c = 0; c < 8 && same; c++)
+                        same = whole.Corners[s * 8 + c].Equals(live.Shapes.Corners[now.CornerStart + c]);
+                    if (!same) Assert.Fail($"Hit {n}: slab {s} did not break but its shape changed");
                 }
             }
             TestContext.WriteLine($"Depth {depth}: {inReach / 60.0:0.0} slabs in reach per hit, " +

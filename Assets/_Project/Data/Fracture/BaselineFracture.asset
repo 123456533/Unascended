@@ -15,14 +15,16 @@ MonoBehaviour:
   depths:
   - reach: 0.4
     nearPieces: 6
-    largePieces: 3
+    largePieces: 2
   - reach: 0.8
     nearPieces: 8
-    largePieces: 3
+    largePieces: 2
   - reach: 1.5
-    nearPieces: 10
-    largePieces: 0
+    nearPieces: 16
+    largePieces: 1
   - reach: 2.5
     nearPieces: 30
-    largePieces: 0
+    largePieces: 1
   pieceDrawnScale: 0.98
+  grazeDepth: 0.05
+  buildMillisecondsPerFrame: 8

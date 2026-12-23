@@ -67,6 +67,7 @@ namespace Unascended.Magic
         private DebugMarkers markers;
         private HitLog hits;
         private BreakResult lastBreak;
+        private DestructibleStructure lastBroken;
         private Camera aimCamera;
         private InputAction aimAction;
         private InputActionMap actionMap;
@@ -147,7 +148,14 @@ namespace Unascended.Magic
                 if (impact.IsFloor) Debug.Log(FloorHitMessage, this);
                 changed |= DestructibleStructure.ApplyHit(hits, impact.Target, impact.Power,
                     tiers.TierForPower(impact.Power), impact.Point, impact.Direction, out _, out BreakResult broke);
-                if (broke.PieceCount > 0) lastBreak = broke;
+                if (broke.PieceCount > 0) lastBroken = impact.Target.Structure.GetComponent<DestructibleStructure>();
+            }
+
+            // The break times grow for a few frames, while pieces are still being made.
+            if (lastBroken != null && lastBroken.LastBreak.Milliseconds != lastBreak.Milliseconds)
+            {
+                lastBreak = lastBroken.LastBreak;
+                changed = true;
             }
 
             // Aim follows the cursor while the icicle grows; it fires where the cursor points when done.
@@ -197,7 +205,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 246f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 272f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -280,13 +288,18 @@ namespace Unascended.Magic
                 h.Number, h.SlabId, h.Tier, h.Seed, h.LocalPosition.x, h.LocalPosition.y, h.LocalPosition.z);
         }
 
-        /// <summary>The readout's break line, e.g. "Last break: 8 pieces in 1.23 ms   (187 in tower)".</summary>
+        /// <summary>
+        /// The readout's two break lines: "Last break: 14 pieces from 2 slabs   (192 in tower)", then the time
+        /// it took. "Last break: none yet" and a blank line before the first.
+        /// </summary>
         public static string DescribeLastBreak(BreakResult b)
         {
             return b.PieceCount == 0
-                ? "Last break: none yet"
-                : string.Format(CultureInfo.InvariantCulture, "Last break: {0} pieces in {1:0.00} ms   ({2} in tower)",
-                    b.PieceCount, b.Milliseconds, b.ChunksNow);
+                ? "Last break: none yet\n"
+                : string.Format(CultureInfo.InvariantCulture,
+                    "Last break: {0} pieces from {1} slab{2}   ({3} in tower)\n   {4:0.0} ms over {5} frame{6}, longest {7:0.0} ms",
+                    b.PieceCount, b.SlabCount, b.SlabCount == 1 ? "" : "s", b.ChunksNow,
+                    b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame);
         }
 
         /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>

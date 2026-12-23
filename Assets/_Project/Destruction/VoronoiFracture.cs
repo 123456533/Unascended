@@ -135,9 +135,6 @@ namespace Unascended.Destruction
         /// <summary>Tries per point. The try farthest from the points so far wins, which spreads them out.</summary>
         private const int TriesPerPoint = 8;
 
-        /// <summary>More tries for large pieces, because tries inside the reach do not count.</summary>
-        private const int TriesPerLargePoint = 32;
-
         /// <summary>Scatters points evenly and breaks the shape. Replaces the contents of <paramref name="pieces"/>.</summary>
         public static void Fracture(in ConvexShape shape, int pieceCount, uint seed, ref ConvexPieces pieces)
         {
@@ -145,22 +142,6 @@ namespace Unascended.Destruction
             try
             {
                 ScatterEvenly(shape, pieceCount, seed, points);
-                Fracture(shape, points.AsArray(), ref pieces);
-            }
-            finally
-            {
-                points.Dispose();
-            }
-        }
-
-        /// <summary>Breaks the shape around a hit, with the smallest pieces near it (Step 3 slice 3c).</summary>
-        public static void FractureAround(in ConvexShape shape, double3 hit, in FractureAmounts amounts, uint seed,
-            ref ConvexPieces pieces)
-        {
-            var points = new NativeList<double3>(32, Allocator.Temp);
-            try
-            {
-                ScatterAround(shape, hit, amounts, seed, points);
                 Fracture(shape, points.AsArray(), ref pieces);
             }
             finally
@@ -269,116 +250,6 @@ namespace Unascended.Destruction
                 triangles.Dispose();
                 volumeUpTo.Dispose();
             }
-        }
-
-        /// <summary>
-        /// Replaces <paramref name="points"/> with points crowded around a hit (Step 3 slice 3c): first the
-        /// near ones, no further than the reach and closest together at the hit, then up to LargePieces
-        /// ones outside the reach. Fewer large ones when little of the shape lies out there. All points
-        /// are inside the shape. The same input always gives the same points.
-        /// </summary>
-        public static void ScatterAround(in ConvexShape shape, double3 hit, in FractureAmounts amounts, uint seed,
-            NativeList<double3> points)
-        {
-            if (!(amounts.reach > 0f) || !math.isfinite(amounts.reach))
-                throw new ArgumentException($"Reach is {amounts.reach}, it must be above 0.", nameof(amounts));
-            if (amounts.nearPieces < 1 || amounts.largePieces < 0)
-                throw new ArgumentException("Needs at least 1 near piece and no negative counts.", nameof(amounts));
-            if (!math.all(math.isfinite(hit))) throw new ArgumentException("The hit is not a real position.", nameof(hit));
-            points.Clear();
-
-            double3 centre = shape.Centre();
-            var triangles = new NativeList<int3>(64, Allocator.Temp);
-            var volumeUpTo = new NativeList<double>(64, Allocator.Temp);
-            try
-            {
-                double total = SplitByVolume(shape, centre, triangles, volumeUpTo);
-                hit = PullInside(shape, centre, hit);
-                var random = new HitRandom(seed);
-
-                for (int i = 0; i < amounts.nearPieces; i++)
-                {
-                    double3 best = default;
-                    double bestScore = -1.0;
-                    for (int attempt = 0; attempt < TriesPerPoint; attempt++)
-                    {
-                        // Slide a random spot in the shape toward the hit. The line between them stays
-                        // inside, because the shape is convex.
-                        double3 away = PointInside(shape, centre, triangles, volumeUpTo, total, ref random) - hit;
-                        double length = math.length(away);
-                        double slide = random.NextDouble();
-                        if (length > amounts.reach) slide *= amounts.reach / length;
-                        double3 p = hit + away * slide;
-
-                        // Gap to the other points, compared with the distance from the hit: points close
-                        // to the hit may sit close together, points further out may not.
-                        double score = math.sqrt(NearestSquared(p, points, 0)) /
-                                       (math.distance(p, hit) + 0.1 * amounts.reach);
-                        if (score > bestScore)
-                        {
-                            best = p;
-                            bestScore = score;
-                        }
-                    }
-                    points.Add(best);
-                }
-
-                // Large points sit at most twice the reach away. The crack between two points is halfway,
-                // so this boxes the near pieces in at about the reach instead of letting them spread.
-                int nearCount = points.Length;
-                for (int i = 0; i < amounts.largePieces; i++)
-                {
-                    double3 best = default;
-                    double bestDistance = -1.0;
-                    for (int attempt = 0; attempt < TriesPerLargePoint; attempt++)
-                    {
-                        double3 away = PointInside(shape, centre, triangles, volumeUpTo, total, ref random) - hit;
-                        double length = math.length(away);
-                        if (length <= amounts.reach) continue;
-                        double3 p = hit + away * math.min(1.0, 2.0 * amounts.reach / length);
-
-                        // Furthest from the other large points, so they end up on different sides of the hit.
-                        double nearest = NearestSquared(p, points, i == 0 ? 0 : nearCount);
-                        if (nearest > bestDistance)
-                        {
-                            best = p;
-                            bestDistance = nearest;
-                        }
-                    }
-                    if (bestDistance < 0.0) break;
-                    points.Add(best);
-                }
-            }
-            finally
-            {
-                triangles.Dispose();
-                volumeUpTo.Dispose();
-            }
-        }
-
-        private static double NearestSquared(double3 p, NativeList<double3> points, int from)
-        {
-            double nearest = 1e30;
-            for (int j = from; j < points.Length; j++) nearest = math.min(nearest, math.distancesq(p, points[j]));
-            return nearest;
-        }
-
-        /// <summary>
-        /// A hit is found with a collider, so it can lie slightly outside the shape. Moves it toward the
-        /// centre until it is inside. A point already inside does not move.
-        /// </summary>
-        private static double3 PullInside(in ConvexShape shape, double3 centre, double3 hit)
-        {
-            double keep = 1.0;
-            for (int f = 0; f < shape.Faces.Length; f++)
-            {
-                ConvexFace face = shape.Faces[f];
-                double3 onFace = shape.Corners[shape.Loops[face.LoopStart]];
-                double hitOut = math.dot(face.Normal, hit - onFace);
-                double centreIn = math.dot(face.Normal, onFace - centre);
-                if (hitOut > 0.0) keep = math.min(keep, centreIn / (centreIn + hitOut));
-            }
-            return centre + (hit - centre) * keep;
         }
 
         /// <summary>

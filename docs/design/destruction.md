@@ -7,7 +7,7 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Everything is destructible, except materials and arenas explicitly flagged indestructible.
 - Destruction is not pixel-by-pixel. Low-poly chunks (faceted convex pieces) fall off structures and terrain.
 - Structures are not pre-fractured. Destruction happens at runtime and is stored in the save.
-- Destruction should act like real life. Parts made of one material behave as one body, so a hit also affects the neighbouring slabs, not only the one it lands on. Damage reaches a distance from the impact that grows with power, and cracks run straight across the seams between slabs (owner decisions 2026-12-23, not built yet; placeholder reach 0.4, 0.8, 1.5 and 2.5 m for depths 1 to 4, where depth is power tier - hardness tier + 1).
+- Destruction should act like real life. Parts made of one material behave as one body, so a hit also affects the neighbouring slabs, not only the one it lands on. Damage reaches a distance from the impact that grows with power, and cracks run straight across the seams between slabs (owner decisions 2026-12-23; spreading is built, but seams still show as cracks until slice 3d2; placeholder reach 0.4, 0.8, 1.5 and 2.5 m for depths 1 to 4, where depth is power tier - hardness tier + 1).
 - Two levels of destruction (small, detailed and large, structural) unlock with player progress.
 - Planetary destruction is mostly scripted. The player probably won't gain planetary destruction, except through some niche spellbooks that are out of the way, and it won't be on the same scale as the scripted events.
 

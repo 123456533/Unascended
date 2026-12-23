@@ -7,39 +7,47 @@ using UnityEngine;
 namespace Unascended.Destruction
 {
     /// <summary>What one break did. <see cref="PieceCount"/> is 0 when nothing broke.</summary>
-    public readonly struct BreakResult
+    public struct BreakResult
     {
-        public readonly int PieceCount;
+        public int PieceCount;
+
+        /// <summary>Number of slabs that broke: the one that was hit and its neighbours within reach.</summary>
+        public int SlabCount;
 
         /// <summary>Number of chunks in the whole structure after the break.</summary>
-        public readonly int ChunksNow;
+        public int ChunksNow;
 
-        /// <summary>Time for the whole break: cutting, meshes, colliders and scene objects.</summary>
-        public readonly double Milliseconds;
+        /// <summary>Time for the whole break so far: cutting, meshes, colliders and scene objects.</summary>
+        public double Milliseconds;
 
-        public BreakResult(int pieceCount, int chunksNow, double milliseconds)
-        {
-            PieceCount = pieceCount;
-            ChunksNow = chunksNow;
-            Milliseconds = milliseconds;
-        }
+        /// <summary>Number of frames that time was spread over, and the most spent in one of them.</summary>
+        public int Frames;
+        public double LongestFrame;
     }
 
     /// <summary>
-    /// A structure that can be broken (Step 3 slice 3b). Sits on the Tower object, keeps the list of
-    /// chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit on a whole
-    /// slab swaps its object for one per piece. Pieces stay in place; falling is Step 4.
+    /// A structure that can be broken (Step 3 slices 3b to 3d1). Sits on the Tower object, keeps the list
+    /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit on a whole
+    /// slab breaks it and every other whole slab within reach, and swaps their objects for one per piece.
+    /// Pieces stay in place; falling is Step 4. Pieces do not break again yet.
+    ///
+    /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
+    /// scene objects is spread over frames, slab by slab, because a strong hit makes over 100. Until its
+    /// turn a broken slab keeps its old object, which has exactly the outline of its pieces together, so
+    /// shots hit the same spots and the result does not depend on the frame rate.
     ///
     /// Each piece is drawn slightly smaller so cracks show, but its collider has the exact shape, so
-    /// a shot cannot slip through a crack.
-    ///
-    /// How much a hit breaks depends on its power tier and the material's hardness (slice 3c, amounts in
-    /// <see cref="FractureData"/>). For now only the slab that was hit breaks, and pieces do not break again.
+    /// a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
     /// </summary>
     public sealed class DestructibleStructure : MonoBehaviour
     {
         private readonly Dictionary<int, GameObject> objects = new Dictionary<int, GameObject>();
         private readonly List<Mesh> pieceMeshes = new List<Mesh>();
+        private readonly List<int> waiting = new List<int>();   // broken slabs whose pieces have no objects yet
+        private NativeList<int> brokenIds;
+        private int workFrame = -1;
+        private double workMilliseconds;   // spent in frame workFrame
+        private BreakResult lastBreak;
         private Material[] outsideAndInterior;
         private Material[] interiorOnly;
         private DestructibleMaterial material;
@@ -53,6 +61,7 @@ namespace Unascended.Destruction
         {
             Release();
             Live = new LiveChunks();
+            brokenIds = new NativeList<int>(32, Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
             this.material = material;
@@ -66,6 +75,9 @@ namespace Unascended.Destruction
         {
             Live?.Dispose();
             Live = null;
+            if (brokenIds.IsCreated) brokenIds.Dispose();
+            waiting.Clear();
+            lastBreak = default;
             objects.Clear();
             for (int i = 0; i < pieceMeshes.Count; i++) DestroySafely(pieceMeshes[i]);
             pieceMeshes.Clear();
@@ -97,8 +109,9 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// When two hits land on one slab in the same frame, the first one breaks it, so the second is
-        /// passed on to the piece now at that spot. Without this, records would depend on the frame rate.
+        /// A slab that is already broken can still be hit: by a second shot in the same frame, or while its
+        /// pieces wait for their objects. The hit is passed on to the piece now at that spot. Without this,
+        /// records would depend on the frame rate.
         /// </summary>
         private static ImpactTarget CurrentTarget(ImpactTarget target, Vector3 worldPoint)
         {
@@ -109,13 +122,18 @@ namespace Unascended.Destruction
             if (structure.Live.IndexOf(target.SlabId) >= 0) return target;
 
             int piece = structure.Live.PieceAt(target.SlabId, target.Structure.InverseTransformPoint(worldPoint));
+            if (structure.waiting.Contains(target.SlabId))
+            {
+                structure.SwapForPieces(target.SlabId);
+                Physics.SyncTransforms();
+            }
             GameObject go = structure.ObjectFor(piece);
             return go != null ? go.GetComponent<ImpactTarget>() : null;
         }
 
         /// <summary>
-        /// Breaks a whole slab around a hit (in the structure's own coordinates). Returns false, changing
-        /// nothing, for pieces, missing chunks and hits too weak for the material.
+        /// Breaks a whole slab and its neighbours within reach (hit in the structure's own coordinates).
+        /// Returns false, changing nothing, for pieces, missing chunks and hits too weak for the material.
         /// </summary>
         public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
         {
@@ -127,15 +145,74 @@ namespace Unascended.Destruction
             if (index < 0 || Live[index].Level != ChunkLevel.Slab) return false;
 
             long start = Stopwatch.GetTimestamp();
-            int count = Live.Break(chunkId, hit, fracture.AmountsFor(depth), seed);
-            RemoveObject(chunkId);
-            AddPieceObjects(Live.Count - count);
+            int count = Live.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth, seed, brokenIds);
+            for (int i = 0; i < brokenIds.Length; i++)
+                if (brokenIds[i] != chunkId) waiting.Add(brokenIds[i]);
+            // The slab that was hit goes first and right away, so a hit always shows at once.
+            SwapForPieces(chunkId);
+            Physics.SyncTransforms();
+            lastBreak = new BreakResult { PieceCount = count, SlabCount = brokenIds.Length, ChunksNow = Live.Count };
+            AddWork(start);
+
+            result = lastBreak;
+            return true;
+        }
+
+        /// <summary>The latest break. Its times grow until every piece has its object.</summary>
+        public BreakResult LastBreak => lastBreak;
+
+        /// <summary>Number of broken slabs still waiting to be swapped for their pieces.</summary>
+        public int WaitingCount => waiting.Count;
+
+        private void Update() => ContinueBuilding(Time.frameCount);
+
+        /// <summary>
+        /// Swaps waiting slabs for their pieces until this frame's time is used up, counting what hits already
+        /// used in the same frame. A new frame always does at least one, so it finishes even on a slow computer.
+        /// </summary>
+        public void ContinueBuilding(int frame)
+        {
+            while (waiting.Count > 0 && (frame != workFrame || workMilliseconds < fracture.BuildMillisecondsPerFrame))
+                SwapNextWaiting(frame);
+        }
+
+        /// <summary>Swaps every waiting slab now, however long it takes.</summary>
+        public void FinishBuilding()
+        {
+            while (waiting.Count > 0) SwapNextWaiting(Time.frameCount);
+        }
+
+        private void SwapNextWaiting(int frame)
+        {
+            long start = Stopwatch.GetTimestamp();
+            SwapForPieces(waiting[0]);
             // So raycasts made before the next physics step already see the new colliders.
             Physics.SyncTransforms();
-            double milliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+            AddWork(start, frame);
+        }
 
-            result = new BreakResult(count, Live.Count, milliseconds);
-            return true;
+        private void AddWork(long start) => AddWork(start, Time.frameCount);
+
+        private void AddWork(long start, int frame)
+        {
+            double milliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+            if (frame != workFrame) workMilliseconds = 0.0;
+            if (frame != workFrame || lastBreak.Frames == 0) lastBreak.Frames++;
+            workFrame = frame;
+            workMilliseconds += milliseconds;
+            lastBreak.Milliseconds += milliseconds;
+            lastBreak.LongestFrame = math.max(lastBreak.LongestFrame, workMilliseconds);
+        }
+
+        private void SwapForPieces(int slabId)
+        {
+            waiting.Remove(slabId);
+            RemoveObject(slabId);
+            int first = 0;
+            while (Live[first].ParentId != slabId) first++;
+            int end = first;
+            while (end < Live.Count && Live[end].ParentId == slabId) end++;
+            AddPieceObjects(first, end);
         }
 
         private void RemoveObject(int chunkId)
@@ -148,8 +225,8 @@ namespace Unascended.Destruction
             DestroySafely(go);
         }
 
-        /// <summary>Makes an object for every chunk from this place in the list to the end.</summary>
-        private void AddPieceObjects(int firstIndex)
+        /// <summary>Makes an object for the chunks from one place in the list up to, but not including, another.</summary>
+        private void AddPieceObjects(int first, int end)
         {
             var vertices = new NativeList<float3>(128, Allocator.Temp);
             var normals = new NativeList<float3>(128, Allocator.Temp);
@@ -157,7 +234,7 @@ namespace Unascended.Destruction
             var interior = new NativeList<int>(128, Allocator.Temp);
             try
             {
-                for (int i = firstIndex; i < Live.Count; i++)
+                for (int i = first; i < end; i++)
                 {
                     vertices.Clear();
                     normals.Clear();

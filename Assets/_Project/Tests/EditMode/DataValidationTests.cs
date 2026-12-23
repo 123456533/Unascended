@@ -148,6 +148,9 @@ namespace Unascended.Tests
         [TestCase("depths.Array.data[0].reach", 0f, "depth 1 reach is 0")]
         [TestCase("depths.Array.data[3].reach", float.PositiveInfinity, "depth 4 reach")]
         [TestCase("pieceDrawnScale", 0f, "drawn piece size is 0")]
+        [TestCase("grazeDepth", -0.1f, "graze depth is -0.1")]
+        [TestCase("grazeDepth", 0.4f, "graze depth is 0.4")]   // nothing beside the hit slab could break at depth 1
+        [TestCase("buildMillisecondsPerFrame", 0f, "build time per frame is 0")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
@@ -156,7 +159,7 @@ namespace Unascended.Tests
         }
 
         [TestCase("depths.Array.data[0].nearPieces", 0, "depth 1 makes 0 near")]
-        [TestCase("depths.Array.data[2].nearPieces", 1, "depth 3 makes 1 near and 0 large")]
+        [TestCase("depths.Array.data[2].nearPieces", -1, "depth 3 makes -1 near and 1 large")]
         [TestCase("depths.Array.data[1].largePieces", -1, "depth 2 makes 8 near and -1 large")]
         [TestCase("depths.Array.size", 3, "amounts for 3 depths, but there are 4 power tiers")]
         public void BadFractureCountIsCaught(string field, int value, string expected)
@@ -164,6 +167,18 @@ namespace Unascended.Tests
             var problems = ValidateEdited<FractureData>(field, p => p.intValue = value);
             Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
             StringAssert.Contains(expected, problems[0]);
+        }
+
+        [Test]
+        public void OnePieceInTotalIsCaught()
+        {
+            var problems = ValidateEdited<FractureData>("depths.Array.data[2].nearPieces", p =>
+            {
+                p.intValue = 1;
+                p.serializedObject.FindProperty("depths.Array.data[2].largePieces").intValue = 0;
+            });
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("depth 3 makes 1 near and 0 large", problems[0]);
         }
 
         [Test]

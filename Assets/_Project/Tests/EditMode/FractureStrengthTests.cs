@@ -9,7 +9,8 @@ namespace Unascended.Tests
 {
     /// <summary>
     /// Checks that stronger hits break more (Step 3 slice 3c): the depth rule, the real data file, and
-    /// pieces that get smaller near the impact, on the real tower's slabs. No scene and no rendering.
+    /// pieces that get smaller near the impact, on the real tower's slabs one at a time (SpreadFractureTests
+    /// covers several at once). No scene and no rendering.
     /// </summary>
     public class FractureStrengthTests
     {
@@ -21,6 +22,8 @@ namespace Unascended.Tests
         private NativeList<double3> points;
         private ConvexShape slab;
         private ConvexPieces pieces;
+        private ConvexPieces alone;   // the one slab, as the list of shapes to cut
+        private NativeList<int> counts;
 
         [SetUp]
         public void SetUp()
@@ -32,6 +35,8 @@ namespace Unascended.Tests
             points = new NativeList<double3>(Allocator.Persistent);
             slab = new ConvexShape(Allocator.Persistent);
             pieces = new ConvexPieces(Allocator.Persistent);
+            alone = new ConvexPieces(Allocator.Persistent);
+            counts = new NativeList<int>(Allocator.Persistent);
             TowerBuilder.Build(new TowerShape
             {
                 Height = 20f,
@@ -52,6 +57,14 @@ namespace Unascended.Tests
             points.Dispose();
             slab.Dispose();
             pieces.Dispose();
+            alone.Dispose();
+            counts.Dispose();
+        }
+
+        private void Fracture(double3 hit, in FractureAmounts amounts, uint seed)
+        {
+            SpreadFracture.Scatter(alone, 0, hit, amounts, seed, points);
+            SpreadFracture.Cut(alone, points.AsArray(), ref pieces, counts);
         }
 
         /// <summary>Loads a slab and returns a spot on its outer face. (0.5, 0.5) is the middle, (0, 0) a corner.</summary>
@@ -59,6 +72,8 @@ namespace Unascended.Tests
         {
             int c = slabs[slabId].CornerStart;
             slab.SetFromSlab(corners.AsArray(), c);
+            alone.Clear();
+            alone.Add(slab);
             return math.lerp(math.lerp((double3)corners[c], corners[c + 1], along),
                 math.lerp((double3)corners[c + 4], corners[c + 5], along), up);
         }
@@ -77,11 +92,11 @@ namespace Unascended.Tests
             Assert.AreEqual(0, FractureData.DepthFor(tier, hardness, true), "Indestructible never breaks");
         }
 
-        [TestCase(1, 0.4f, 6, 3)]
-        [TestCase(2, 0.8f, 8, 3)]
-        [TestCase(3, 1.5f, 10, 0)]
-        [TestCase(4, 2.5f, 30, 0)]
-        [TestCase(5, 2.5f, 30, 0)]   // deeper than the list: the last entry
+        [TestCase(1, 0.4f, 6, 2)]
+        [TestCase(2, 0.8f, 8, 2)]
+        [TestCase(3, 1.5f, 16, 1)]
+        [TestCase(4, 2.5f, 30, 1)]
+        [TestCase(5, 2.5f, 30, 1)]   // deeper than the list: the last entry
         public void DataFileHasTheAgreedAmounts(int depth, float reach, int near, int large)
         {
             // Owner decisions 2026-12-23 (docs/decisions.md), placeholders to tune.
@@ -90,6 +105,8 @@ namespace Unascended.Tests
             Assert.AreEqual(near, a.nearPieces);
             Assert.AreEqual(large, a.largePieces);
             Assert.AreEqual(0.98f, data.PieceDrawnScale);
+            Assert.AreEqual(0.05f, data.GrazeDepth);
+            Assert.AreEqual(8f, data.BuildMillisecondsPerFrame);
         }
 
         // ---- Points ----
@@ -101,7 +118,7 @@ namespace Unascended.Tests
             for (int s = 0; s < 180; s++)
             {
                 double3 hit = OuterFace(s, s % 3 * 0.5, s % 5 * 0.25);   // corners, edges and middles
-                VoronoiFracture.ScatterAround(slab, hit, a, (uint)s, points);
+                SpreadFracture.Scatter(alone, 0, hit, a, (uint)s, points);
                 Assert.That(points.Length, Is.InRange(a.nearPieces, a.nearPieces + a.largePieces));
                 for (int i = 0; i < points.Length; i++)
                 {
@@ -124,7 +141,7 @@ namespace Unascended.Tests
             for (int s = 0; s < 180; s++)
             {
                 double3 hit = OuterFace(s, s % 3 * 0.5, s % 5 * 0.25);
-                VoronoiFracture.FractureAround(slab, hit, a, HitSeed.For(12345u, s), ref pieces);
+                Fracture(hit, a, HitSeed.For(12345u, s));
                 Assert.That(pieces.Count, Is.InRange(a.nearPieces, a.nearPieces + a.largePieces), $"Slab {s}");
                 for (int i = 0; i < pieces.Count; i++) Assert.IsNull(PieceChecks.Problem(pieces, i), $"Slab {s} piece {i}");
                 double expected = SlabGeometry.Volume(corners.AsArray(), slabs[s].CornerStart);
@@ -142,7 +159,7 @@ namespace Unascended.Tests
             for (uint seed = 0; seed < 100; seed++)
             {
                 double3 hit = OuterFace(24, 0.5, 0.5);
-                VoronoiFracture.FractureAround(slab, hit, data.AmountsFor(depth), seed, ref pieces);
+                Fracture(hit, data.AmountsFor(depth), seed);
                 int n = pieces.Count;
                 var distance = new double[n];
                 var volume = new double[n];
@@ -193,7 +210,7 @@ namespace Unascended.Tests
         private float3[] Corners(double along, uint seed)
         {
             double3 hit = OuterFace(24, along, 0.5);
-            VoronoiFracture.FractureAround(slab, hit, data.AmountsFor(4), seed, ref pieces);
+            Fracture(hit, data.AmountsFor(4), seed);
             return pieces.Corners.AsArray().ToArray();
         }
 
@@ -203,8 +220,8 @@ namespace Unascended.Tests
             // Colliders can be a few millimetres off.
             double3 hit = OuterFace(24, 0.0, 0.0);
             double3 outside = hit + math.normalize(hit - slab.Centre()) * 0.01;
-            VoronoiFracture.FractureAround(slab, outside, data.AmountsFor(4), 3u, ref pieces);
-            Assert.AreEqual(30, pieces.Count);
+            Fracture(outside, data.AmountsFor(4), 3u);
+            Assert.That(pieces.Count, Is.InRange(30, 31));
         }
 
         [Test]
@@ -220,6 +237,6 @@ namespace Unascended.Tests
         }
 
         private void Scatter(double3 hit, FractureAmounts amounts) =>
-            VoronoiFracture.ScatterAround(slab, hit, amounts, 1u, points);
+            SpreadFracture.Scatter(alone, 0, hit, amounts, 1u, points);
     }
 }

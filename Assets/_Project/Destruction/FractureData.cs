@@ -10,10 +10,10 @@ namespace Unascended.Destruction
         [Tooltip("How far from the impact the small pieces are spread, in metres.")]
         public float reach;
 
-        [Tooltip("Pieces inside the reach, smallest near the impact.")]
+        [Tooltip("Small pieces for the whole hit, shared by all slabs within reach. Smallest near the impact.")]
         public int nearPieces;
 
-        [Tooltip("Most large pieces that the rest of the chunk, outside the reach, breaks into.")]
+        [Tooltip("Most large leftovers, outside the reach, in the slab that was hit. Each neighbour gets one, or none if this is 0.")]
         public int largePieces;
 
         public FractureAmounts(float reach, int nearPieces, int largePieces)
@@ -34,18 +34,28 @@ namespace Unascended.Destruction
         [Tooltip("Amounts for depth 1, 2, 3 and so on. One entry per power tier.")]
         [SerializeField] private FractureAmounts[] depths =
         {
-            new FractureAmounts(0.4f, 6, 3),
-            new FractureAmounts(0.8f, 8, 3),
-            new FractureAmounts(1.5f, 10, 0),
-            new FractureAmounts(2.5f, 30, 0),
+            new FractureAmounts(0.4f, 6, 2),
+            new FractureAmounts(0.8f, 8, 2),
+            new FractureAmounts(1.5f, 16, 1),
+            new FractureAmounts(2.5f, 30, 1),
         };
 
         [Tooltip("Size pieces are drawn at, so cracks show. 0.98 is 2% smaller. Colliders keep the exact shape.")]
         [Range(0.5f, 1f)]
         [SerializeField] private float pieceDrawnScale = 0.98f;
 
+        [Tooltip("A neighbouring slab stays whole when the reach goes less than this far into it, in metres.")]
+        [Min(0f)]
+        [SerializeField] private float grazeDepth = 0.05f;
+
+        [Tooltip("Time per frame for making the pieces of a break, in milliseconds. The rest waits for the next frames.")]
+        [Min(0f)]
+        [SerializeField] private float buildMillisecondsPerFrame = 8f;
+
         public int DepthCount => depths.Length;
         public float PieceDrawnScale => pieceDrawnScale;
+        public float GrazeDepth => grazeDepth;
+        public float BuildMillisecondsPerFrame => buildMillisecondsPerFrame;
 
         /// <summary>Amounts for a depth, counting from 1. Deeper than the list goes means the last entry.</summary>
         public FractureAmounts AmountsFor(int depth)

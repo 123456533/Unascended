@@ -131,6 +131,11 @@ namespace Unascended.Tests
                             problems.Add($"{label}: depth {depth} makes {a.nearPieces} near and {a.largePieces} large pieces, " +
                                          "it needs at least 1 near piece and 2 in total.");
                     }
+                    float leastReach = fracture.DepthCount > 0 ? fracture.AmountsFor(1).reach : 0f;
+                    if (!(fracture.GrazeDepth >= 0f) || leastReach > 0f && fracture.GrazeDepth >= leastReach)
+                        problems.Add($"{label}: graze depth is {fracture.GrazeDepth}, it must be at least 0 and below the depth 1 reach.");
+                    if (!(fracture.BuildMillisecondsPerFrame > 0f) || float.IsInfinity(fracture.BuildMillisecondsPerFrame))
+                        problems.Add($"{label}: build time per frame is {fracture.BuildMillisecondsPerFrame}, it must be above 0 and finite.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");
                     break;
