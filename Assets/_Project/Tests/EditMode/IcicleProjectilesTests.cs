@@ -96,7 +96,7 @@ namespace Unascended.Tests
         {
             var aim = new Ray(new Vector3(0f, 12f, -30f), new Vector3(0f, 0f, 1f));
             icicles.ShowGrowing(aim, 10f);
-            icicles.Fire(aim, 10f);
+            icicles.Fire(aim, 10f, 0f);
 
             Assert.IsFalse(Growing().gameObject.activeSelf, "Growing icicle hidden once it fires");
             Assert.AreEqual(1, icicles.FlyingCount);
@@ -113,7 +113,7 @@ namespace Unascended.Tests
         public void IcicleDisappearsAfterThreeSecondsAndIsReused()
         {
             var aim = new Ray(Vector3.zero, Vector3.forward);
-            icicles.Fire(aim, 1f);
+            icicles.Fire(aim, 1f, 0f);
             Transform first = FirstFlying();
 
             icicles.Tick(2.9f);
@@ -124,7 +124,7 @@ namespace Unascended.Tests
             Assert.AreEqual(0, icicles.FlyingCount, "Gone at 3 s");
             Assert.IsFalse(first.gameObject.activeSelf, "Hidden");
 
-            icicles.Fire(aim, 1f);
+            icicles.Fire(aim, 1f, 0f);
             Assert.IsTrue(first.gameObject.activeSelf, "The same object is reused for the next shot");
             Assert.AreEqual(2, parent.transform.childCount, "Still only one growing and one flying object");
         }
@@ -133,11 +133,11 @@ namespace Unascended.Tests
         public void SeveralIciclesFlyAtOnce()
         {
             var aim = new Ray(Vector3.zero, Vector3.forward);
-            icicles.Fire(aim, 1f);
+            icicles.Fire(aim, 1f, 0f);
             icicles.Tick(0.5f);
-            icicles.Fire(aim, 1f);
+            icicles.Fire(aim, 1f, 0f);
             icicles.Tick(0.5f);
-            icicles.Fire(aim, 1f);
+            icicles.Fire(aim, 1f, 0f);
             Assert.AreEqual(3, icicles.FlyingCount);
 
             icicles.Tick(2.0f); // first is now 3.0 s old

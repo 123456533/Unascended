@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Unascended.Destruction;
 using UnityEngine;
@@ -20,7 +21,9 @@ namespace Unascended.Magic
     /// file). Drawing is in IcicleProjectiles.
     /// Slice 4a: the icicle stops where its tip meets a slab or the floor, and a small yellow cube
     /// marks the spot (at most 50, oldest reused; DebugMarkers). A floor hit prints
-    /// "floor hit (not recorded)". The hit record comes in slice 4b.
+    /// "floor hit (not recorded)".
+    /// Slice 4b: each slab hit is added to a list in memory (HitLog) with its number, power, tier,
+    /// seed and place, and the readout shows the last one. Floor hits are not recorded.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -51,12 +54,16 @@ namespace Unascended.Magic
         [Tooltip("Render material for the hit markers (Art/Materials/DebugMarker: plain bright yellow).")]
         [SerializeField] private Material markerMaterial;
 
+        [Tooltip("Placeholder save, for the save seed (Data/Saves/BaselineSave.asset).")]
+        [SerializeField] private BaselineSaveData save;
+
         /// <summary>Console line for a floor hit (owner decision: floor hits make no hit record).</summary>
         public const string FloorHitMessage = "floor hit (not recorded)";
 
         private BaselineCasterState state;
         private IcicleProjectiles icicles;
         private DebugMarkers markers;
+        private HitLog hits;
         private Camera aimCamera;
         private InputAction aimAction;
         private InputActionMap actionMap;
@@ -82,10 +89,10 @@ namespace Unascended.Magic
         private void Awake()
         {
             if (controls == null || caster == null || tiers == null || spell == null || icicleMaterial == null ||
-                markerMaterial == null)
+                markerMaterial == null || save == null)
             {
                 Debug.LogError($"{nameof(BaselineCaster)} on '{name}' is missing a link " +
-                               "(Controls, Caster, Tiers, Spell, Icicle Material or Marker Material). It is turned off.", this);
+                               "(Controls, Caster, Tiers, Spell, Icicle Material, Marker Material or Save). It is turned off.", this);
                 enabled = false;
                 return;
             }
@@ -107,6 +114,7 @@ namespace Unascended.Magic
             state = new BaselineCasterState(caster, spell);
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
             markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
+            hits = new HitLog(save.SaveSeed);
             RefreshReadout();
         }
 
@@ -127,19 +135,21 @@ namespace Unascended.Magic
 
             // Move the icicles already flying first, so one fired this frame starts at its spawn point.
             // An icicle that hit something this frame is already gone; mark where it hit.
+            bool changed = false;
             icicles.Tick(Time.deltaTime);
             for (int i = 0; i < icicles.Impacts.Count; i++)
             {
                 IcicleImpact impact = icicles.Impacts[i];
                 markers.Show(impact.Point);
                 if (impact.IsFloor) Debug.Log(FloorHitMessage, this);
+                changed |= hits.TryRecord(impact.Target, impact.Power, tiers.TierForPower(impact.Power),
+                    impact.Point, impact.Direction, out _);
             }
 
             // Aim follows the cursor while the icicle grows; it fires where the cursor points when done.
             Ray aim = aimCamera.ScreenPointToRay(aimAction.ReadValue<Vector2>());
-            if (castFinished) icicles.Fire(aim, spell.LengthForPower(state.CastPower));
+            if (castFinished) icicles.Fire(aim, spell.LengthForPower(state.CastPower), state.CastPower);
 
-            bool changed = false;
             if (masteryDownAction.WasPressedThisFrame()) changed |= state.StepMastery(-1);
             if (masteryUpAction.WasPressedThisFrame()) changed |= state.StepMastery(+1);
             if (refillAction.WasPressedThisFrame()) state.RefillToFull();
@@ -183,7 +193,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 440f, 168f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 218f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -217,7 +227,8 @@ namespace Unascended.Magic
             readout = Describe(state.Power, tiers.TierForPower(state.Power), tiers.TierCount) + "\n" +
                       DescribeMastery(state.Mastery, state.Cap) + "\n" +
                       DescribeCost(state.CurrentCost, spell.LengthForPower(state.Power)) + "\n" +
-                      DescribeCast(shownCastPercent) +
+                      DescribeCast(shownCastPercent) + "\n" +
+                      DescribeLastHit(hits.Hits) +
                       "\nScroll: power   [ ]: mastery   R: refill";
         }
 
@@ -249,6 +260,19 @@ namespace Unascended.Magic
             return castPercent < 0
                 ? "Ready"
                 : string.Format(CultureInfo.InvariantCulture, "Casting {0}%", castPercent);
+        }
+
+        /// <summary>
+        /// The readout's two last-hit lines: "Last hit #0   slab 87   tier 3   seed 1667532479", then
+        /// where it is relative to the tower. "Last hit: none yet" and a blank line before the first.
+        /// </summary>
+        public static string DescribeLastHit(IReadOnlyList<HitRecord> hits)
+        {
+            if (hits.Count == 0) return "Last hit: none yet\n";
+            HitRecord h = hits[hits.Count - 1];
+            return string.Format(CultureInfo.InvariantCulture,
+                "Last hit #{0}   slab {1}   tier {2}   seed {3}\n   on tower ({4:0.00}, {5:0.00}, {6:0.00})",
+                h.Number, h.SlabId, h.Tier, h.Seed, h.LocalPosition.x, h.LocalPosition.y, h.LocalPosition.z);
         }
 
         /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>

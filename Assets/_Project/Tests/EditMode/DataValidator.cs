@@ -117,6 +117,11 @@ namespace Unascended.Tests
                         problems.Add($"{label}: minimum chunk size is {budgets.MinChunkSize}, it must be above 0.");
                     break;
 
+                case BaselineSaveData save:
+                    if (save.SaveSeed == 0)
+                        problems.Add($"{label}: save seed is 0, which counts as not set.");
+                    break;
+
                 case TowerData tower:
                     // A missing link also shows up here as null; CheckLinks gives the more specific message.
                     if (tower.Material == null)

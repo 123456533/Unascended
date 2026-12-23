@@ -1,0 +1,53 @@
+using Unity.Mathematics;
+
+namespace Unascended.Destruction
+{
+    /// <summary>
+    /// Everything fracture needs to know about one spell hit (Step 2 slice 4b). Plain numbers only.
+    /// Used for fracture variety, debugging and the determinism test; saves do not depend on it
+    /// (docs/design/destruction.md, "Persistence").
+    /// </summary>
+    public readonly struct HitRecord
+    {
+        /// <summary>Position in the list of recorded hits, counting from 0.</summary>
+        public readonly int Number;
+
+        /// <summary>The slab that was hit (Chunk.Id).</summary>
+        public readonly int SlabId;
+
+        /// <summary>Spell power, fixed at the click that started the cast.</summary>
+        public readonly float Power;
+
+        /// <summary>Power tier for <see cref="Power"/>, counting from 1.</summary>
+        public readonly int Tier;
+
+        /// <summary>Random seed for this hit (HitSeed), stored so nothing has to work it out again.</summary>
+        public readonly uint Seed;
+
+        /// <summary>Hit point in world coordinates, metres.</summary>
+        public readonly float3 WorldPosition;
+
+        /// <summary>Direction of travel in world coordinates, length 1.</summary>
+        public readonly float3 WorldDirection;
+
+        /// <summary>Hit point relative to the tower, so it holds wherever the tower stands or faces.</summary>
+        public readonly float3 LocalPosition;
+
+        /// <summary>Direction of travel relative to the tower, length 1.</summary>
+        public readonly float3 LocalDirection;
+
+        public HitRecord(int number, int slabId, float power, int tier, uint seed,
+            float3 worldPosition, float3 worldDirection, float3 localPosition, float3 localDirection)
+        {
+            Number = number;
+            SlabId = slabId;
+            Power = power;
+            Tier = tier;
+            Seed = seed;
+            WorldPosition = worldPosition;
+            WorldDirection = worldDirection;
+            LocalPosition = localPosition;
+            LocalDirection = localDirection;
+        }
+    }
+}

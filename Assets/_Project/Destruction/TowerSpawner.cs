@@ -125,7 +125,7 @@ namespace Unascended.Destruction
                     var slabCollider = slab.AddComponent<MeshCollider>();
                     slabCollider.convex = true;
                     slabCollider.sharedMesh = mesh;
-                    ImpactTarget.AddTo(slab, chunk.Id);
+                    ImpactTarget.AddTo(slab, chunk.Id, TowerRoot);
                 }
                 SlabCount = chunks.Length;
             }
@@ -174,7 +174,7 @@ namespace Unascended.Destruction
                 GameObject floor = MakeObject("Floor", transform, centre, mesh, floorMaterial);
                 // The object sits at the floor's centre, so the box is centred on it.
                 floor.AddComponent<BoxCollider>().size = new Vector3(floorSize.x, floorThickness, floorSize.y);
-                ImpactTarget.AddTo(floor, ImpactTarget.FloorId);
+                ImpactTarget.AddTo(floor, ImpactTarget.FloorId, null);
                 Floor = floor.transform;
             }
             finally

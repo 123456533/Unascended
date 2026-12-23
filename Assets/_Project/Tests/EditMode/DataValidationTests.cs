@@ -46,7 +46,24 @@ namespace Unascended.Tests
                 DataValidator.DataFolder + "/Budgets/BaselineBudgets.asset",
                 DataValidator.DataFolder + "/Towers/BaselineTower.asset",
                 DataValidator.DataFolder + "/Caster/BaselineCaster.asset",
+                DataValidator.DataFolder + "/Saves/BaselineSave.asset",
             }, found);
+        }
+
+        [Test]
+        public void SaveSeedOfZeroIsCaught()
+        {
+            var problems = ValidateEdited<BaselineSaveData>("saveSeed", p => p.uintValue = 0u);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("save seed is 0", problems[0]);
+        }
+
+        [Test]
+        public void BaselineSaveHasTheAgreedPlaceholderSeed()
+        {
+            var save = AssetDatabase.LoadAssetAtPath<BaselineSaveData>(DataValidator.DataFolder + "/Saves/BaselineSave.asset");
+            Assert.IsNotNull(save);
+            Assert.AreEqual(12345u, save.SaveSeed);
         }
 
         [Test]

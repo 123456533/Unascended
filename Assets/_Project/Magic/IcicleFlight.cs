@@ -59,6 +59,13 @@ namespace Unascended.Magic
         public float3 TipAt(float seconds, float length) => PositionAt(seconds) + Direction * length;
 
         /// <summary>
+        /// Seconds after firing when the tip of an icicle of the given length reaches a point on its
+        /// path. 0 if the tip was already past it when it fired (it grew into a wall).
+        /// </summary>
+        public float AgeWhenTipReaches(float3 point, float length) =>
+            math.max(0f, (math.dot(point - Origin, Direction) - length) / Speed);
+
+        /// <summary>
         /// The stretch of the path to check for hits in one frame (slice 4a): from where the tip was
         /// at <paramref name="fromSeconds"/> to where it is at <paramref name="toSeconds"/>, so the
         /// icicle cannot skip through a slab however long the frame or however small the icicle.

@@ -62,7 +62,7 @@ namespace Unascended.Tests
         /// </summary>
         private bool FlyUntilHit(Ray aim, float length, float fps, out IcicleImpact impact, out int frames)
         {
-            icicles.Fire(aim, length);
+            icicles.Fire(aim, length, 0f);
             int maxFrames = Mathf.CeilToInt(spell.LifetimeSeconds * fps) + 2;
             for (frames = 1; frames <= maxFrames; frames++)
             {
@@ -156,7 +156,7 @@ namespace Unascended.Tests
             }
 
             // Uneven frames (a stutter) give the same hit too.
-            icicles.Fire(aim, length);
+            icicles.Fire(aim, length, 0f);
             IcicleImpact uneven = default;
             for (int i = 0; i < 400 && icicles.FlyingCount > 0; i++)
             {
@@ -195,12 +195,70 @@ namespace Unascended.Tests
             Assert.AreEqual(0, icicles.FlyingCount, "The icicle disappears on a floor hit too");
         }
 
+        /// <summary>
+        /// Fires a fixed set of shots at once (slab hits, one floor hit, far ones first so firing
+        /// order is not hit order), flies them with the given frame lengths, and records the hits.
+        /// </summary>
+        private HitLog RecordShots(System.Func<int, float> frameSeconds)
+        {
+            icicles.Fire(new Ray(new Vector3(20f, 5f, 0.25f), Vector3.left), 0.2f, 0.3f);
+            icicles.Fire(new Ray(new Vector3(12f, 9f, 0.25f), Vector3.left), 0.2f, 0.8f);
+            icicles.Fire(new Ray(new Vector3(10f, 5f, -10f), Vector3.down), 0.2f, 1f);
+            icicles.Fire(new Ray(new Vector3(8f, 13f, 0.25f), Vector3.left), 0.2f, 0.6f);
+            icicles.Fire(new Ray(new Vector3(16f, 3f, 0.25f), Vector3.left), 0.2f, 0.1f);
+
+            var tiers = AssetDatabase.LoadAssetAtPath<PowerTierTable>("Assets/_Project/Data/Tiers/PowerTiers.asset");
+            var log = new HitLog(12345u);
+            for (int i = 0; i < 2000 && icicles.FlyingCount > 0; i++)
+            {
+                icicles.Tick(frameSeconds(i));
+                foreach (IcicleImpact hit in icicles.Impacts)
+                    log.TryRecord(hit.Target, hit.Power, tiers.TierForPower(hit.Power), hit.Point, hit.Direction, out _);
+            }
+            Assert.AreEqual(0, icicles.FlyingCount, "All shots finished");
+            return log;
+        }
+
+        [Test]
+        public void HitRecordsAndSeedsAreTheSameAtAnyFrameRate()
+        {
+            HitLog reference = RecordShots(_ => 1f / 144f);
+            Assert.AreEqual(4, reference.Hits.Count, "Four slab hits; the floor hit is not recorded");
+            // Nearest shot lands first. Each keeps the power it was fired with.
+            float[] powers = { 0.6f, 0.8f, 0.1f, 0.3f };
+            int[] tiers = { 3, 4, 1, 2 };
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.AreEqual(powers[i], reference.Hits[i].Power, $"Power of hit {i}");
+                Assert.AreEqual(tiers[i], reference.Hits[i].Tier, $"Tier of hit {i}");
+            }
+
+            // At 2 frames per second every shot lands in the same frame.
+            var others = new System.Func<int, float>[]
+                { _ => 1f / 30f, _ => 1f / 60f, _ => 1f / 2f, i => i % 2 == 0 ? 1f / 20f : 1f / 200f };
+            for (int run = 0; run < others.Length; run++)
+            {
+                HitLog log = RecordShots(others[run]);
+                Assert.AreEqual(reference.Hits.Count, log.Hits.Count, $"Hit count, run {run}");
+                for (int i = 0; i < log.Hits.Count; i++)
+                {
+                    HitRecord a = reference.Hits[i], b = log.Hits[i];
+                    string which = $"hit {i}, run {run}";
+                    Assert.AreEqual(a.Number, b.Number, which);
+                    Assert.AreEqual(a.Seed, b.Seed, which);
+                    Assert.AreEqual(a.SlabId, b.SlabId, which);
+                    Assert.AreEqual(a.Power, b.Power, which);
+                    AssertNear(a.LocalPosition, b.LocalPosition, 1e-4f, which);
+                }
+            }
+        }
+
         [Test]
         public void IcicleThatMissesStillDisappearsAfterThreeSeconds()
         {
             // Flies away from the tower, level, above the floor: nothing to hit.
             var aim = new Ray(new Vector3(30f, 5f, 0f), Vector3.right);
-            icicles.Fire(aim, spell.LengthForPower(0f));
+            icicles.Fire(aim, spell.LengthForPower(0f), 0f);
             int impacts = 0;
             for (int i = 0; i < 179; i++)
             {

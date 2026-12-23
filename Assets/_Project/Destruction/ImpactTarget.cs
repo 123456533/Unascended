@@ -15,17 +15,24 @@ namespace Unascended.Destruction
         [Tooltip("Slab number (Chunk.Id), or -1 for the floor. Set by TowerSpawner.")]
         [SerializeField] private int slabId = FloorId;
 
+        [Tooltip("The structure this slab belongs to (the Tower object). Empty for the floor. Set by TowerSpawner.")]
+        [SerializeField] private Transform structure;
+
+        /// <summary>The structure this slab belongs to; hit positions are stored relative to it. Null for the floor.</summary>
+        public Transform Structure => structure;
+
         /// <summary>The slab's Chunk.Id, or <see cref="FloorId"/> for the floor.</summary>
         public int SlabId => slabId;
 
         /// <summary>True for the indestructible floor (no hit record is made for it).</summary>
         public bool IsFloor => slabId == FloorId;
 
-        /// <summary>Adds a label to <paramref name="go"/>. Use <see cref="FloorId"/> for the floor.</summary>
-        public static ImpactTarget AddTo(GameObject go, int slabId)
+        /// <summary>Adds a label to <paramref name="go"/>. Use <see cref="FloorId"/> and no structure for the floor.</summary>
+        public static ImpactTarget AddTo(GameObject go, int slabId, Transform structure)
         {
             var target = go.AddComponent<ImpactTarget>();
             target.slabId = slabId < 0 ? FloorId : slabId;
+            target.structure = structure;
             return target;
         }
     }

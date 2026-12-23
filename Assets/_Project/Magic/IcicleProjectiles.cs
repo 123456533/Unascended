@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 namespace Unascended.Magic
 {
     /// <summary>
-    /// One icicle hit found during a frame (Step 2 slice 4a). The hit record with seed and
-    /// tower-relative values comes in slice 4b.
+    /// One icicle hit found during a frame (Step 2 slice 4a). HitLog turns slab
+    /// hits into hit records (slice 4b).
     /// </summary>
     public readonly struct IcicleImpact
     {
@@ -26,12 +26,25 @@ namespace Unascended.Magic
         /// <summary>The slab or floor label of the collider hit, or null if it had none.</summary>
         public readonly ImpactTarget Target;
 
-        public IcicleImpact(Vector3 point, Vector3 normal, Vector3 direction, ImpactTarget target)
+        /// <summary>The icicle's power, fixed at the click that cast it.</summary>
+        public readonly float Power;
+
+        /// <summary>How long into the frame it hit, in seconds. Puts hits in the same frame in order.</summary>
+        public readonly float SecondsIntoFrame;
+
+        /// <summary>Counts icicles fired, from 0. Decides the order of hits at exactly the same moment.</summary>
+        public readonly int FireNumber;
+
+        public IcicleImpact(Vector3 point, Vector3 normal, Vector3 direction, ImpactTarget target,
+            float power, float secondsIntoFrame, int fireNumber)
         {
             Point = point;
             Normal = normal;
             Direction = direction;
             Target = target;
+            Power = power;
+            SecondsIntoFrame = secondsIntoFrame;
+            FireNumber = fireNumber;
         }
 
         /// <summary>True when the floor was hit (no hit record for floor hits).</summary>
@@ -54,6 +67,8 @@ namespace Unascended.Magic
     /// (IcicleFlight.SweepFor). On a hit the icicle is hidden and put away, and the hit is listed in
     /// <see cref="Impacts"/> for that frame. Known limit (docs/decisions.md): only the tip's line is
     /// checked, so a wide icicle whose side grazes a slab can pass by it.
+    /// Slice 4b: hits within one frame are listed in the order they happened, so hit numbers (and the
+    /// seeds made from them) do not depend on the frame rate.
     /// </summary>
     public sealed class IcicleProjectiles : IDisposable
     {
@@ -62,6 +77,8 @@ namespace Unascended.Magic
             public GameObject Go;
             public IcicleFlight Flight;
             public float Length;
+            public float Power;
+            public int FireNumber;
             public float Age;
         }
 
@@ -74,6 +91,7 @@ namespace Unascended.Magic
         private readonly Stack<GameObject> spare = new Stack<GameObject>();
         private readonly List<IcicleImpact> impacts = new List<IcicleImpact>();
         private int made;
+        private int fired;
 
         public IcicleProjectiles(IcicleSpellData spell, Material material, Transform parent)
         {
@@ -87,7 +105,7 @@ namespace Unascended.Magic
         /// <summary>Number of icicles in flight now.</summary>
         public int FlyingCount => flying.Count;
 
-        /// <summary>Hits found by the last <see cref="Tick"/>, in no particular order. Emptied at the start of each Tick.</summary>
+        /// <summary>Hits found by the last <see cref="Tick"/>, in the order they happened. Emptied at the start of each Tick.</summary>
         public IReadOnlyList<IcicleImpact> Impacts => impacts;
 
         /// <summary>
@@ -112,9 +130,9 @@ namespace Unascended.Magic
 
         /// <summary>
         /// Fires a full-size icicle from the spawn point along the aim. Hides the growing one, which
-        /// this replaces.
+        /// this replaces. The power is passed on to the hit it makes.
         /// </summary>
-        public void Fire(Ray aim, float length)
+        public void Fire(Ray aim, float length, float power)
         {
             HideGrowing();
             if (!(length > 0f)) return;
@@ -123,7 +141,8 @@ namespace Unascended.Magic
             var flight = new IcicleFlight(SpawnPoint(aim), aim.direction, spell.FlightSpeed, spell.LifetimeSeconds);
             Place(go.transform, flight.Origin, aim.direction, length);
             go.SetActive(true);
-            flying.Add(new Flying { Go = go, Flight = flight, Length = length, Age = 0f });
+            flying.Add(new Flying { Go = go, Flight = flight, Length = length, Power = power, FireNumber = fired, Age = 0f });
+            fired++;
         }
 
         /// <summary>
@@ -144,7 +163,9 @@ namespace Unascended.Magic
                 if (TrySweep(start, end, out RaycastHit hit))
                 {
                     hit.collider.TryGetComponent(out ImpactTarget target);
-                    impacts.Add(new IcicleImpact(hit.point, hit.normal, f.Flight.Direction, target));
+                    float intoFrame = Mathf.Max(0f, f.Flight.AgeWhenTipReaches(hit.point, f.Length) - before);
+                    AddInOrder(new IcicleImpact(hit.point, hit.normal, f.Flight.Direction, target,
+                        f.Power, intoFrame, f.FireNumber));
                     PutAway(i);
                     continue;
                 }
@@ -158,6 +179,19 @@ namespace Unascended.Magic
                 flying[i] = f;
             }
         }
+
+        /// <summary>Adds a hit to this frame's list, keeping it in the order the hits happened.</summary>
+        private void AddInOrder(in IcicleImpact impact)
+        {
+            int at = impacts.Count;
+            while (at > 0 && HappenedBefore(impact, impacts[at - 1])) at--;
+            impacts.Insert(at, impact);
+        }
+
+        private static bool HappenedBefore(in IcicleImpact a, in IcicleImpact b) =>
+            a.SecondsIntoFrame != b.SecondsIntoFrame
+                ? a.SecondsIntoFrame < b.SecondsIntoFrame
+                : a.FireNumber < b.FireNumber;
 
         private void PutAway(int index)
         {
