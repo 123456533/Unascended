@@ -187,6 +187,30 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void BreakingAroundAHitReplacesTheChunkTheSameWay()
+        {
+            float3 hit = live.Shapes.Corners[live.Shapes.Pieces[5].CornerStart];
+            double volume = PieceChecks.Volume(live.Shapes, 5);
+            int made = live.Break(5, hit, new FractureAmounts(0.8f, 8, 3), Seed);
+
+            Assert.That(made, Is.InRange(8, 11));
+            Assert.AreEqual(179 + made, live.Count);
+            Assert.AreEqual(-1, live.IndexOf(5));
+            double pieces = 0.0;
+            for (int i = 179; i < live.Count; i++)
+            {
+                Assert.AreEqual(i + 1, live[i].Id);
+                Assert.AreEqual(5, live[i].ParentId);
+                Assert.AreEqual(ChunkLevel.Medium, live[i].Level);
+                pieces += PieceChecks.Volume(live.Shapes, i);
+            }
+            Assert.AreEqual(volume, pieces, volume * 1e-4);
+
+            Assert.Throws<ArgumentException>(() => live.Break(6, hit, new FractureAmounts(0f, 8, 3), Seed));
+            Assert.AreEqual(179 + made, live.Count, "A refused break changes nothing");
+        }
+
+        [Test]
         public void BadInputThrowsAndChangesNothing()
         {
             Assert.Throws<ArgumentException>(() => live.Break(180, 8, Seed), "Number not used yet");

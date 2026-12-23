@@ -117,6 +117,24 @@ namespace Unascended.Tests
                         problems.Add($"{label}: minimum chunk size is {budgets.MinChunkSize}, it must be above 0.");
                     break;
 
+                case FractureData fracture:
+                    if (tiers != null && fracture.DepthCount != tiers.TierCount)
+                        problems.Add($"{label}: has amounts for {fracture.DepthCount} depths, but there are {tiers.TierCount} power tiers.");
+                    float previousReach = 0f;
+                    for (int depth = 1; depth <= fracture.DepthCount; depth++)
+                    {
+                        FractureAmounts a = fracture.AmountsFor(depth);
+                        if (!(a.reach > previousReach) || float.IsInfinity(a.reach))
+                            problems.Add($"{label}: depth {depth} reach is {a.reach}, it must be above {previousReach} and finite.");
+                        previousReach = a.reach;
+                        if (a.nearPieces < 1 || a.largePieces < 0 || a.nearPieces + a.largePieces < 2)
+                            problems.Add($"{label}: depth {depth} makes {a.nearPieces} near and {a.largePieces} large pieces, " +
+                                         "it needs at least 1 near piece and 2 in total.");
+                    }
+                    if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
+                        problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");
+                    break;
+
                 case BaselineSaveData save:
                     if (save.SaveSeed == 0)
                         problems.Add($"{label}: save seed is 0, which counts as not set.");

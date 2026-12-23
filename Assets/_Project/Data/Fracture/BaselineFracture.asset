@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9097fc6de3b741ef2913276e1c3bb6c7, type: 3}
+  m_Name: BaselineFracture
+  m_EditorClassIdentifier:
+  depths:
+  - reach: 0.4
+    nearPieces: 6
+    largePieces: 3
+  - reach: 0.8
+    nearPieces: 8
+    largePieces: 3
+  - reach: 1.5
+    nearPieces: 10
+    largePieces: 0
+  - reach: 2.5
+    nearPieces: 30
+    largePieces: 0
+  pieceDrawnScale: 0.98

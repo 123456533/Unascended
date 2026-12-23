@@ -47,6 +47,7 @@ namespace Unascended.Tests
                 DataValidator.DataFolder + "/Towers/BaselineTower.asset",
                 DataValidator.DataFolder + "/Caster/BaselineCaster.asset",
                 DataValidator.DataFolder + "/Saves/BaselineSave.asset",
+                DataValidator.DataFolder + "/Fracture/BaselineFracture.asset",
             }, found);
         }
 
@@ -141,6 +142,28 @@ namespace Unascended.Tests
             var problems = ValidateEdited<DestructionBudgets>("minChunkSize", p => p.floatValue = 0f);
             Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
             StringAssert.Contains("minimum chunk size is 0", problems[0]);
+        }
+
+        [TestCase("depths.Array.data[1].reach", 0.4f, "depth 2 reach is 0.4")]   // does not rise
+        [TestCase("depths.Array.data[0].reach", 0f, "depth 1 reach is 0")]
+        [TestCase("depths.Array.data[3].reach", float.PositiveInfinity, "depth 4 reach")]
+        [TestCase("pieceDrawnScale", 0f, "drawn piece size is 0")]
+        public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
+        {
+            var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
+        [TestCase("depths.Array.data[0].nearPieces", 0, "depth 1 makes 0 near")]
+        [TestCase("depths.Array.data[2].nearPieces", 1, "depth 3 makes 1 near and 0 large")]
+        [TestCase("depths.Array.data[1].largePieces", -1, "depth 2 makes 8 near and -1 large")]
+        [TestCase("depths.Array.size", 3, "amounts for 3 depths, but there are 4 power tiers")]
+        public void BadFractureCountIsCaught(string field, int value, string expected)
+        {
+            var problems = ValidateEdited<FractureData>(field, p => p.intValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
         }
 
         [Test]

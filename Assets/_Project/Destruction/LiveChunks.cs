@@ -99,19 +99,37 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Replaces a chunk with pieces and returns how many were made. They are the last ones in the
-        /// list. A piece is anchored only if the chunk was, and the piece itself stands on the floor.
+        /// Replaces a chunk with evenly sized pieces and returns how many were made. They are the last
+        /// ones in the list. A piece is anchored only if the chunk was, and the piece itself stands on
+        /// the floor.
         /// </summary>
         public int Break(int id, int pieceCount, uint seed)
         {
+            // Fracture first: if it throws, the list is still untouched.
+            int index = LoadShape(id);
+            VoronoiFracture.Fracture(shape, pieceCount, seed, ref broken);
+            return ReplaceWithBroken(index);
+        }
+
+        /// <summary>The same, with the smallest pieces near a hit (in the structure's own coordinates).</summary>
+        public int Break(int id, float3 hit, in FractureAmounts amounts, uint seed)
+        {
+            int index = LoadShape(id);
+            VoronoiFracture.FractureAround(shape, hit, amounts, seed, ref broken);
+            return ReplaceWithBroken(index);
+        }
+
+        private int LoadShape(int id)
+        {
             int index = IndexOf(id);
             if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(id));
-            LiveChunk parent = chunks[index];
-
-            // Fracture first: if it throws, the list is still untouched.
             shapes.CopyTo(index, ref shape);
-            VoronoiFracture.Fracture(shape, pieceCount, seed, ref broken);
+            return index;
+        }
 
+        private int ReplaceWithBroken(int index)
+        {
+            LiveChunk parent = chunks[index];
             chunks.RemoveAt(index);
             shapes.RemoveAt(index);
             for (int i = 0; i < broken.Count; i++)
@@ -121,7 +139,7 @@ namespace Unascended.Destruction
                 chunks.Add(new LiveChunk
                 {
                     Id = NextId++,
-                    ParentId = id,
+                    ParentId = parent.Id,
                     Level = parent.Level < ChunkLevel.Rubble ? parent.Level + 1 : ChunkLevel.Rubble,
                     Anchored = parent.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
                 });
