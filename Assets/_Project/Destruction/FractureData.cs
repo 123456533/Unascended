@@ -94,6 +94,10 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float landingPauseSeconds = 0.25f;
 
+        [Tooltip("A body smaller than this many cubic metres never breaks by landing, however far it falls. Spells still break it. 0: every size breaks.")]
+        [Min(0f)]
+        [SerializeField] private float landingLeastVolume = 1f;
+
         [Tooltip("A body of at least this many cubic metres splits along large cracks when it lands too hard. Smaller ones only break where they touch.")]
         [Min(0.001f)]
         [SerializeField] private float splitLeastVolume = 8f;
@@ -121,6 +125,7 @@ namespace Unascended.Destruction
         public float GripAfterSeconds => gripAfterSeconds;
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
+        public float LandingLeastVolume => landingLeastVolume;
         public float SplitLeastVolume => splitLeastVolume;
         public int MostSplitParts => mostSplitParts;
 

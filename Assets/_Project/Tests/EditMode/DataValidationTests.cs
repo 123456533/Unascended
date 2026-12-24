@@ -168,6 +168,9 @@ namespace Unascended.Tests
         [TestCase("tugAfterSeconds", 0f, "tug after seconds is 0")]
         [TestCase("tugSpeed", -1f, "tug speed is -1")]
         [TestCase("blockedWithin", -1f, "blocked within is -1")]
+        [TestCase("landingLeastVolume", -1f, "landing least volume is -1")]
+        [TestCase("landingLeastVolume", 8.5f, "landing least volume is 8.5, above the split")]
+        [TestCase("landingLeastVolume", float.PositiveInfinity, "above the split")]
         [TestCase("blockedWithin", float.PositiveInfinity, "blocked within must be a finite")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {

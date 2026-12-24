@@ -9,7 +9,8 @@ namespace Unascended.Destruction
     /// straight into the surface. Stone takes a certain energy per cubic metre (<see cref="DestructibleMaterial.Strength"/>)
     /// without harm. Both grow with the volume, so the height a body survives is the same for every size.
     /// The energy above that limit goes into breaking: it pays for the stone within reach of a hit, at the same price per
-    /// cubic metre. So a boulder breaks deeper than a pebble that falls just as far.
+    /// cubic metre. So a boulder breaks deeper than a small block that falls just as far.
+    /// Small rubble is left out (<see cref="StaysWhole"/>), or it would shatter into ever more bodies.
     /// </summary>
     public static class LandingDamage
     {
@@ -26,6 +27,10 @@ namespace Unascended.Destruction
 
         /// <summary>The fastest landing that can never break a material, whatever the size, in metres per second.</summary>
         public static double SafeSpeed(double strength, double density) => Math.Sqrt(2.0 * strength / density);
+
+        /// <summary>True for a body too small to break by landing, however hard (Step 5 slice 5c). Hits do not ask this.</summary>
+        /// <param name="volume">Of the whole body, in cubic metres.</param>
+        public static bool StaysWhole(double volume, FractureData fracture) => volume < fracture.LandingLeastVolume;
 
         /// <summary>How strongly a landing breaks a body: 0 up to its limit, above it a depth from 1 to the deepest one.</summary>
         /// <param name="volume">Of the whole body, in cubic metres.</param>

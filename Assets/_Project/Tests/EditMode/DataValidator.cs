@@ -159,6 +159,10 @@ namespace Unascended.Tests
                     if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
                     CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
                     if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
+                    CheckAtLeast(fracture.LandingLeastVolume, "landing least volume", label, problems);
+                    if (fracture.SplitLeastVolume > 0f && fracture.LandingLeastVolume > fracture.SplitLeastVolume)
+                        problems.Add($"{label}: landing least volume is {fracture.LandingLeastVolume}, above the split least volume " +
+                                     $"{fracture.SplitLeastVolume}, so some big bodies would not break by landing at all.");
                     CheckAbove(fracture.SplitLeastVolume, 0f, "split least volume", label, problems);
                     if (fracture.MostBodiesInBusyFrame < 0)
                         problems.Add($"{label}: most bodies in a busy frame is {fracture.MostBodiesInBusyFrame}, it must not be negative.");

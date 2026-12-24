@@ -1,6 +1,8 @@
 using System;
 using NUnit.Framework;
 using Unascended.Destruction;
+using Unity.Collections;
+using Unity.Mathematics;
 using UnityEditor;
 
 namespace Unascended.Tests
@@ -85,6 +87,29 @@ namespace Unascended.Tests
         [TestCase(8.1, 100.0, 5)]
         public void OnlyBigBodiesSplitAndHarderLandingsMakeMoreParts(double volume, double metres, int parts) =>
             Assert.AreEqual(parts, LandingDamage.PartsFor(volume * stone.Density * Gravity * metres, volume, stone.Strength, fracture));
+
+        [TestCase(0.01, true)]
+        [TestCase(0.999, true)]
+        [TestCase(1.001, false)]
+        [TestCase(8.0, false)]
+        [TestCase(260.0, false)]
+        public void OnlyBodiesUnderOneCubicMetreStayWhole(double volume, bool whole) =>
+            Assert.AreEqual(whole, LandingDamage.StaysWhole(volume, fracture));
+
+        [Test]
+        public void EveryWholeSlabOfTheTowerIsBigEnoughToBreak()
+        {
+            var tower = AssetDatabase.LoadAssetAtPath<TowerData>("Assets/_Project/Data/Towers/BaselineTower.asset");
+            using var chunks = new NativeList<Chunk>(Allocator.Temp);
+            using var corners = new NativeList<float3>(Allocator.Temp);
+            using var live = new LiveChunks();
+            TowerBuilder.Build(TowerShape.FromData(tower), chunks, corners);
+            foreach (Chunk slab in chunks) live.AddSlab(slab, corners.AsArray());
+            double smallest = double.MaxValue;
+            for (int i = 0; i < live.Count; i++) smallest = Math.Min(smallest, live.VolumeOf(i));
+            TestContext.WriteLine($"Smallest slab {smallest:0.00} m3");
+            Assert.IsFalse(LandingDamage.StaysWhole(smallest, fracture));
+        }
 
         [Test]
         public void ABoulderBreaksDeeperThanAPebbleFromTheSameHeight()
