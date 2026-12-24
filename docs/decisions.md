@@ -289,7 +289,13 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Cause: a small piece that reaches a slab's edge ends there when the next slab did not break. No fix added; the owner judges it in the Play check.
   - Tests: EditMode 461 to 469.
 
-## Work stopped here (2026-12-23, Step 3 slice 3d3 built)
+- Step 3 slice 3d3 closed (2026-12-23): in the Play check the owner found the outline much better, with still a little tendency to be square, and everything else fine. No break times were given.
+- Slice 3e2 added by the owner (2026-12-23), after 3e and before 3f and Step 4: when a small piece reaches the edge of an undamaged slab, that slab breaks too, so the piece continues into it and ends in an irregular crack instead of at the straight slab edge. Hiding the crack was rejected, because the hole left by falling pieces (Step 4) would still be straight. Expected costs, not measured: more pieces per hit, more break time, and damage slightly past the reach.
+
+## Work stopped here (2026-12-23, Step 3 slice 3d3 closed)
+Slice 3d3 is done, committed and checked by the owner in Play mode: EditMode 469 of 469 passed. Order now: 3e (pieces break again), 3e2 (small pieces continue into the next slab), 3f (measure).
+
+Earlier note (end of slice 3d3 build, before the owner's Play check), kept for the record:
 Slice 3d3 is built and committed in two parts: EditMode 469 of 469 passed. Not checked: nothing run in Play mode; nobody has seen the new outline. Next: the owner's Play check (one hit per tier on undamaged wall; does the break still look square?). If too many straight stretches show, propose a fix, do not add one. If it is good, close 3d3, then 3e (pieces break again) in a fresh session.
 
 Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
