@@ -589,6 +589,17 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured (`docs/spike-results.md`): during 15 quick shots 13 landings broke something, instead of 318 in slice 5b, none of them small. The cap of 300 is still reached.
   - Tests: EditMode 624 to 633, PlayMode 9 to 11.
 
+- Slice 5d built in two parts (2026-12-24), waiting for the owner's Play check: removed debris dissolves. Code choices (not game rules):
+  - `DissolveEffect` moved from `Magic/` to `Destruction/`. How it looks is a `DissolveLook` (material, particles, seconds, drift). Each spell keeps its own in its file; the Icicle's file did not change. Debris has its own in the fracture file (10 particles, 0.4 s, 0.5 m/s drift, the same material as the Icicle, all tune).
+  - The particles start where the piece is now and keep its speed and spin.
+  - What the cap removes dissolves this way (`DestructibleStructure.DissolveBody`). Bodies far below the floor still just vanish.
+  - Single pieces under `minChunkSize` (0.25 m, longest side) dissolve at the break and never become bodies (`DissolveTooSmall`). At the break and not when bodies are made, so the result does not depend on the frame rate. A small chunk that holds on to others stays. They take their share of the icicle's force along, so the other pieces do not fly faster.
+  - They are rare: 14 pieces in 24 hits on the wall, and 91 pieces (0.09 m³) in a test with a base cut and 100 physics steps of shots. So most of what fades is removed by the cap.
+  - The readout adds them to "dissolved". `DestructibleStructure.Dissolved` counts all debris that dissolved; with what stands, fell and evaporated it adds up to the whole tower (tested).
+  - Measured (`docs/spike-results.md`): particles cost at most 5.3 ms in a frame. Two single frames were over 33 ms: 34.7 (first hit after starting Unity) and 36.6 (many bodies let go and removed at once). For slice 5f.
+  - Not built: larger chunks that split up to 3 times before dissolving. It is the third part of 5d and still has the open questions in the Step 5 plan above.
+  - Tests: EditMode 633 to 636, PlayMode 11 to 13. The Icicle's look is pinned to numbers taken from the code before the move. Six older tests now count dissolved pieces too.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
@@ -601,7 +612,13 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5c closed, slice 5d next)
+## Work stopped here (2026-12-24, slice 5d parts 1 and 2 built, Play check open)
+
+Slice 5d parts 1 and 2 (removed debris dissolves; single pieces under 0.25 m never become bodies) are built and committed: EditMode 636 of 636 and PlayMode 13 of 13 passed, and measured. Nobody has looked at it in Play mode yet. Next: the owner's Play check (does debris fade nicely, or is it distracting in a big collapse?). Then the open questions about larger chunks that split up to 3 times before dissolving, then ask whether 5e is still wanted, then 5f (two frames over 33 ms, see `docs/spike-results.md`).
+
+Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
+
+Earlier note (slice 5c closed), kept for the record:
 
 Slice 5c (small rubble stays whole on landing) is built and committed in two parts: EditMode 633 of 633 and PlayMode 11 of 11 passed. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 5d (dissolve look for debris), nothing of it is built. 5d has open questions, see the Step 5 plan above the Revisit list.
 

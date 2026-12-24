@@ -256,3 +256,26 @@ Same script and settings, one run, bodies under 1 m³ no longer break by landing
 
 - The cap of 300 is still reached after about 10 shots, now mostly by pieces that the shots knock loose.
 - The whole main thread had one frame of 94 ms, like the single long frames noted before (probably the Editor, not proven).
+
+### Removed debris dissolves (slice 5d)
+
+`tools/measure-breaks.ps1`, same settings. `-Rapid` one run:
+
+| Quick shots at the standing tower | 15 | 50 (shots 16 to 50) |
+|---|---|---|
+| Most bodies (limit 300) | 300 | 300 |
+| Average fps while shooting / right after | 292 / 277 | 246 / 292 |
+| Longest frame while shooting (game's own part) | 25.3 ms | 21.1 ms |
+| Draw calls right after | 4,424 | 4,114 |
+
+`-Collapse`, longest frame of the game's own part, two base cuts without and two with 12 quick shots at the top:
+
+| Moment | Without shots | With shots |
+|---|---|---|
+| Cutting | 34.7 and 21.8 ms | 20.4 and 19.7 ms |
+| Falling and landing | 15.3 and 15.4 ms | **36.6** and 24.2 ms |
+| Average fps right after | 321 and 304 | 257 and 266 |
+
+- **Two frames were over the limit of 33 ms.** 34.7 ms: the first hit after starting Unity (the first hit of the later cuts took 17 to 18 ms). 36.6 ms: the parts of the landed top were let go while the cap was full; letting go took 31 ms, of which 13 ms was making room, and of that 3 ms particles. A collapse was last measured in 4f, before there was a cap, so how much of this is new in 5d is not known. For slice 5f.
+- The particles, the Icicle's own included, cost at most 5.3 ms in any frame.
+- The whole main thread had one frame each of 55, 59 and 126 ms, like the single long frames noted before (probably the Editor, not proven).
