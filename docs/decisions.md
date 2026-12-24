@@ -350,8 +350,23 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Not recommended: Unity's own static batching (it still issues a draw call per chunk) and the GPU Resident Drawer (it gains by drawing copies of the same mesh, and here every chunk is different).
   - Best moment: after Step 4, because falling chunks decide what counts as "not moving". Nothing is built yet.
 
-## Work stopped here (2026-12-23, Step 3 slices 3f1 and 3f2 built)
+- Step 3 closed (2026-12-23): the owner did the Play check after slices 3f1 and 3f2 and it felt fine. EditMode 499 of 499 passed. The owner accepts 13 to 20 ms of break work in the hit frame on undamaged wall, which is over the 8 ms limit, because every measured frame of a break stayed under 33 ms. The options for going further stay in the slice 3f2 entry.
 
+- Smart App Control stays ON on the dev machine for now (owner's decision, 2026-12-23).
+  - What it is: a Windows security feature that blocks programs and code files that are not signed or known to be safe.
+  - Why it has not been turned off: it protects the whole computer, it has no exception list for a single program such as Unity, and turning it back on may not be simple (check Microsoft's current instructions first). The game does not need Burst yet: breaks are smooth in plain C#.
+  - What it costs: Burst code silently runs as plain C# on this machine, so Burst speed cannot be measured or tested here, and the branch `burst-breaks` stays unproven and unmerged.
+  - Look at it again if heavy work (collapse, terrain) is too slow in plain C#. Only the owner changes this setting.
+
+- Draw call plan approved by the owner (2026-12-23): the three steps in the RISK entry above, in that order, after Step 4 and before Step 7, each measured before and after. The owner judges the look change of the third step (shadows and ambient occlusion). Nothing is built yet.
+
+## Work stopped here (2026-12-23, Step 3 closed)
+
+Step 3 (fracture) is done, committed and checked by the owner in Play mode: EditMode 499 of 499 passed. Next, in a fresh session: propose a plan for Step 4 (structural collapse), split into small slices, and wait for the owner's approval before building. Start from the connected-fall rule in `docs/design/destruction.md`; the `PartOfWall` mark must never keep a chunk from falling. After Step 4: the approved draw call plan, before Step 7.
+
+Not measured yet: a built game, tier 3 in Play mode. Not checked: identical pieces on a different computer, and anything in Burst.
+
+Earlier note (slices 3f1 and 3f2 built, before the owner's Play check), kept for the record:
 The warm-up and the faster breaks are built, measured and committed: EditMode 499 of 499 passed. Every measured frame is under 33 ms. Break work in the hit frame is still over 8 ms (13 to 20 ms on undamaged wall). Next: the owner's Play check, and the owner decides whether that is good enough to close Step 3 or whether to go further (options in the slice 3f2 entry). Then Step 4. The draw call risk above must be addressed before Step 7.
 
 Not measured yet: a built game, tier 3 in Play mode. Not checked: identical pieces on a different computer.

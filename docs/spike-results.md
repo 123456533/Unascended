@@ -43,7 +43,7 @@ Not measured yet:
 
 Changed during this step: none of the pass/fail numbers.
 
-## Step 3: fracture (in progress)
+## Step 3: fracture (done)
 
 Break times read from the on-screen readout by the owner in Play mode (2026-12-23, after slice 3d2). This is the time spent on the break itself (cutting, joining, meshes, colliders, scene objects), not the whole frame.
 
