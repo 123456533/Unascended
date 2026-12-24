@@ -52,6 +52,7 @@ Break times read from the on-screen readout by the owner in Play mode (2026-12-2
 | Tier not stated (counts fit tier 1) | 11 | 2 | 2.3 ms |
 | Tier not stated (counts fit tier 2) | 23 | 4 | 5.5 ms |
 | Tier 3 | not measured | | |
-| Tier 4 | not measured | | |
+| Tier 4, undamaged wall (after slice 3e) | checked by the owner, numbers not recorded yet | | |
+| Tier 4, broken wall (after slice 3e) | checked by the owner, numbers not recorded yet | | |
 
 The owner reported no problems in the Play check. Frame rate, memory and draw calls: not measured yet (slice 3f).

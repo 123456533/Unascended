@@ -307,7 +307,14 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Tests: EditMode 469 to 482, with the two from the plan: volume holds after 50 hits, and the same 50 hits on a fresh tower give the same chunks to the last bit (on this computer). A deliberate bug (pieces without an object are ignored) was caught.
   - To watch: the tower can hold over 1,000 pieces, each with its own object and collider. The 300 cap is for falling chunks (Step 4). 3f must measure frame rate and memory with a heavily broken tower.
 
-## Work stopped here (2026-12-23, Step 3 slice 3e built)
+- Step 3 slice 3e closed (2026-12-23): the owner's Play check was good. The tier 4 "Last break" lines (undamaged and broken wall) were not in the owner's message, so they are not recorded yet.
+
+## Work stopped here (2026-12-23, Step 3 slice 3e closed)
+Slice 3e is done, committed and checked by the owner in Play mode: EditMode 482 of 482 passed. Next: slice 3e2 (small pieces continue into the next slab). Its plan needs the owner's approval before building. Then 3f (measure).
+
+Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3e build, before the owner's Play check), kept for the record:
 Slice 3e is built and committed in two parts: EditMode 482 of 482 passed. Not checked: nothing run in Play mode. Next: the owner's Play check (hit broken stone again at each tier; many hits on one spot; no holes or stutter), then close 3e, then 3e2 (small pieces continue into the next slab), then 3f, each in a fresh session.
 
 Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
