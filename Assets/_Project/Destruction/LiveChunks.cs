@@ -19,6 +19,12 @@ namespace Unascended.Destruction
 
         /// <summary>True when the chunk stands on the floor.</summary>
         public bool Anchored;
+
+        /// <summary>
+        /// True for a large leftover of a break: it still looks like part of the wall, so it is drawn without
+        /// a gap around it (slice 3d3). Only for drawing. It must never keep a chunk from falling (Step 4).
+        /// </summary>
+        public bool PartOfWall;
     }
 
     /// <summary>
@@ -145,7 +151,7 @@ namespace Unascended.Destruction
             for (int i = 0; i < broken.Count; i++)
             {
                 origins.Add(new int2(id, NextId));
-                AddPiece(broken, i, parent);
+                AddPiece(broken, i, parent, false);
             }
             return broken.Count;
         }
@@ -210,7 +216,8 @@ namespace Unascended.Destruction
                     origins.Add(new int2(parent.Id, id));
                     // Slabs come in number order, so the bottom layer is first: if any slab a piece comes from
                     // stands on the floor, the first one does.
-                    if (id == NextId) AddPiece(joined, pieceOfPart[part], parent);
+                    // The points of the small pieces come first, then those of the leftovers.
+                    if (id == NextId) AddPiece(joined, pieceOfPart[part], parent, piecePoints[part] >= amounts.nearPieces);
                 }
             }
             return made;
@@ -240,7 +247,7 @@ namespace Unascended.Destruction
         }
 
         /// <summary>Adds a piece from the working space at the end of the list.</summary>
-        private void AddPiece(in ConvexPieces from, int piece, in LiveChunk parent)
+        private void AddPiece(in ConvexPieces from, int piece, in LiveChunk parent, bool partOfWall)
         {
             from.CopyTo(piece, ref shape);
             shapes.Add(shape);
@@ -250,6 +257,7 @@ namespace Unascended.Destruction
                 ParentId = parent.Id,
                 Level = parent.Level < ChunkLevel.Rubble ? parent.Level + 1 : ChunkLevel.Rubble,
                 Anchored = parent.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
+                PartOfWall = partOfWall,
             });
         }
 

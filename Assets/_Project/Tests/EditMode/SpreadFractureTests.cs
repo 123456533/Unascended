@@ -406,6 +406,123 @@ namespace Unascended.Tests
             }
         }
 
+        // ---- Leftovers that still look like part of the wall (slice 3d3) ----
+
+        [Test]
+        public void OnlyLargeLeftoversArePartOfTheWall([Values(1, 2, 3, 4)] int depth)
+        {
+            var shapes = new ConvexPieces(Allocator.Persistent);
+            var points = new NativeList<double3>(Allocator.Persistent);
+            var shape = new ConvexShape(Allocator.Persistent);
+            int marked = 0, small = 0;
+            try
+            {
+                for (int n = 0; n < 60; n++)
+                {
+                    int made = HitNumber(n, depth, out int hitSlab, out float3 hit);
+                    shapes.Clear();
+                    foreach (int s in broken.AsArray())
+                    {
+                        whole.CopyTo(s, ref shape);
+                        shapes.Add(shape);
+                    }
+                    SpreadFracture.Scatter(shapes, broken.AsArray().IndexOf(hitSlab), hit, Amounts[depth - 1],
+                        HitSeed.For(12345u, n), points);
+
+                    for (int i = 0; i < live.Count; i++)
+                    {
+                        if (i < live.Count - made)
+                        {
+                            Assert.IsFalse(live[i].PartOfWall, "A whole slab is not a leftover");
+                            continue;
+                        }
+                        // A piece is everything closest to one point, so the point nearest its middle made it.
+                        live.Shapes.CopyTo(i, ref shape);
+                        double3 middle = shape.Centre();
+                        int nearest = 0;
+                        for (int p = 1; p < points.Length; p++)
+                            if (math.distance(points[p], middle) < math.distance(points[nearest], middle)) nearest = p;
+                        Assert.AreEqual(nearest >= Amounts[depth - 1].nearPieces, live[i].PartOfWall, $"Hit {n} piece {live[i].Id}");
+                        if (live[i].PartOfWall) marked++;
+                        else small++;
+                    }
+                }
+            }
+            finally
+            {
+                shapes.Dispose();
+                points.Dispose();
+                shape.Dispose();
+            }
+            TestContext.WriteLine($"Depth {depth}: {small / 60.0:0.0} small pieces and {marked / 60.0:0.0} leftovers per hit");
+            Assert.Greater(marked, 0);
+            Assert.Greater(small, 0);
+        }
+
+        [Test]
+        public void MeasureHowMuchOfTheOutlineIsStraight([Values(1, 2, 3, 4)] int depth)
+        {
+            // Walks around the small pieces on the tower's outer surface. Just outside an edge is another small
+            // piece (inside the break), a leftover (irregular outline) or a whole slab (straight slab edge).
+            // "Before" counts the slab edges around leftovers too, which is what showed until slice 3d3.
+            const int hits = 30, samples = 5;
+            double irregular = 0.0, straight = 0.0, straightBefore = 0.0;
+            int mostlyStraight = 0;
+            for (int n = 0; n < hits; n++)
+            {
+                int made = HitNumber(n, depth, out _, out _);
+                double hitIrregular = 0.0, hitStraight = 0.0;
+                ConvexPieces p = live.Shapes;
+                for (int i = live.Count - made; i < live.Count; i++)
+                {
+                    ConvexPiece info = p.Pieces[i];
+                    for (int f = 0; f < info.FaceCount; f++)
+                    {
+                        ConvexFace face = p.Faces[info.FaceStart + f];
+                        if (face.Interior || math.abs(face.Normal.y) > 0.01f) continue;
+                        double3 normal = face.Normal;
+                        double3 onFace = p.Corners[info.CornerStart + p.Loops[face.LoopStart]];
+                        if (math.abs(math.dot(normal, onFace) - 3.0) > 1e-3) continue;   // outer faces are 3 m from the axis
+                        for (int k = 0; k < face.LoopCount; k++)
+                        {
+                            double3 a = p.Corners[info.CornerStart + p.Loops[face.LoopStart + k]];
+                            double3 b = p.Corners[info.CornerStart + p.Loops[face.LoopStart + (k + 1) % face.LoopCount]];
+                            double length = math.distance(a, b);
+                            if (length < 1e-3) continue;
+                            // Going around the loop, the face is to the left of each edge, seen from outside.
+                            double3 outward = math.cross((b - a) / length, normal);
+                            for (int t = 0; t < samples; t++)
+                            {
+                                double3 spot = math.lerp(a, b, (t + 0.5) / samples) + outward * 0.002 - normal * 0.003;
+                                int there = ChunkHolding(spot, live.Count - made);
+                                if (there < 0 || there == i) continue;   // top or bottom of the tower, or around a corner
+                                bool slab = there < live.Count - made;
+                                if (slab) straightBefore += length / samples;
+                                if (live[i].PartOfWall) continue;
+                                if (slab) hitStraight += length / samples;
+                                else if (live[there].PartOfWall) hitIrregular += length / samples;
+                            }
+                        }
+                    }
+                }
+                irregular += hitIrregular;
+                straight += hitStraight;
+                if (hitStraight > hitIrregular) mostlyStraight++;
+            }
+            TestContext.WriteLine($"Outline depth {depth}: per hit {irregular / hits:0.00} m irregular, {straight / hits:0.00} m straight " +
+                                  $"({100.0 * straight / (irregular + straight):0}% straight; {mostlyStraight} of {hits} hits more than half); " +
+                                  $"straight before 3d3: {straightBefore / hits:0.00} m");
+            Assert.Greater(irregular + straight, 0.0);
+        }
+
+        /// <summary>Place in the list of the chunk that holds a spot, new pieces first, or -1.</summary>
+        private int ChunkHolding(double3 spot, int firstNew)
+        {
+            for (int i = firstNew; i < live.Count; i++) if (SpreadFracture.Outside(live.Shapes, i, spot) <= 0.0) return i;
+            for (int i = 0; i < firstNew; i++) if (SpreadFracture.Outside(live.Shapes, i, spot) <= 0.0) return i;
+            return -1;
+        }
+
         [Test]
         public void SameHitIsBitIdenticalAndSeedAndSpotBothMatter()
         {
