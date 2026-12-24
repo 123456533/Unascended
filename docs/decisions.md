@@ -309,7 +309,23 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 3 slice 3e closed (2026-12-23): the owner's Play check was good. The tier 4 "Last break" lines (undamaged and broken wall) were not in the owner's message, so they are not recorded yet.
 
-## Work stopped here (2026-12-23, Step 3 slice 3e closed)
+- Slice 3e2 built (2026-12-23): breaks no longer end in straight slab edges. The approach changed twice after measuring, both times with the owner's approval.
+  - First version (the small piece continues into the next slab, which breaks too): the straight outline almost vanished, but pieces per hit rose 79%, 56%, 32% and 15% (tiers 1 to 4) and slabs broken at tier 1 went from 2.0 to 5.3. Over the agreed 35% limit, so dropped.
+  - Built instead (owner decision): the crack turns back before the seam. The small piece ends in an irregular crack inside its own slab and the undamaged slab stays whole. Shapes really change. No extra slabs break, and the 5 cm graze rule is unchanged.
+  - `SeamTurner`: each undamaged slab that a small piece touches over at least 5 cm (the `grazeDepth` value) gets at most one extra crack point, 1 to 30 cm behind the seam. The point takes the stone along the seam as a large leftover ("still part of the wall"). It works once per hit; new points only take room from existing pieces, so they cannot lead to more slabs. Old pieces and old cracks are left alone.
+  - The possible places are fixed spots on the slab (12 x 12 on the side touched most), with depths from the seed. An earlier version used the corners of the touching area, and a hit 1.6 thousandths of a millimetre away moved a point by 8 cm. A minimum distance between points was tried, changed nothing, and was removed.
+  - `SpreadFracture.CutWithNewPoints` re-cuts only the parts a new point changes. A test checks that this equals cutting everything.
+  - The owner accepted judging the 35% break time limit with scene objects included. Shapes only is over it at tiers 1 to 3.
+  - Collider test: for pieces under 2 mm thick (2 to 4 per fully broken tower) it measures the real distance from corner to collider, still with a 2 mm limit, because rays slide past them.
+  - Numbers: `docs/spike-results.md`. 50 hits on one side at tier 4 leave 1,155 chunks (1,116 before).
+  - Tests: EditMode 482 to 490.
+
+## Work stopped here (2026-12-23, Step 3 slice 3e2 built)
+Slice 3e2 is built and committed in two parts: EditMode 490 of 490 passed. Not checked: nothing run in Play mode; nobody has seen the new outline. No scene or data file changed. Next: the owner's Play check, then close 3e2, then 3f (measure) in a fresh session. Still missing: the owner's tier 4 "Last break" lines from the 3e Play check.
+
+Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3e, closed), kept for the record:
 Slice 3e is done, committed and checked by the owner in Play mode: EditMode 482 of 482 passed. Next: slice 3e2 (small pieces continue into the next slab). Its plan needs the owner's approval before building. Then 3f (measure).
 
 Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.

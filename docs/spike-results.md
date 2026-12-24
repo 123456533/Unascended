@@ -55,4 +55,19 @@ Break times read from the on-screen readout by the owner in Play mode (2026-12-2
 | Tier 4, undamaged wall (after slice 3e) | checked by the owner, numbers not recorded yet | | |
 | Tier 4, broken wall (after slice 3e) | checked by the owner, numbers not recorded yet | | |
 
+### Slice 3e2: cracks turn back before undamaged slabs (2026-12-23)
+
+Edit mode tests, not Play mode, one run each. Before → after:
+
+| Per hit | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+|---|---|---|---|---|
+| Straight outline (m) | 2.52 → 0.31 | 2.68 → 0.17 | 2.80 → 0.12 | 1.71 → 0.02 |
+| Straight share of outline | 43% → 6% | 31% → 2% | 21% → 1% | 9% → 0% |
+| Pieces | 10.7 → 14.0 | 18.1 → 22.1 | 35.8 → 40.8 | 70.3 → 75.3 |
+| Slabs broken | 2.0 → 2.0 | 3.9 → 3.9 | 8.1 → 8.1 | 17.2 → 17.2 |
+| Break time with scene objects (ms) | 2.90 → 2.95 | 3.46 → 4.04 | 6.27 → 7.03 | 12.08 → 12.55 |
+| Break time, shapes only (ms) | 1.11 → 2.40 | 2.12 → 3.86 | 5.01 → 7.12 | 11.07 → 13.48 |
+
+"With scene objects" breaks one tower slab after slab. "Shapes only" uses a fresh tower for each hit and includes making its chunk list. The longest frame of one tier 4 break went from 15.2 to 17.2 ms.
+
 The owner reported no problems in the Play check. Frame rate, memory and draw calls: not measured yet (slice 3f).
