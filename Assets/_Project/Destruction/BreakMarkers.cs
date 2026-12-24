@@ -18,5 +18,7 @@ namespace Unascended.Destruction
         public static readonly ProfilerMarker Join = new ProfilerMarker(Prefix + "6 Join");
         public static readonly ProfilerMarker List = new ProfilerMarker(Prefix + "7 List");
         public static readonly ProfilerMarker Objects = new ProfilerMarker(Prefix + "8 Objects");
+        public static readonly ProfilerMarker Fall = new ProfilerMarker(Prefix + "9 Fall");
+        public static readonly ProfilerMarker LetGo = new ProfilerMarker(Prefix + "10 LetGo");
     }
 }

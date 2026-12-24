@@ -201,6 +201,10 @@ namespace Unascended.Tests
                     CheckAbove(caster.HitMarkerSize, 0f, "hit marker size", label, problems);
                     if (float.IsInfinity(caster.HitMarkerSize))
                         problems.Add($"{label}: hit marker size must be a finite number.");
+                    CheckAbove(caster.BaseCutHeight, 0f, "base cut height", label, problems);
+                    CheckAtLeast(caster.BaseCutSecondsPerShot, "base cut seconds per shot", label, problems);
+                    if (caster.BaseCutShotsPerRound < 1 || caster.BaseCutRounds < 1)
+                        problems.Add($"{label}: the base cut needs at least 1 shot per round and 1 round.");
                     if (caster.HitMarkerMaxCount < 1)
                         problems.Add($"{label}: hit marker count is {caster.HitMarkerMaxCount}, it must be at least 1.");
                     break;

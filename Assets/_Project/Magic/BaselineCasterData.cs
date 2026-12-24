@@ -41,6 +41,23 @@ namespace Unascended.Magic
         [Tooltip("Most hit markers shown at once. When all are in use, the oldest moves to the new hit.")]
         [SerializeField] private int hitMarkerMaxCount = 50;
 
+        [Header("Base cut (debug key B)")]
+        [Tooltip("Height in metres at which B shoots at the tower.")]
+        [SerializeField] private float baseCutHeight = 1.5f;
+
+        [Tooltip("Shots for one round of the tower. The next round aims between them.")]
+        [SerializeField] private int baseCutShotsPerRound = 12;
+
+        [Tooltip("Most rounds before it gives up.")]
+        [SerializeField] private int baseCutRounds = 3;
+
+        [Tooltip("Time between two shots, in seconds.")]
+        [SerializeField] private float baseCutSecondsPerShot = 0.1f;
+
+        public float BaseCutHeight => baseCutHeight;
+        public int BaseCutShotsPerRound => baseCutShotsPerRound;
+        public int BaseCutRounds => baseCutRounds;
+        public float BaseCutSecondsPerShot => baseCutSecondsPerShot;
         public float PowerStepPerNotch => powerStepPerNotch;
         public float HitMarkerSize => hitMarkerSize;
         public int HitMarkerMaxCount => hitMarkerMaxCount;

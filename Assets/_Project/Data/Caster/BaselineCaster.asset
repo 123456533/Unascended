@@ -20,3 +20,7 @@ MonoBehaviour:
   masteryStep: 0.25
   hitMarkerSize: 0.3
   hitMarkerMaxCount: 50
+  baseCutHeight: 1.5
+  baseCutShotsPerRound: 12
+  baseCutRounds: 3
+  baseCutSecondsPerShot: 0.1

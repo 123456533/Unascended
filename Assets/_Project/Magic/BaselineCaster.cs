@@ -297,9 +297,9 @@ namespace Unascended.Magic
             return b.PieceCount == 0
                 ? "Last break: none yet\n"
                 : string.Format(CultureInfo.InvariantCulture,
-                    "Last break: {0} pieces from {1} chunk{2}   ({3} in tower)\n   {4:0.0} ms over {5} frame{6}, longest {7:0.0} ms",
+                    "Last break: {0} pieces from {1} chunk{2}   ({3} in tower)\n   {4:0.0} ms over {5} frame{6}, longest {7:0.0} ms   {8} fell",
                     b.PieceCount, b.BrokenCount, b.BrokenCount == 1 ? "" : "s", b.ChunksNow,
-                    b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame);
+                    b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame, b.FallenCount);
         }
 
         /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>

@@ -14,8 +14,11 @@ namespace Unascended.Destruction
         /// <summary>Number of chunks that broke: the one that was hit and others within reach.</summary>
         public int BrokenCount;
 
-        /// <summary>Number of chunks in the whole structure after the break.</summary>
+        /// <summary>Number of chunks still standing after the break. What fell is not counted.</summary>
         public int ChunksNow;
+
+        /// <summary>Number of chunks that fell, and how many of them are in the biggest group.</summary>
+        public int FallenCount, LargestFall;
 
         /// <summary>Time for the whole break so far: cutting, meshes, colliders and scene objects.</summary>
         public double Milliseconds;
@@ -29,7 +32,12 @@ namespace Unascended.Destruction
     /// A structure that can be broken (Step 3 slices 3b to 3e). Sits on the Tower object, keeps the list
     /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit breaks
     /// the chunk it lands on and others within reach, and swaps their objects for one per piece. Pieces break
-    /// again by the same rules until they are too small. Pieces stay in place; falling is Step 4.
+    /// again by the same rules until they are too small.
+    ///
+    /// After a break, everything the floor no longer holds up falls (Step 4 slice 4a2): each connected group as one
+    /// rigid body, each small loose piece on its own with a push in the direction of the shot. It leaves the chunk list at
+    /// the hit, but the bodies are let go only when every piece has its object. Before that, new pieces would overlap
+    /// old objects and be thrown apart. Landing breaks nothing yet, and hits on fallen chunks are recorded but do nothing.
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
@@ -49,6 +57,21 @@ namespace Unascended.Destruction
         private readonly List<int> waiting = new List<int>();   // broken chunks that still have their old object
         private NativeList<int> brokenIds;
         private NativeList<int> pieceIds;   // working space
+
+        // What fell and still waits for its body: chunk numbers, group after group.
+        private struct FallingGroup
+        {
+            public int Start, Count;
+            public Vector3 Push;   // in the structure's own coordinates, metres per second
+        }
+
+        private Attachments holds;
+        private NativeList<int> fallIds;   // working space
+        private NativeList<int2> fallGroups;   // working space
+        private readonly List<int> fallingIds = new List<int>();
+        private readonly List<FallingGroup> falling = new List<FallingGroup>();
+        private readonly List<Rigidbody> bodies = new List<Rigidbody>();
+        private Transform fallenRoot;
         private int workFrame = -1;
         private double workMilliseconds;   // spent in frame workFrame
         private BreakResult lastBreak;
@@ -74,6 +97,9 @@ namespace Unascended.Destruction
             this.material = material;
             this.fracture = fracture;
             this.budgets = budgets;
+            fallIds = new NativeList<int>(256, Allocator.Persistent);
+            fallGroups = new NativeList<int2>(64, Allocator.Persistent);
+            if (material != null) holds = new Attachments(material.LeastHoldingArea);
         }
 
         private void OnDestroy() => Release();
@@ -85,6 +111,19 @@ namespace Unascended.Destruction
             Live = null;
             if (brokenIds.IsCreated) brokenIds.Dispose();
             if (pieceIds.IsCreated) pieceIds.Dispose();
+            holds?.Dispose();
+            holds = null;
+            if (fallIds.IsCreated) fallIds.Dispose();
+            if (fallGroups.IsCreated) fallGroups.Dispose();
+            fallingIds.Clear();
+            falling.Clear();
+            bodies.Clear();
+            if (fallenRoot != null)
+            {
+                fallenRoot.gameObject.SetActive(false);   // Destroy waits until the end of the frame
+                DestroySafely(fallenRoot.gameObject);
+            }
+            fallenRoot = null;
             waiting.Clear();
             lastBreak = default;
             objects.Clear();
@@ -99,7 +138,13 @@ namespace Unascended.Destruction
             objects.Add(slab.Id, slabObject);
         }
 
-        /// <summary>The scene object of a chunk, or null if the chunk does not exist.</summary>
+        /// <summary>Works out which slabs hold on to which. Call once after adding them, so the first hit need not do it.</summary>
+        public void FindAttachments() => holds?.Update(Live);
+
+        /// <summary>Everything that fell, one body per group. Chunk objects are its children, or the body itself.</summary>
+        public IReadOnlyList<Rigidbody> Bodies => bodies;
+
+        /// <summary>The scene object of a chunk, or null if the chunk does not exist or has fallen.</summary>
         public GameObject ObjectFor(int chunkId) => objects.TryGetValue(chunkId, out GameObject go) ? go : null;
 
         /// <summary>
@@ -113,8 +158,27 @@ namespace Unascended.Destruction
             target = CurrentTarget(target, worldPoint);
             if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record)) return false;
             if (target.Structure.TryGetComponent(out DestructibleStructure structure))
-                structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result);
+                structure.TryBreak(record.SlabId, record.LocalPosition, record.LocalDirection, record.Tier, record.Seed, out result);
             return true;
+        }
+
+        /// <summary>
+        /// Finds the first chunk on a line that still stands, looking past fallen chunks and everything else. Only for
+        /// debug tools and tests: it is slow, and it needs <see cref="IsBuilding"/> to be false.
+        /// </summary>
+        public bool RaycastStanding(Vector3 from, Vector3 direction, float distance, out RaycastHit nearest)
+        {
+            nearest = default;
+            bool found = false;
+            foreach (RaycastHit hit in Physics.RaycastAll(from, direction, distance))
+            {
+                if (found && hit.distance >= nearest.distance) continue;
+                if (!hit.collider.TryGetComponent(out ImpactTarget target) || target.Structure != transform) continue;
+                if (Live.IndexOf(target.SlabId) < 0) continue;
+                nearest = hit;
+                found = true;
+            }
+            return found;
         }
 
         /// <summary>
@@ -128,7 +192,7 @@ namespace Unascended.Destruction
             // but its number can still be read.
             if (target is null || target.IsFloor || target.Structure == null) return target;
             if (!target.Structure.TryGetComponent(out DestructibleStructure structure)) return target;
-            if (structure.Live.IndexOf(target.SlabId) >= 0) return target;
+            if (!structure.Live.WasBroken(target.SlabId)) return target;   // it stands, or it fell
 
             int piece = structure.Live.PieceAt(target.SlabId, target.Structure.InverseTransformPoint(worldPoint));
             structure.EnsureObject(piece);
@@ -137,11 +201,11 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Breaks a chunk and others within reach (hit in the structure's own coordinates). Returns false,
-        /// changing nothing, for missing chunks, hits too weak for the material, and when everything in reach is
-        /// too small to break.
+        /// Breaks a chunk and others within reach (hit and direction in the structure's own coordinates), and lets
+        /// everything fall that has lost its support. Returns false, changing nothing, for missing and fallen chunks,
+        /// hits too weak for the material, and when everything in reach is too small to break.
         /// </summary>
-        public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
+        public bool TryBreak(int chunkId, float3 hit, float3 direction, int powerTier, uint seed, out BreakResult result)
         {
             result = default;
             if (material == null || fracture == null || budgets == null) return false;
@@ -157,10 +221,15 @@ namespace Unascended.Destruction
             // One without an object comes from a chunk that is still waiting, and is covered by that one's turn.
             for (int i = 0; i < brokenIds.Length; i++)
                 if (brokenIds[i] != chunkId && objects.ContainsKey(brokenIds[i])) waiting.Add(brokenIds[i]);
+            int largest = TakeOutWhatFalls(direction);
             // The chunk that was hit goes first and right away, so a hit shows at once.
-            if (Live.IndexOf(chunkId) < 0) SwapForPieces(chunkId);
+            if (Live.WasBroken(chunkId)) SwapForPieces(chunkId);
             Physics.SyncTransforms();
-            lastBreak = new BreakResult { PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count };
+            lastBreak = new BreakResult
+            {
+                PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
+                FallenCount = fallIds.Length, LargestFall = largest,
+            };
             AddWork(start);
 
             result = lastBreak;
@@ -173,28 +242,33 @@ namespace Unascended.Destruction
         /// <summary>Number of broken chunks still waiting to be swapped for their pieces.</summary>
         public int WaitingCount => waiting.Count;
 
+        /// <summary>True while a break still has objects to make or bodies to let go.</summary>
+        public bool IsBuilding => waiting.Count > 0 || falling.Count > 0;
+
         private void Update() => ContinueBuilding(Time.frameCount);
 
         /// <summary>
         /// Swaps waiting chunks for their pieces until this frame's time is used up, counting what hits already
-        /// used in the same frame. A new frame always does at least one, so it finishes even on a slow computer.
+        /// used in the same frame, then lets go what falls. A new frame always does at least one step, so it finishes
+        /// even on a slow computer.
         /// </summary>
         public void ContinueBuilding(int frame)
         {
-            while (waiting.Count > 0 && (frame != workFrame || workMilliseconds < fracture.BuildMillisecondsPerFrame))
-                SwapNextWaiting(frame);
+            while (IsBuilding && (frame != workFrame || workMilliseconds < fracture.BuildMillisecondsPerFrame))
+                DoNextStep(frame);
         }
 
-        /// <summary>Swaps every waiting chunk now, however long it takes.</summary>
+        /// <summary>Swaps every waiting chunk and lets go what falls now, however long it takes.</summary>
         public void FinishBuilding()
         {
-            while (waiting.Count > 0) SwapNextWaiting(Time.frameCount);
+            while (IsBuilding) DoNextStep(Time.frameCount);
         }
 
-        private void SwapNextWaiting(int frame)
+        private void DoNextStep(int frame)
         {
             long start = Stopwatch.GetTimestamp();
-            SwapForPieces(waiting[0]);
+            if (waiting.Count > 0) SwapForPieces(waiting[0]);
+            else LetGo();
             // So raycasts made before the next physics step already see the new colliders.
             Physics.SyncTransforms();
             AddWork(start, frame);
@@ -213,13 +287,83 @@ namespace Unascended.Destruction
             lastBreak.LongestFrame = math.max(lastBreak.LongestFrame, workMilliseconds);
         }
 
+        /// <summary>
+        /// Takes everything out of the chunk list that the floor no longer holds up, and notes it for <see cref="LetGo"/>.
+        /// Returns the number of chunks in the biggest group.
+        /// </summary>
+        private int TakeOutWhatFalls(float3 direction)
+        {
+            using var timing = BreakMarkers.Fall.Auto();
+            holds.Update(Live);
+            holds.FindFalling(Live, fallIds, fallGroups);
+            int largest = 0;
+            foreach (int2 g in fallGroups)
+            {
+                bool loose = Live[Live.IndexOf(fallIds[g.x])].Loose;   // a loose piece is always a group of its own
+                falling.Add(new FallingGroup
+                {
+                    Start = fallingIds.Count, Count = g.y, Push = loose ? direction * fracture.LoosePushSpeed : float3.zero,
+                });
+                for (int i = 0; i < g.y; i++) fallingIds.Add(fallIds[g.x + i]);
+                largest = math.max(largest, g.y);
+            }
+            Live.Remove(fallIds.AsArray());
+            return largest;
+        }
+
+        /// <summary>Turns every group that fell into a rigid body. From here on Unity's physics moves it.</summary>
+        private void LetGo()
+        {
+            using var timing = BreakMarkers.LetGo.Auto();
+            if (fallenRoot == null)
+            {
+                fallenRoot = new GameObject(name + " (fallen)").transform;
+                fallenRoot.SetParent(transform.parent, false);
+                fallenRoot.SetLocalPositionAndRotation(transform.localPosition, transform.localRotation);
+            }
+            foreach (FallingGroup group in falling)
+            {
+                double volume = 0.0;
+                Vector3 centre = Vector3.zero;
+                for (int i = group.Start; i < group.Start + group.Count; i++)
+                {
+                    volume += Live.FallenVolume(Live.FallenIndexOf(fallingIds[i]));
+                    centre += objects[fallingIds[i]].transform.localPosition / group.Count;
+                }
+
+                GameObject go = objects[fallingIds[group.Start]];
+                if (group.Count > 1) go = new GameObject($"Fallen group of {group.Count}");
+                go.transform.SetParent(fallenRoot, false);
+                go.transform.localPosition = centre;
+                for (int i = group.Start; i < group.Start + group.Count; i++)
+                {
+                    Transform chunk = objects[fallingIds[i]].transform;
+                    objects.Remove(fallingIds[i]);
+                    if (group.Count == 1) break;
+                    Vector3 at = chunk.localPosition - centre;
+                    chunk.SetParent(go.transform, false);
+                    chunk.localPosition = at;
+                }
+
+                // Unity works out the balance point from the colliders.
+                var body = go.AddComponent<Rigidbody>();
+                body.mass = (float)(volume * material.Density);
+                body.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
+                body.linearVelocity = transform.TransformDirection(group.Push);
+                bodies.Add(body);
+            }
+            falling.Clear();
+            fallingIds.Clear();
+            Live.ForgetFallen();
+        }
+
         /// <summary>Makes sure a chunk that exists has its object now, by swapping the old one it comes from.</summary>
         private void EnsureObject(int chunkId)
         {
             if (objects.ContainsKey(chunkId)) return;
             for (int i = 0; i < waiting.Count; i++)
             {
-                Live.PiecesOf(waiting[i], pieceIds);
+                Live.PiecesOf(waiting[i], pieceIds, withFallen: true);
                 if (!pieceIds.AsArray().Contains(chunkId)) continue;
                 SwapForPieces(waiting[i]);
                 Physics.SyncTransforms();
@@ -232,7 +376,7 @@ namespace Unascended.Destruction
             using var timing = BreakMarkers.Objects.Auto();
             waiting.Remove(brokenId);
             RemoveObject(brokenId);
-            Live.PiecesOf(brokenId, pieceIds);
+            Live.PiecesOf(brokenId, pieceIds, withFallen: true);
             AddPieceObjects(pieceIds);
         }
 
@@ -264,12 +408,16 @@ namespace Unascended.Destruction
                 {
                     if (objects.ContainsKey(id)) continue;   // made with another slab it comes from
                     int i = Live.IndexOf(id);
+                    bool fell = i < 0;
+                    if (fell) i = Live.FallenIndexOf(id);
+                    ConvexPieces shapes = fell ? Live.FallenShapes : Live.Shapes;
+                    bool fullSize = fell ? Live.Fallen[i].PartOfWall : Live[i].PartOfWall;
                     vertices.Clear();
                     normals.Clear();
                     outside.Clear();
                     interior.Clear();
-                    ConvexMesher.Append(Live.Shapes, i, vertices, normals, outside, interior);
-                    AddPieceObject(id, Centre(Live.Shapes, i), Live[i].PartOfWall ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
+                    ConvexMesher.Append(shapes, i, vertices, normals, outside, interior);
+                    AddPieceObject(id, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
                 }
             }
             finally

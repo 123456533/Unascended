@@ -20,9 +20,8 @@ namespace Unascended.Destruction
     /// No Rigidbody: the tower does not move yet.
     ///
     /// Step 3 slice 3b: the Tower object gets a <see cref="DestructibleStructure"/>, which swaps a slab that
-    /// is hit for its pieces.
+    /// is hit for its pieces. Step 4 slice 4a2: it also lets fall what the floor no longer holds up.
     ///
-    /// Not here yet, on purpose: physics bodies and the attachment graph.
     /// Runs once at start, not every frame, so the small allocations here are fine.
     /// </summary>
     public sealed class TowerSpawner : MonoBehaviour
@@ -112,8 +111,17 @@ namespace Unascended.Destruction
             int strongest = tower.Material.HardnessTier + fracture.DepthCount - 1;
             int slab = SlabCount / 2;
             float3 spot = Structure.ObjectFor(slab).transform.localPosition;
-            if (!Structure.TryBreak(slab, spot, strongest, 1u, out _)) return;   // indestructible: nothing to practise
-            Structure.TryBreak(Structure.Live.PieceAt(slab, spot), spot, strongest, 2u, out _);
+            float3 inward = -math.normalize(new float3(spot.x, 0f, spot.z));
+            if (!Structure.TryBreak(slab, spot, inward, strongest, 1u, out _)) return;   // indestructible: nothing to practise
+            Structure.FinishBuilding();
+            // The small pieces fell, so the second hit goes to a leftover beside the hole.
+            LiveChunks live = Structure.Live;
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                if (live[i].Level == ChunkLevel.Slab) continue;
+                spot = Structure.ObjectFor(live[i].Id).transform.localPosition;
+                if (Structure.TryBreak(live[i].Id, spot, inward, strongest, 2u, out _)) break;
+            }
             Structure.FinishBuilding();
             Spawn();
         }
@@ -174,6 +182,7 @@ namespace Unascended.Destruction
                     ImpactTarget.AddTo(slab, chunk.Id, TowerRoot);
                     Structure.AddSlab(chunk, cornerArray, slab);
                 }
+                Structure.FindAttachments();
                 SlabCount = chunks.Length;
             }
             finally
