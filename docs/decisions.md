@@ -367,7 +367,8 @@ Newest at the bottom. Add the date, the decision and the reason.
   - 4b: falling and landed pieces can be hit, by the same rules as the wall, and a body splits if its connection is cut. Bodies that fall off the floor are removed.
   - 4c: landing damage. Energy from mass and speed into the surface is compared with a strength value on the material. Above it, the landing point is treated like a hit of depth 1 to 4. A short pause between breaks prevents endless chains. First PlayMode tests.
   - 4d: big landings split a body along a few large cracks that ignore slab seams (option B). The share of straight slab edges on remnants and falling pieces stays under 10% (tune). If the cracks look too flat, the next option is zigzag cracks made from smaller cells.
-  - 4e: measure a base cut and landing (frame times, bodies, memory, draw calls), smooth it if a frame passes 33 ms, close Step 4. The draw-call plan comes after it.
+  - 4e (added by the owner 2026-12-24): evaporation. The proposed plan is under "Evaporation" below.
+  - 4f (was 4e until 2026-12-24): measure a base cut and landing with evaporation included (frame times, bodies, memory, draw calls), smooth it if a frame passes 33 ms, close Step 4. The draw-call plan comes after it.
   - Not in Step 4: the 300 chunk cap (Step 5). Until then nothing limits falling pieces, so a base cut could pass 300 (estimate) and run slowly.
 - Step 4 answers from the owner (2026-12-23):
   - Small pieces come loose and fall one by one. Large leftovers stay attached to whatever they touch.
@@ -417,7 +418,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Tests: EditMode 533 to 542. With the built rule the top dropped 1 m in 0.5 to 1.3 s (4 save seeds, cut at 1.5 m).
   - Run once in Play mode by a temporary script with a pretend mouse and keyboard (not kept), and seen in screenshots: `B` took off the top (602 t) in 0.43 s, it dropped 1.3 m in 0.7 s and 2.4 m in 7 s, and leaned on the rubble without falling over.
   - Seen there, for the owner to judge: after one shot per tier, 90 of 93 fallen small pieces were still sitting in the wall. They are loose, but wedged between their neighbours.
-  - Seen there, for slice 4e: frames up to 54 ms during the collapse (limit 33 ms). The screenshots taken at the same time may be part of that. Not measured properly yet.
+  - Seen there, for slice 4f: frames up to 54 ms during the collapse (limit 33 ms). The screenshots taken at the same time may be part of that. Not measured properly yet.
 
 - Slice 4a2 changed after the owner's first look (2026-12-24): the outward burst was "too strong for sure", and small pieces did not fall out after single shots. Owner decisions, replacing both the burst and the fixed 2 m/s push:
   - Loose pieces are slippery: friction 0.05 (`looseFriction`, fracture file; Unity's normal value is 0.6).
@@ -427,7 +428,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured (physics in Edit mode tests, 6 shots per tier at power 0.2, 0.4, 0.6 and 1): loose pieces that left their place within 4 s, tiers 1 to 4: 58%, 86%, 92%, 90%. With normal friction and the same force: 27%, 20%, 5%, 9%. Making colliders 2% smaller changed almost nothing, so it was not built.
   - Base cut without the burst (8 cuts): the top drops 1 m in 0.4 to 2.8 s. 8 to 19% of the bodies slide off the floor within 8 s.
   - Run once in Play mode by a temporary script (not kept) and seen in screenshots: on the ground 4 s after the shot: 5 of 6, 5 of 8, 18 of 27 and 41 of 52 pieces (tiers 1 to 4), leaving jagged holes. `B`: the top (602 t) dropped 2 m in 0.7 s, then stood leaning about 10 degrees on the rubble.
-  - For slice 4e: the first shot after starting Unity had a frame of 85 ms (92 ms before this change too), and frames of 48 and 52 ms came during the collapse, both right after a screenshot. Limit 33 ms. Causes not looked into. The warm-up does not practise the shove.
+  - For slice 4f: the first shot after starting Unity had a frame of 85 ms (92 ms before this change too), and frames of 48 and 52 ms came during the collapse, both right after a screenshot. Limit 33 ms. Causes not looked into. The warm-up does not practise the shove.
   - Tests: EditMode still 542 (two added, two for the removed values dropped).
   - Left for later by the owner: the other points of the Play check.
 - Loose pieces get normal friction back (owner, 2026-12-24, after the second look: "it works now", but the sliding "does look ridiculous"). A grippy floor was turned down by the owner because it won't work for the future of the game. The owner preferred normal friction after leaving the wall, or after a short time; built as both in one rule:
@@ -446,7 +447,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured in simulation (3 seeds, 3 shots each at or beside the last hole, all values in the fracture file):
     - Still wedged at power 0.2, 0.4, 0.6, 1 and 2: 30, 8, 16, 25, 23 pieces before; 18, 5, 7, 6, 6 now (of 74, 90, 215, 459, 459).
     - Furthest piece at power 1 and 2: 124 and 453 m before; 19 and 57 m now. The far ones are pieces that go off the edge of the floor, which are not removed until 4b.
-  - Run once in Play mode by a temporary script (not kept): 5 of 6, 21 of 24, 47 of 53 and 38 of 41 pieces on the ground 7 s after the shot, furthest 15 m. After `B` the top dropped 2 m in 1 s, and 7.3 m by 7 s. Worst frame 18 to 22 ms during hits and collapse, without screenshots, but 107 ms at the first shot (for slice 4e).
+  - Run once in Play mode by a temporary script (not kept): 5 of 6, 21 of 24, 47 of 53 and 38 of 41 pieces on the ground 7 s after the shot, furthest 15 m. After `B` the top dropped 2 m in 1 s, and 7.3 m by 7 s. Worst frame 18 to 22 ms during hits and collapse, without screenshots, but 107 ms at the first shot (for slice 4f).
   - Tests: EditMode 545 to 552.
 - Slice 4a2 closed (2026-12-24): the owner ran the fourth Play check and reported that it all looks good. The owner chose to go straight to 4b, so load-bearing failure is not added before it; it stays on the Revisit list.
 - Slice 4b built (2026-12-24), waiting for the owner's Play check: hits break what fell, bodies split, bodies off the floor are removed. Code choices (not game rules):
@@ -459,9 +460,29 @@ Newest at the bottom. Add the date, the decision and the reason.
   - A body is removed when its balance point is 20 m below the tower's foot (`removeBelowDepth`, budgets file, placeholder), one per physics step.
   - The warm-up also practises one hit on a fallen chunk. The readout says "(now 9 bodies)" for such hits.
   - Replaced test: `HitsOnFallenPiecesAreRecordedAndBreakNothing` (the old rule). `FallenChunksKeepTheirShapesUntilForgotten` became `RemovedNumbersAreNeverReused`.
-  - Run once in Play mode by a temporary script (not kept), 13 tier 4 shots at the top: 3 while it fell, 10 after it landed. All broke it; the 3 standing chunks did not change; the top went from 671 to 450 t. Break work per frame 8 to 24 ms, three frames of 49 to 52 ms, all three within a moment of a screenshot (for slice 4e). 721 bodies at the end, over twice the cap of 300 that Step 5 will enforce.
+  - Run once in Play mode by a temporary script (not kept), 13 tier 4 shots at the top: 3 while it fell, 10 after it landed. All broke it; the 3 standing chunks did not change; the top went from 671 to 450 t. Break work per frame 8 to 24 ms, three frames of 49 to 52 ms, all three within a moment of a screenshot (for slice 4f). 721 bodies at the end, over twice the cap of 300 that Step 5 will enforce.
   - Yellow hit markers stay where the hit was, so they hang in the air when the body moves on.
   - Tests: EditMode 552 to 564.
+
+- Evaporation, a new design requirement (owner, 2026-12-24): most spells evaporate some of the matter they destroy (pieces crumble and dissolve). The amount varies per spell and is stored in each spell's data. For the Icicle test spell, the pieces it hits directly dissolve. Nothing is built yet.
+  - It becomes Step 4 slice 4e, after 4d. The old 4e (measure, smooth, close Step 4) is now 4f, so the final numbers include evaporation. Older entries that said "for slice 4e" about measuring now say 4f.
+- Slice 4e plan, PROPOSED (2026-12-24). The requirement and the slice are the owner's; the details below wait for the owner's answers. Two parts as before: logic and tests, then the scene.
+  - Data: `evaporation` in the Icicle file, from 0 (nothing dissolves) to 1 (everything hit directly dissolves). Icicle: 1. In between, the pieces nearest the impact go first, until that share of the directly hit volume is reached. The dissolve time is a look value for all spells, so it goes in the fracture file.
+  - Validator: `evaporation` must be a real number from 0 to 1, and the dissolve time above 0 and finite. Each check gets a test with a wrong value.
+  - Hit directly: the small loose pieces made by this hit that come within half the icicle's width of the impact point (0.6 m at power 1, about 1 cm at power 0), and always the piece at the impact point itself. Worked out from the shapes in the chunk list, not from physics, so the same hit always dissolves the same pieces. The hit record also stores the width and the evaporation value, so records still give the same chunks.
+  - Order inside one hit: break, choose what dissolves, take it out of the chunk list, update the attachments, then find what falls. The same for the wall and for fallen bodies, which get lighter. Numbers of dissolved pieces are never reused.
+  - Attachment graph: small loose pieces hold nothing up already, so dissolving them drops nothing new by itself. If an attached chunk dissolves, its attachments go with it, and whatever only it held up falls in the same hit, by the normal rule. Rubble is different: something resting on loose pieces is held by physics, so it sinks when they dissolve, and resting bodies must be woken up for that.
+  - Look (placeholder): the piece shrinks to nothing while it fades, about 0.4 s. It has no collider and no body from the start of the hit, so it blocks nothing and is never saved. Fading needs a see-through version of the stone materials, which adds draw calls while it lasts.
+  - Shove: dissolved pieces get none. Their share of the icicle's momentum counts as absorbed, so the other pieces don't fly faster than now.
+  - Volume tests: dissolved volume is counted separately (also in the break result and the readout). Standing + fallen + dissolved = volume before, for the wall and for a moving body. With `evaporation` 0 the pieces are exactly the same as today, and the dissolved volume is 0.
+  - More tests: the right pieces dissolve on a moved and turned body; a bridge held by one chunk falls when that chunk dissolves; the same records give the same chunks; no objects or meshes are left behind.
+  - Landing damage (4c, 4d) has no spell, so it evaporates nothing. Key `B` uses the Icicle's value. Limiting debris stays in Step 5.
+  - Play check: shoot the wall, the falling top and the landed top. The pieces at the hit dissolve, the ones around them fly off as before.
+- Decisions needed from the owner before 4e is built:
+  1. "Hit directly": everything within half the icicle's width of the impact (recommended: a bigger icicle dissolves more), or only the one piece at the impact point?
+  2. Large leftovers and small attached chunks that are hit directly but don't break: stay (recommended, so a hit never removes a big block at once), or dissolve too? If they stay, dissolving never makes anything lose its support with the Icicle, but the rule above is still built and tested for other spells.
+  3. Same `evaporation` at every power (recommended for the test spell), or changing with power?
+  4. Look: shrink and fade in place for about 0.4 s (recommended), or fall while dissolving?
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.

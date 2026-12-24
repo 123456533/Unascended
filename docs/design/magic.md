@@ -23,6 +23,12 @@ Source: the owner's game idea document (2026-12-20). This file records what the 
 - More power can bring drawbacks, such as a longer casting time.
 - Spell mastery increases by using the spell.
 
+## Evaporation (owner decision 2026-12-24, not built)
+- Most spells evaporate some of the matter they destroy: those pieces crumble and dissolve.
+- The amount varies per spell and is stored in each spell's data.
+- Icicle (test spell): the pieces it hits directly dissolve.
+- What happens to the structure is in `destruction.md`. How it will be built is in `docs/decisions.md` (Step 4 slice 4e).
+
 ## Held (repeating) spells
 - Some spells can be held with the mouse button and repeat. Example: a beam spell fires multiple times.
 - Lower power can mean a higher fire rate, and higher power a lower fire rate, but this depends on the spell.

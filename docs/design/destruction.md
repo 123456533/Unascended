@@ -12,6 +12,7 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Nothing broken looks boxy (owner decision 2026-12-23): neither what is left standing nor the pieces that fall. This covers single pieces, whole falling groups and what they break into on landing. A group must not come apart along straight slab edges.
 - Leftovers are ordinary pieces (owner decision 2026-12-23): the large pieces left at the edge of a break are in the attachment graph like every other chunk, and fall if nothing supports them. The "still part of the wall" mark is only for drawing and never holds anything up.
 - What holds (owner decisions 2026-12-23): the small pieces a hit makes come loose and fall one by one. Everything else, large leftovers included, is attached to whatever it touches over at least 0.05 m² (tune). Slab seams count as solid stone.
+- Evaporation (owner decision 2026-12-24, not built): most spells evaporate some of the matter they destroy. Those pieces crumble and dissolve instead of staying as rubble. How much varies per spell and is stored in the spell's data (see `magic.md`). For the Icicle test spell, the pieces it hits directly dissolve. Planned as Step 4 slice 4e in `docs/decisions.md`.
 - Two levels of destruction (small, detailed and large, structural) unlock with player progress.
 - Planetary destruction is mostly scripted. The player probably won't gain planetary destruction, except through some niche spellbooks that are out of the way, and it won't be on the same scale as the scripted events.
 
