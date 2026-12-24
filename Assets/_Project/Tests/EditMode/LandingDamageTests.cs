@@ -77,6 +77,15 @@ namespace Unascended.Tests
             Assert.AreEqual(4, DepthAfterDrop(1.0, 1e6), "Never deeper than the list goes");
         }
 
+        [TestCase(260.0, 2.0, 1)]
+        [TestCase(260.0, 2.2, 2)]
+        [TestCase(260.0, 5.0, 3)]
+        [TestCase(260.0, 100.0, 5)]
+        [TestCase(7.9, 100.0, 1)]
+        [TestCase(8.1, 100.0, 5)]
+        public void OnlyBigBodiesSplitAndHarderLandingsMakeMoreParts(double volume, double metres, int parts) =>
+            Assert.AreEqual(parts, LandingDamage.PartsFor(volume * stone.Density * Gravity * metres, volume, stone.Strength, fracture));
+
         [Test]
         public void ABoulderBreaksDeeperThanAPebbleFromTheSameHeight()
         {

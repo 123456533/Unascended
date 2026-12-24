@@ -39,6 +39,17 @@ namespace Unascended.Destruction
             return depth;
         }
 
+        /// <summary>
+        /// Into how many parts a landing splits a whole body along large cracks (slice 4d): 1 when it does not split. Just
+        /// over the limit gives 2, and one more each time the energy grows by the limit again.
+        /// </summary>
+        public static int PartsFor(double energy, double volume, double strength, FractureData fracture)
+        {
+            double limit = strength * volume;
+            if (!(energy > limit) || volume < fracture.SplitLeastVolume) return 1;
+            return (int)Math.Min(fracture.MostSplitParts, 1.0 + Math.Floor(energy / limit));
+        }
+
         /// <summary>Stone within reach of a hit on a flat surface: half a ball.</summary>
         public static double VolumeInReach(double reach) => 2.0 / 3.0 * Math.PI * reach * reach * reach;
     }

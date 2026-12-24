@@ -56,7 +56,8 @@ namespace Unascended.Destruction
         /// <summary>
         /// Catches up with the chunk list: drops attachments of chunks that are gone and finds those of new chunks.
         /// New chunks go at the end, so everything not seen before is there. Two old chunks are
-        /// never compared again: their shapes can't have changed. Chunks in different fallen bodies hold nothing together.
+        /// never compared again: their shapes can't have changed. Chunks in different fallen bodies, or on different sides of
+        /// a large crack, hold nothing together.
         /// </summary>
         public void Update(LiveChunks live)
         {
@@ -64,7 +65,8 @@ namespace Unascended.Destruction
             for (int i = 0; i < list.Length; i++)
             {
                 Attachment a = list[i];
-                if (live.IndexOf(a.A) >= 0 && live.IndexOf(a.B) >= 0) list[kept++] = a;
+                int first = live.IndexOf(a.A), second = live.IndexOf(a.B);
+                if (first >= 0 && second >= 0 && live[first].Side == live[second].Side) list[kept++] = a;
             }
             list.Length = kept;
 
@@ -81,7 +83,8 @@ namespace Unascended.Destruction
                 if (live[i].Loose) continue;
                 for (int j = 0; j < i; j++)
                 {
-                    if (live[j].Loose || live[j].Body != live[i].Body || !SeamTurner.Meet(boxes[i], boxes[j])) continue;
+                    if (live[j].Loose || live[j].Body != live[i].Body || live[j].Side != live[i].Side ||
+                        !SeamTurner.Meet(boxes[i], boxes[j])) continue;
                     double area = TouchingArea(shapes, j, i);
                     if (area >= leastArea) list.Add(new Attachment { A = live[j].Id, B = live[i].Id, Area = (float)area });
                 }

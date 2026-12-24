@@ -254,6 +254,35 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
+        /// Replaces <paramref name="points"/> with a few points far apart in the stone of all shapes together, for the
+        /// large cracks through a whole body (Step 4 slice 4d).
+        /// </summary>
+        public static void ScatterWide(in ConvexPieces shapes, int count, uint seed, NativeList<double3> points)
+        {
+            points.Clear();
+            var stone = new Sampler(shapes, Allocator.Temp);
+            var random = new HitRandom(seed);
+            for (int i = 0; i < count; i++)
+            {
+                double3 best = default;
+                double bestDistance = -1.0;
+                for (int attempt = 0; attempt < TriesPerWidePoint; attempt++)
+                {
+                    double3 p = stone.Anywhere(ref random);
+                    double nearest = NearestSquared(p, points, 0);
+                    if (nearest <= bestDistance) continue;
+                    best = p;
+                    bestDistance = nearest;
+                }
+                points.Add(best);
+            }
+            stone.Dispose();
+        }
+
+        /// <summary>Few, so the parts still differ in size.</summary>
+        private const int TriesPerWidePoint = 4;
+
+        /// <summary>
         /// Picks random spots in the shapes. Each shape is split into four-cornered solids (its centre plus
         /// one triangle of a face). Picking one by volume, then a spot in it, always lands in the stone.
         /// </summary>

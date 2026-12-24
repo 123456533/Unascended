@@ -33,6 +33,12 @@ namespace Unascended.Destruction
 
         /// <summary>Which fallen body the chunk is in (Step 4 slice 4b), or 0 while it is part of the structure.</summary>
         public int Body;
+
+        /// <summary>
+        /// Which part of the body it is in after large cracks went through (Step 4 slice 4d). Chunks with different
+        /// numbers let go of each other although they still touch. Means nothing between different bodies.
+        /// </summary>
+        public int Side;
     }
 
     /// <summary>
@@ -243,7 +249,7 @@ namespace Unascended.Destruction
             inReach.Clear();
             inReachIds.Clear();
             var taken = new NativeArray<bool>(chunks.Length, Allocator.Temp);
-            int hitShape = -1, body = chunks[hitIndex].Body;
+            int hitShape = -1, body = chunks[hitIndex].Body, side = chunks[hitIndex].Side;
             for (int i = 0; i < chunks.Length; i++)
             {
                 if (chunks[i].Body != body)
@@ -300,7 +306,7 @@ namespace Unascended.Destruction
             // What each piece comes from. Parts come chunk by chunk, so the first one seen has the lowest number.
             int firstId = NextId, made = joined.Count;
             var from = new NativeArray<LiveChunk>(made, Allocator.Temp);
-            for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true, Body = body };
+            for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true, Body = body, Side = side };
             int part = 0;
             for (int s = 0; s < inReachIds.Length; s++)
             {
@@ -331,6 +337,106 @@ namespace Unascended.Destruction
             for (int i = 0; i < made; i++) AddPiece(joined, i, from[i]);
             from.Dispose();
             loose.Dispose();
+            return made;
+        }
+
+        /// <summary>
+        /// Runs a few large cracks through a whole fallen body (Step 4 slice 4d). Every spot belongs to the nearest of a
+        /// few points; the cracks lie where that changes, whatever the seams between slabs. Every chunk they cross is
+        /// cut, and each chunk gets the number of its part (<see cref="LiveChunk.Side"/>). Loose pieces are left alone.
+        /// A chunk stays whole, on the side of its middle, when it is too small to break or when a crack goes less than
+        /// <paramref name="grazeDepth"/> into it: that would only make splinters.
+        /// Puts the broken chunks in <paramref name="brokenIds"/> and returns how many pieces were made of them.
+        /// </summary>
+        public int SplitWide(int body, int parts, float grazeDepth, float smallestToBreak, uint seed, NativeList<int> brokenIds)
+        {
+            brokenIds.Clear();
+            inReach.Clear();
+            inReachIds.Clear();
+            for (int i = 0; i < chunks.Length; i++)
+            {
+                if (chunks[i].Body != body || chunks[i].Loose) continue;
+                shapes.CopyTo(i, ref shape);
+                inReach.Add(shape);
+                inReachIds.Add(chunks[i].Id);
+            }
+            if (parts < 2 || inReach.Count == 0) return 0;
+            SpreadFracture.ScatterWide(inReach, parts, seed, points);
+            VoronoiFracture.CheckPoints(points.AsArray());
+
+            // Cut everything first: if it throws, the list is still untouched. pieceCounts is 1 for what stays whole.
+            broken.Clear();
+            pieceCounts.Clear();
+            piecePoints.Clear();
+            var near = new NativeList<double3>(parts, Allocator.Temp);   // the points whose cracks cross this chunk
+            var nearSides = new NativeList<int>(parts, Allocator.Temp);
+            var current = new ConvexShape(Allocator.Temp);
+            var next = new ConvexShape(Allocator.Temp);
+            for (int s = 0; s < inReach.Count; s++)
+            {
+                inReach.CopyTo(s, ref shape);
+                double3 middle = shape.Centre();
+                int own = 0;
+                for (int p = 1; p < points.Length; p++)
+                    if (math.distancesq(points[p], middle) < math.distancesq(points[own], middle)) own = p;
+                near.Clear();
+                nearSides.Clear();
+                near.Add(points[own]);
+                nearSides.Add(own);
+                int place = IndexOf(inReachIds[s]);
+                bool canBreak = chunks[place].Level == ChunkLevel.Slab || SizeOf(place) >= smallestToBreak;
+                for (int p = 0; p < points.Length && canBreak; p++)
+                {
+                    if (p == own) continue;
+                    double3 normal = math.normalize(points[p] - points[own]);
+                    if (!ConvexClipper.Cuts(shape, normal, math.dot(normal, (points[p] + points[own]) * 0.5) + grazeDepth)) continue;
+                    near.Add(points[p]);
+                    nearSides.Add(p);
+                }
+                int before = broken.Count;
+                for (int n = 0; n < near.Length && near.Length > 1; n++)
+                {
+                    if (!VoronoiFracture.CutCell(shape, near.AsArray(), n, ref current, ref next)) continue;
+                    broken.Add(current);
+                    piecePoints.Add(nearSides[n]);
+                }
+                if (broken.Count - before < 2)
+                {
+                    while (broken.Count > before) broken.RemoveAt(before);
+                    piecePoints.Length = before;
+                    broken.Add(shape);
+                    piecePoints.Add(own);
+                }
+                pieceCounts.Add(broken.Count - before);
+            }
+            near.Dispose();
+            nearSides.Dispose();
+            current.Dispose();
+            next.Dispose();
+
+            int part = 0, made = 0;
+            for (int s = 0; s < inReachIds.Length; s++)
+            {
+                int index = IndexOf(inReachIds[s]);
+                if (pieceCounts[s] == 1)
+                {
+                    LiveChunk whole = chunks[index];
+                    whole.Side = piecePoints[part++];
+                    chunks[index] = whole;
+                    continue;
+                }
+                LiveChunk parent = RemoveAt(index);
+                brokenIds.Add(parent.Id);
+                childrenOf.Add(parent.Id, new int2(childIds.Length, pieceCounts[s]));
+                parent.PartOfWall |= parent.Level == ChunkLevel.Slab;   // drawn without gaps, like other leftovers
+                parent.ParentId = parent.Id;
+                for (int end = part + pieceCounts[s]; part < end; part++, made++)
+                {
+                    parent.Side = piecePoints[part];
+                    childIds.Add(NextId);
+                    AddPiece(broken, part, parent);
+                }
+            }
             return made;
         }
 
@@ -446,6 +552,7 @@ namespace Unascended.Destruction
                 PartOfWall = origin.PartOfWall,
                 Loose = origin.Loose,
                 Body = origin.Body,
+                Side = origin.Side,
             });
         }
 

@@ -37,4 +37,6 @@ MonoBehaviour:
   mostTugs: 8
   blockedWithin: 1
   landingPauseSeconds: 0.25
+  splitLeastVolume: 8
+  mostSplitParts: 5
   lyingStillSpeed: 0.5

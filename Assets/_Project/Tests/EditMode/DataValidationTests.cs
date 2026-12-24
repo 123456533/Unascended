@@ -180,6 +180,7 @@ namespace Unascended.Tests
         [TestCase("depths.Array.data[2].nearPieces", -1, "depth 3 makes -1 near and 1 large")]
         [TestCase("depths.Array.data[1].largePieces", -1, "depth 2 makes 8 near and -1 large")]
         [TestCase("depths.Array.size", 3, "amounts for 3 depths, but there are 4 power tiers")]
+        [TestCase("mostSplitParts", 0, "most split parts is 0")]
         public void BadFractureCountIsCaught(string field, int value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.intValue = value);
@@ -229,6 +230,7 @@ namespace Unascended.Tests
 
         [TestCase("landingPauseSeconds", -1f, "landing pause is -1")]
         [TestCase("landingPauseSeconds", float.PositiveInfinity, "landing pause must be a finite")]
+        [TestCase("splitLeastVolume", 0f, "split least volume is 0")]
         [TestCase("lyingStillSpeed", -1f, "lying still speed is -1")]
         [TestCase("lyingStillSpeed", float.PositiveInfinity, "lying still speed must be a finite")]
         public void BadLandingValueIsCaught(string field, float value, string expected)

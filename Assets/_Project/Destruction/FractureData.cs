@@ -90,6 +90,14 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float landingPauseSeconds = 0.25f;
 
+        [Tooltip("A body of at least this many cubic metres splits along large cracks when it lands too hard. Smaller ones only break where they touch.")]
+        [Min(0.001f)]
+        [SerializeField] private float splitLeastVolume = 8f;
+
+        [Tooltip("Most parts one landing splits a body into.")]
+        [Min(1)]
+        [SerializeField] private int mostSplitParts = 5;
+
         [Tooltip("Something fallen that moves slower than this counts as ground for what lands on it, in metres per second.")]
         [Min(0f)]
         [SerializeField] private float lyingStillSpeed = 0.5f;
@@ -108,6 +116,8 @@ namespace Unascended.Destruction
         public float GripAfterSeconds => gripAfterSeconds;
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
+        public float SplitLeastVolume => splitLeastVolume;
+        public int MostSplitParts => mostSplitParts;
 
         /// <summary>Amounts for a depth, counting from 1. Deeper than the list goes means the last entry.</summary>
         public FractureAmounts AmountsFor(int depth)
