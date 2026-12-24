@@ -240,3 +240,19 @@ The table is from the first version of the rule, oldest first, two runs.
 - No frame of the game's own part was over 33 ms. The whole main thread had one frame of 104 ms (run 1) and one of 101 ms (run 2), like the single long frames noted under Step 4 (probably the Editor, not proven).
 - The columns for 50 shots are shots 16 to 50 for "while shooting". Only 13 to 18 of those 35 show up as breaks in the script's list. Why was not looked into; hits on debris too small to break would be one reason.
 - The longest frames while shooting are close to the limit of 33 ms. Slice 5f looks at them.
+
+### Small rubble stays whole on landing (slice 5c)
+
+Same script and settings, one run, bodies under 1 m³ no longer break by landing.
+
+| Quick shots at the standing tower | 15 | 50 (shots 16 to 50) |
+|---|---|---|
+| Most bodies (limit 300) | 300 | 300 |
+| Average fps while shooting / right after | 284 / 285 | 249 / 282 |
+| Longest frame while shooting (game's own part) | 28.1 ms | 16.9 ms |
+| Landings that broke something, since the start | 13 (318 in 5b) | 29 (534 in 5b) |
+| Bodies those landings added, since the start | 111 (2,335 in 5b) | 332 (4,105 in 5b) |
+| Draw calls right after | 4,390 | 4,177 |
+
+- The cap of 300 is still reached after about 10 shots, now mostly by pieces that the shots knock loose.
+- The whole main thread had one frame of 94 ms, like the single long frames noted before (probably the Editor, not proven).

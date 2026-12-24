@@ -582,6 +582,13 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured (`docs/spike-results.md`): after 15 quick shots 252 fps instead of 37 and 30; no frame of the game's own part over 33 ms, also with 50 shots.
   - Tests: EditMode 616 to 624, PlayMode 9 (one of them extended).
 
+- Slice 5c built (2026-12-24, waits for the owner's Play check): bodies under 1 m³ stay whole when they land. Code choices (not game rules):
+  - The limit is `landingLeastVolume` in the fracture file (1 m³, tune; 0 means every size breaks). The validator rejects a negative value and one above `splitLeastVolume`. It counts the whole body, so a small group under 1 m³ stays whole too.
+  - The rule is `LandingDamage.StaysWhole`, asked when a touch-down is noticed (`DestructibleStructure.Touched`). Hits do not ask it.
+  - The smallest whole slab of the tower is 1.34 m³, so every slab can still break. A test guards that: a limit above it would fail.
+  - Measured (`docs/spike-results.md`): during 15 quick shots 13 landings broke something, instead of 318 in slice 5b, none of them small. The cap of 300 is still reached.
+  - Tests: EditMode 624 to 633, PlayMode 9 to 11.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
@@ -594,7 +601,13 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5b closed, slice 5c next)
+## Work stopped here (2026-12-24, slice 5c built, waits for the Play check)
+
+Slice 5c (small rubble stays whole on landing) is built and committed in two parts: EditMode 633 of 633 and PlayMode 11 of 11 passed. Next: the owner's Play check (does landing rubble look right, is 1 m³ too much or too little), then close 5c, then in a fresh session slice 5d (dissolve look for debris), nothing of it is built. 5d has open questions, see the Step 5 plan above the Revisit list.
+
+Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
+
+Earlier note (slice 5b closed), kept for the record:
 
 Slice 5b (the cap of 300 bodies) is built and committed in two parts: EditMode 624 of 624 and PlayMode 9 of 9 passed. The owner then set the rule to size only, smallest first, which is built too. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 5c (small rubble stays whole on landing), nothing of it is built. Plan: entry above the Revisit list.
 
