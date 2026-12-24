@@ -570,7 +570,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - For 5e: over 90% of the bodies still counted as moving when the shots were over, so "lying still" cannot simply mean "Unity put it to rest". Use the speed instead (`lyingStillSpeed` exists).
   - Tests: EditMode 614 to 616, PlayMode 8 to 9.
 
-- Slice 5b built (2026-12-24, waits for the owner's Play check): never more than 300 bodies. Code choices (not game rules, unless marked):
+- Slice 5b built and closed (2026-12-24, the owner did the Play check and reported it clear): never more than 300 bodies. Code choices (not game rules, unless marked):
   - Owner decision (2026-12-24), replaces answer 2 of the plan: big parts go last, based only on size, not on age. So the smallest go first, old or new (pure code in `DebrisCap`). This holds for one huge break too. The first version went by age, with 8 m³ as "big"; that value is gone. Removed debris just vanishes until 5d.
   - Follows from it: once the cap is reached, small chips of a new shot can vanish at once while larger old rubble stays.
   - To settle before 5e: that slice was "lying still first, then moving". With only size counting, ask the owner whether 5e is still wanted.
@@ -594,9 +594,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5b built, waits for the Play check)
+## Work stopped here (2026-12-24, slice 5b closed, slice 5c next)
 
-Slice 5b (the cap of 300 bodies) is built and committed in two parts: EditMode 624 of 624 and PlayMode 9 of 9 passed. The owner then set the rule to size only, smallest first, which is built too. Next: the owner's Play check (15 shots, then 50, at power 1.00), then close 5b, then in a fresh session slice 5c (small rubble stays whole on landing), nothing of it is built. Plan: entry above the Revisit list.
+Slice 5b (the cap of 300 bodies) is built and committed in two parts: EditMode 624 of 624 and PlayMode 9 of 9 passed. The owner then set the rule to size only, smallest first, which is built too. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 5c (small rubble stays whole on landing), nothing of it is built. Plan: entry above the Revisit list.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
