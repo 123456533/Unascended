@@ -570,6 +570,18 @@ Newest at the bottom. Add the date, the decision and the reason.
   - For 5e: over 90% of the bodies still counted as moving when the shots were over, so "lying still" cannot simply mean "Unity put it to rest". Use the speed instead (`lyingStillSpeed` exists).
   - Tests: EditMode 614 to 616, PlayMode 8 to 9.
 
+- Slice 5b built (2026-12-24, waits for the owner's Play check): never more than 300 bodies. Code choices (not game rules, unless marked):
+  - The rule is pure code in `DebrisCap`: old bodies first, the oldest first; then new pieces, the smallest first; bodies of 8 m³ and up last (`removeLastVolume` in the budgets file). Removed debris just vanishes until 5d.
+  - Filled in where the plan was silent, for the owner to confirm: when all small old debris is gone and it is still too much, the smallest new pieces go before any big old body. Otherwise a shot at the fallen top could make the whole top vanish to fit tiny pieces.
+  - `DestructibleStructure.MakeRoom` runs inside `LetGo`, the one place that makes bodies, before any new one exists. What rested on something removed is woken.
+  - A body that breaks keeps its age: its heaviest part stays the old body.
+  - `MostBodies` comes from the budgets file. Tests can set their own.
+  - Five old tests compare or add up all debris and need more than 300 bodies, so they set 10,000: `EveryPieceHasItsNumberMaterialsAndExactCollider`, `CuttingABodyAllAroundSplitsItInTwo`, `HitsWhileItFallsAndWhilePiecesWaitForTheirObjects`, `TheRecordsAloneGiveTheSameChunksWhateverThePhysicsDid`, `RecordsWithDissolvingGiveTheSameChunks`.
+  - `SameTowerTests` also runs with a cap of 10: same standing tower. It counts the real bodies before every physics step and checks that no objects or meshes are left behind.
+  - For Step 6: with the cap, the hit records alone still give the same standing tower, but no longer the same debris.
+  - Measured (`docs/spike-results.md`): after 15 quick shots 244 and 259 fps instead of 37 and 30; no frame of the game's own part over 33 ms, also with 50 shots.
+  - Tests: EditMode 616 to 626, PlayMode 9 (one of them extended).
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
@@ -582,7 +594,13 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5a closed, slice 5b next)
+## Work stopped here (2026-12-24, slice 5b built, waits for the Play check)
+
+Slice 5b (the cap of 300 bodies) is built and committed in two parts: EditMode 626 of 626 and PlayMode 9 of 9 passed. Next: the owner's Play check (15 shots, then 50, at power 1.00), then close 5b, then in a fresh session slice 5c (small rubble stays whole on landing), nothing of it is built. Plan: entry above the Revisit list.
+
+Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
+
+Earlier note (slice 5a closed), kept for the record:
 
 Slice 5a (debris counter) is built and committed in two parts: EditMode 616 of 616 and PlayMode 9 of 9 passed. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 5b (the cap with the simplest rule), nothing of it is built. Plan: entry above the Revisit list. After Step 5 comes the draw-call plan, before Step 7.
 

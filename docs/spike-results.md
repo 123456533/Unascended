@@ -221,3 +221,20 @@ Measured by `tools/measure-breaks.ps1 -Rapid` in a real Unity window, two runs, 
 - About 89% of the bodies come from landings, and 97 to 98% of those landings are of bodies under 1 m³. So the 1 m³ rule of slice 5c should remove most of the growth.
 - Over 90% of the bodies still counted as moving (not put to rest by Unity) when the shots were over.
 - Run 1 went on to 50 shots (run 2 was under 30 fps, so the script skipped the rest): 5,346 bodies, 17 fps, longest frame 112 ms.
+
+### With the cap (slice 5b)
+
+Same script and settings, two runs. Oldest debris goes first and simply vanishes.
+
+| Quick shots at the standing tower | 15, run 1 | 15, run 2 | 50, run 1 | 50, run 2 |
+|---|---|---|---|---|
+| Most bodies (limit 300) | 300 | 300 | 300 | 300 |
+| Average fps while shooting | 235 | 232 | 207 | 240 |
+| Average fps right after | 244 | 259 | 257 | 293 |
+| Longest frame while shooting (game's own part) | 29.4 ms | 30.2 ms | 18.6 ms | 16.8 ms |
+| Longest frame right after (game's own part) | 13.4 ms | 12.3 ms | 7.0 ms | 7.9 ms |
+| Draw calls right after | 3,592 | 3,881 | 2,834 | 2,922 |
+
+- No frame of the game's own part was over 33 ms. The whole main thread had one frame of 104 ms (run 1) and one of 101 ms (run 2), like the single long frames noted under Step 4 (probably the Editor, not proven).
+- The columns for 50 shots are shots 16 to 50 for "while shooting". Only 13 to 18 of those 35 show up as breaks in the script's list. Why was not looked into; hits on debris too small to break would be one reason.
+- The longest frames while shooting are close to the limit of 33 ms. Slice 5f looks at them.
