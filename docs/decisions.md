@@ -464,7 +464,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Yellow hit markers stay where the hit was, so they hang in the air when the body moves on.
   - Tests: EditMode 552 to 564.
 
-- Slice 4c built (2026-12-24, waiting for the owner's Play check): what falls breaks where it lands. Code choices (not game rules), all values placeholders to tune:
+- Slice 4c built and closed (2026-12-24, the owner did the Play check and reported that it seems good): what falls breaks where it lands. Code choices (not game rules), all values placeholders to tune:
   - Landing energy = half the body's mass x speed squared, with the speed of the spot that touches, straight into the surface. The far end of a tipping top is fast, its foot is slow. Using the whole mass for one spot counts more energy than a real tipping body puts there; it keeps the rule simple and the 2 m limit the same for every shape.
   - `strength` on the material files: 50,000 joules per cubic metre of the falling body. For stone that is a drop of 2.04 m (6.3 m/s), the same for every size.
   - Depth: the energy above the limit pays for broken stone at the same price per cubic metre. Depth 2, 3 and 4 need enough for half a ball of that depth's reach (1.1, 7.1 and 33 m³); anything less is depth 1. So a boulder breaks deeper than a pebble from the same height, and the whole top goes to depth 4 soon after it passes the limit.
@@ -501,9 +501,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4c built, before the owner's Play check)
+## Work stopped here (2026-12-24, slice 4c closed, 4d is next)
 
-Slice 4c (landing damage) is built and committed in two parts: EditMode 583 of 583 and PlayMode 5 of 5 passed. Nobody has seen it in a window yet. Next: the owner's Play check (small drops stay whole; the falling top breaks where it lands), then close 4c, then slice 4d (big landings split along a few large cracks) in a fresh session. Before 4e, the owner still has to answer the four questions under "Evaporation".
+Slice 4c (landing damage) is built and committed in two parts: EditMode 583 of 583 and PlayMode 5 of 5 passed. The owner checked it in Play mode and it is closed. Next: slice 4d (big landings split along a few large cracks). Before 4e, the owner still has to answer the four questions under "Evaporation".
 
 Earlier note (slice 4b closed), kept for the record:
 
