@@ -11,8 +11,8 @@ namespace Unascended.Destruction
     {
         public int PieceCount;
 
-        /// <summary>Number of slabs that broke: the one that was hit and its neighbours within reach.</summary>
-        public int SlabCount;
+        /// <summary>Number of chunks that broke: the one that was hit and others within reach.</summary>
+        public int BrokenCount;
 
         /// <summary>Number of chunks in the whole structure after the break.</summary>
         public int ChunksNow;
@@ -26,16 +26,17 @@ namespace Unascended.Destruction
     }
 
     /// <summary>
-    /// A structure that can be broken (Step 3 slices 3b to 3d3). Sits on the Tower object, keeps the list
-    /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit on a whole
-    /// slab breaks it and every other whole slab within reach, and swaps their objects for one per piece.
-    /// Pieces stay in place; falling is Step 4. Pieces do not break again yet.
+    /// A structure that can be broken (Step 3 slices 3b to 3e). Sits on the Tower object, keeps the list
+    /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit breaks
+    /// the chunk it lands on and others within reach, and swaps their objects for one per piece. Pieces break
+    /// again by the same rules until they are too small. Pieces stay in place; falling is Step 4.
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
-    /// scene objects is spread over frames, slab by slab, because a strong hit makes over 100. Until its
-    /// turn a broken slab keeps its old object, which has exactly the outline of its pieces together, so
+    /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
+    /// turn a broken chunk keeps its old object, which has exactly the outline of its pieces together, so
     /// shots hit the same spots and the result does not depend on the frame rate. A piece that crosses a seam
     /// gets its object with the first of its slabs, and may overlap the old object of another for a few frames.
+    /// A piece can break again before it ever got an object: then the old object is swapped for the newest pieces.
     ///
     /// Small pieces are drawn slightly smaller so cracks show. Large leftovers still look like part of the wall
     /// and are drawn at full size, so the slab edges around them do not show. Every collider has the exact
@@ -44,8 +45,8 @@ namespace Unascended.Destruction
     public sealed class DestructibleStructure : MonoBehaviour
     {
         private readonly Dictionary<int, GameObject> objects = new Dictionary<int, GameObject>();
-        private readonly List<Mesh> pieceMeshes = new List<Mesh>();
-        private readonly List<int> waiting = new List<int>();   // broken slabs whose pieces have no objects yet
+        private readonly HashSet<Mesh> pieceMeshes = new HashSet<Mesh>();
+        private readonly List<int> waiting = new List<int>();   // broken chunks that still have their old object
         private NativeList<int> brokenIds;
         private NativeList<int> pieceIds;   // working space
         private int workFrame = -1;
@@ -55,12 +56,14 @@ namespace Unascended.Destruction
         private Material[] interiorOnly;
         private DestructibleMaterial material;
         private FractureData fracture;
+        private DestructionBudgets budgets;
 
         /// <summary>The chunks that exist now, or null before Init and after Release.</summary>
         public LiveChunks Live { get; private set; }
 
-        /// <summary>Without a material or fracture data the structure stands, but hits break nothing.</summary>
-        public void Init(Material outside, Material interior, DestructibleMaterial material, FractureData fracture)
+        /// <summary>Without a material, fracture data or budgets the structure stands, but hits break nothing.</summary>
+        public void Init(Material outside, Material interior, DestructibleMaterial material, FractureData fracture,
+            DestructionBudgets budgets)
         {
             Release();
             Live = new LiveChunks();
@@ -70,6 +73,7 @@ namespace Unascended.Destruction
             interiorOnly = new[] { interior };
             this.material = material;
             this.fracture = fracture;
+            this.budgets = budgets;
         }
 
         private void OnDestroy() => Release();
@@ -84,7 +88,7 @@ namespace Unascended.Destruction
             waiting.Clear();
             lastBreak = default;
             objects.Clear();
-            for (int i = 0; i < pieceMeshes.Count; i++) DestroySafely(pieceMeshes[i]);
+            foreach (Mesh mesh in pieceMeshes) DestroySafely(mesh);
             pieceMeshes.Clear();
         }
 
@@ -114,7 +118,7 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// A slab that is already broken can still be hit: by a second shot in the same frame, or while its
+        /// A chunk that is already broken can still be hit: by a second shot in the same frame, or while its
         /// pieces wait for their objects. The hit is passed on to the piece now at that spot. Without this,
         /// records would depend on the frame rate.
         /// </summary>
@@ -127,37 +131,36 @@ namespace Unascended.Destruction
             if (structure.Live.IndexOf(target.SlabId) >= 0) return target;
 
             int piece = structure.Live.PieceAt(target.SlabId, target.Structure.InverseTransformPoint(worldPoint));
-            if (structure.waiting.Contains(target.SlabId))
-            {
-                structure.SwapForPieces(target.SlabId);
-                Physics.SyncTransforms();
-            }
+            structure.EnsureObject(piece);
             GameObject go = structure.ObjectFor(piece);
             return go != null ? go.GetComponent<ImpactTarget>() : null;
         }
 
         /// <summary>
-        /// Breaks a whole slab and its neighbours within reach (hit in the structure's own coordinates).
-        /// Returns false, changing nothing, for pieces, missing chunks and hits too weak for the material.
+        /// Breaks a chunk and others within reach (hit in the structure's own coordinates). Returns false,
+        /// changing nothing, for missing chunks, hits too weak for the material, and when everything in reach is
+        /// too small to break.
         /// </summary>
         public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
         {
             result = default;
-            if (material == null || fracture == null) return false;
+            if (material == null || fracture == null || budgets == null) return false;
             int depth = FractureData.DepthFor(powerTier, material.HardnessTier, material.Indestructible);
             if (depth < 1) return false;
-            int index = Live.IndexOf(chunkId);
-            if (index < 0 || Live[index].Level != ChunkLevel.Slab) return false;
+            if (Live.IndexOf(chunkId) < 0) return false;
 
             long start = Stopwatch.GetTimestamp();
+            EnsureObject(chunkId);
             int count = Live.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
-                float.PositiveInfinity, seed, brokenIds);
+                budgets.SmallestToBreak, seed, brokenIds);
+            if (count == 0) return false;
+            // One without an object comes from a chunk that is still waiting, and is covered by that one's turn.
             for (int i = 0; i < brokenIds.Length; i++)
-                if (brokenIds[i] != chunkId) waiting.Add(brokenIds[i]);
-            // The slab that was hit goes first and right away, so a hit always shows at once.
-            SwapForPieces(chunkId);
+                if (brokenIds[i] != chunkId && objects.ContainsKey(brokenIds[i])) waiting.Add(brokenIds[i]);
+            // The chunk that was hit goes first and right away, so a hit shows at once.
+            if (Live.IndexOf(chunkId) < 0) SwapForPieces(chunkId);
             Physics.SyncTransforms();
-            lastBreak = new BreakResult { PieceCount = count, SlabCount = brokenIds.Length, ChunksNow = Live.Count };
+            lastBreak = new BreakResult { PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count };
             AddWork(start);
 
             result = lastBreak;
@@ -167,13 +170,13 @@ namespace Unascended.Destruction
         /// <summary>The latest break. Its times grow until every piece has its object.</summary>
         public BreakResult LastBreak => lastBreak;
 
-        /// <summary>Number of broken slabs still waiting to be swapped for their pieces.</summary>
+        /// <summary>Number of broken chunks still waiting to be swapped for their pieces.</summary>
         public int WaitingCount => waiting.Count;
 
         private void Update() => ContinueBuilding(Time.frameCount);
 
         /// <summary>
-        /// Swaps waiting slabs for their pieces until this frame's time is used up, counting what hits already
+        /// Swaps waiting chunks for their pieces until this frame's time is used up, counting what hits already
         /// used in the same frame. A new frame always does at least one, so it finishes even on a slow computer.
         /// </summary>
         public void ContinueBuilding(int frame)
@@ -182,7 +185,7 @@ namespace Unascended.Destruction
                 SwapNextWaiting(frame);
         }
 
-        /// <summary>Swaps every waiting slab now, however long it takes.</summary>
+        /// <summary>Swaps every waiting chunk now, however long it takes.</summary>
         public void FinishBuilding()
         {
             while (waiting.Count > 0) SwapNextWaiting(Time.frameCount);
@@ -210,11 +213,25 @@ namespace Unascended.Destruction
             lastBreak.LongestFrame = math.max(lastBreak.LongestFrame, workMilliseconds);
         }
 
-        private void SwapForPieces(int slabId)
+        /// <summary>Makes sure a chunk that exists has its object now, by swapping the old one it comes from.</summary>
+        private void EnsureObject(int chunkId)
         {
-            waiting.Remove(slabId);
-            RemoveObject(slabId);
-            Live.PiecesOf(slabId, pieceIds);
+            if (objects.ContainsKey(chunkId)) return;
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                Live.PiecesOf(waiting[i], pieceIds);
+                if (!pieceIds.AsArray().Contains(chunkId)) continue;
+                SwapForPieces(waiting[i]);
+                Physics.SyncTransforms();
+                return;
+            }
+        }
+
+        private void SwapForPieces(int brokenId)
+        {
+            waiting.Remove(brokenId);
+            RemoveObject(brokenId);
+            Live.PiecesOf(brokenId, pieceIds);
             AddPieceObjects(pieceIds);
         }
 
@@ -224,7 +241,12 @@ namespace Unascended.Destruction
             objects.Remove(chunkId);
             // Destroy waits until the end of the frame. Switching it off removes its collider now.
             go.SetActive(false);
-            DestroySafely(go.GetComponent<MeshFilter>().sharedMesh);
+            // A slab uses one mesh for both. A piece has two.
+            Mesh drawn = go.GetComponent<MeshFilter>().sharedMesh, exact = go.GetComponent<MeshCollider>().sharedMesh;
+            pieceMeshes.Remove(drawn);
+            pieceMeshes.Remove(exact);
+            DestroySafely(drawn);
+            if (exact != drawn) DestroySafely(exact);
             DestroySafely(go);
         }
 

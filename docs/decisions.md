@@ -292,7 +292,27 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Step 3 slice 3d3 closed (2026-12-23): in the Play check the owner found the outline much better, with still a little tendency to be square, and everything else fine. No break times were given.
 - Slice 3e2 added by the owner (2026-12-23), after 3e and before 3f and Step 4: when a small piece reaches the edge of an undamaged slab, that slab breaks too, so the piece continues into it and ends in an irregular crack instead of at the straight slab edge. Hiding the crack was rejected, because the hole left by falling pieces (Step 4) would still be straight. Expected costs, not measured: more pieces per hit, more break time, and damage slightly past the reach.
 
-## Work stopped here (2026-12-23, Step 3 slice 3d3 closed)
+- Slice 3e built (2026-12-23): pieces break again. Code choices (not game rules):
+  - A hit breaks the chunk it lands on and everything else in reach, slabs and pieces, by the same depth, reach and 5 cm graze rule. Pieces under 0.5 m (longest side of their box, `DestructionBudgets.SmallestToBreak`, twice the minimum) stay whole. If the piece that was hit is too small but others in reach are not, the break starts at the nearest of those.
+  - Old pieces beside the one that was hit are separate bodies: only crack points inside them break them, and at least two are needed. Whole slabs and the chunk that was hit are cut by all points, as before. Reason: with every crack running through every old piece, one tier 4 hit on broken stone made up to 1,475 pieces, and 50 hits left 17,032 chunks. Now: at most 75 pieces per hit and 1,116 chunks.
+  - Known effect: when such a neighbour breaks, its pieces are not joined across seams, so a seam can show there.
+  - `SeamJoiner` never joins across a crack from an earlier hit. Old cracks stay cracks.
+  - "Still part of the wall" mark: a leftover of a leftover keeps it, a leftover of a small piece never gets it.
+  - A piece can break before it ever got a scene object. The old object then stays until its turn and is swapped for the newest pieces, so frame rate still cannot change the result.
+  - `TowerSpawner` has a new link to `BaselineBudgets` (one line added in the scene with Unity closed). Without it, hits break nothing and a warning is shown.
+  - Readout: "from 17 chunks" instead of "from 17 slabs", because pieces count too.
+  - Measured in Edit mode tests, not Play mode, 50 hits on one side of the tower (chunk list only, no scene objects). Chunks after 50 hits: tier 1: 670. Tier 2: 762. Tier 3: 893. Tier 4: 1,116. Slowest hit at tier 4: 12.4 ms (40.6 ms before a quick box check was added to the point search, which changed no result).
+  - Hitting one spot with tier 1: nothing breaks any more after 11 hits.
+  - Collider check: Unity trims corners a little, 1.6 mm at most. Along a very sharp tip that looks like up to 4.4 cm. The test now checks the real gap (limit 2 mm) and allows 5 cm along the tip (was 3 cm).
+  - Tests: EditMode 469 to 482, with the two from the plan: volume holds after 50 hits, and the same 50 hits on a fresh tower give the same chunks to the last bit (on this computer). A deliberate bug (pieces without an object are ignored) was caught.
+  - To watch: the tower can hold over 1,000 pieces, each with its own object and collider. The 300 cap is for falling chunks (Step 4). 3f must measure frame rate and memory with a heavily broken tower.
+
+## Work stopped here (2026-12-23, Step 3 slice 3e built)
+Slice 3e is built and committed in two parts: EditMode 482 of 482 passed. Not checked: nothing run in Play mode. Next: the owner's Play check (hit broken stone again at each tier; many hits on one spot; no holes or stutter), then close 3e, then 3e2 (small pieces continue into the next slab), then 3f, each in a fresh session.
+
+Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3d3, closed), kept for the record:
 Slice 3d3 is done, committed and checked by the owner in Play mode: EditMode 469 of 469 passed. Order now: 3e (pieces break again), 3e2 (small pieces continue into the next slab), 3f (measure).
 
 Earlier note (end of slice 3d3 build, before the owner's Play check), kept for the record:

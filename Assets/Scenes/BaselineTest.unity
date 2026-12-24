@@ -419,6 +419,7 @@ MonoBehaviour:
   floorSize: {x: 40, y: 40}
   floorThickness: 1
   fracture: {fileID: 11400000, guid: f51aad4ee5104efda0b99d12c2c5b0e9, type: 2}
+  budgets: {fileID: 11400000, guid: b9ead4f6b59a4fc594a309daf209b183, type: 2}
 --- !u!4 &1450238803
 Transform:
   m_ObjectHideFlags: 0

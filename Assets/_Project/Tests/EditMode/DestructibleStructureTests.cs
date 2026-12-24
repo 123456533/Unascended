@@ -10,16 +10,17 @@ using UnityEngine;
 namespace Unascended.Tests
 {
     /// <summary>
-    /// Checks what a hit does to the real tower's scene objects (Step 3 slices 3b to 3d3), without Play
+    /// Checks what a hit does to the real tower's scene objects (Step 3 slices 3b to 3e), without Play
     /// mode: the slabs in reach are swapped for pieces with matching numbers and colliders, other slabs are
-    /// left alone, the result is the same at any frame rate, and floor hits, hits on pieces and hits too weak for the material
-    /// break nothing.
+    /// left alone, pieces break again, the result is the same at any frame rate, and floor hits and hits too weak
+    /// for the material break nothing.
     /// How it looks is checked by eye in Play mode.
     /// </summary>
     public class DestructibleStructureTests
     {
         private const string TowerPath = "Assets/_Project/Data/Towers/BaselineTower.asset";
         private const string FracturePath = "Assets/_Project/Data/Fracture/BaselineFracture.asset";
+        private const string BudgetsPath = "Assets/_Project/Data/Budgets/BaselineBudgets.asset";
         private const string OutsidePath = "Assets/_Project/Art/Materials/StoneExterior.mat";
         private const string InteriorPath = "Assets/_Project/Art/Materials/StoneInterior.mat";
         private const string FloorPath = "Assets/_Project/Art/Materials/FloorPlaceholder.mat";
@@ -44,6 +45,7 @@ namespace Unascended.Tests
             so.FindProperty("interiorMaterial").objectReferenceValue = interior;
             so.FindProperty("floorMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(FloorPath);
             so.FindProperty("fracture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<FractureData>(FracturePath);
+            so.FindProperty("budgets").objectReferenceValue = AssetDatabase.LoadAssetAtPath<DestructionBudgets>(BudgetsPath);
             so.ApplyModifiedPropertiesWithoutUndo();
             spawner.Spawn();
             tower = spawner.Structure;
@@ -108,7 +110,7 @@ namespace Unascended.Tests
 
             CollectionAssert.AreEqual(ExpectedCorners(record, tier, out int pieces, out int slabCount), Corners(tower.Live));
             Assert.AreEqual(pieces, result.PieceCount);
-            Assert.AreEqual(slabCount, result.SlabCount);
+            Assert.AreEqual(slabCount, result.BrokenCount);
             Assert.AreEqual(180 - slabCount + pieces, result.ChunksNow);
             Assert.Greater(result.Milliseconds, 0.0);
             Assert.AreEqual(result.ChunksNow, spawner.TowerRoot.childCount);
@@ -153,7 +155,7 @@ namespace Unascended.Tests
             }
             TestContext.WriteLine($"Tier {tier}: {breaks} breaks, {milliseconds / breaks:0.00} ms each, " +
                                   $"{milliseconds / perPiece:0.000} ms per piece, slowest {slowest:0.00} ms for {slowestPieces} pieces");
-            float worstCorner = 0f, worstFace = 0f;
+            float worstCorner = 0f, worstFace = 0f, worstGap = 0f;
             int trimmed = 0, fullSize = 0;
             Assert.Greater(live.Count, 180 * 3);
             Assert.AreEqual(live.Count, spawner.TowerRoot.childCount);
@@ -186,10 +188,12 @@ namespace Unascended.Tests
                     {
                         Vector3 corner = live.Shapes.Corners[info.CornerStart + live.Shapes.Loops[face.LoopStart + k]];
                         middle += corner / face.LoopCount;
-                        float atCorner = RayError(collider, corner, (corner - go.transform.localPosition).normalized);
-                        // Unity trims a few very sharp tips. Measured over 28,000 pieces: about 5 pieces by more
-                        // than 1 cm, the worst by 2.4 cm.
-                        if (atCorner > 3e-2f) Assert.Fail($"{go.name}: collider is {atCorner} m off at a corner");
+                        float atCorner = RayError(collider, corner, (corner - go.transform.localPosition).normalized, out float gap);
+                        // Unity trims corners a little (measured: 1.6 mm at most). Along a very sharp tip that looks like
+                        // more: measured up to 4.4 cm, for a real gap of 0.7 mm.
+                        worstGap = math.max(worstGap, gap);
+                        if (gap > 2e-3f) Assert.Fail($"{go.name}: collider surface is {gap} m from a corner");
+                        if (atCorner > 5e-2f) Assert.Fail($"{go.name}: collider is {atCorner} m off at a corner");
                         pieceWorst = math.max(pieceWorst, atCorner);
                         worstCorner = math.max(worstCorner, atCorner);
                         // Small pieces are drawn 2% smaller around the object's position, leftovers at full size.
@@ -216,7 +220,7 @@ namespace Unascended.Tests
                 Assert.AreEqual(anyOutside ? 2 : 1, materials.Length, go.name);
                 if (anyOutside) Assert.AreSame(outside, materials[0], go.name);
             }
-            TestContext.WriteLine($"{live.Count} pieces, worst corner {worstCorner * 1000f:0.0} mm, " +
+            TestContext.WriteLine($"{live.Count} pieces, worst corner {worstCorner * 1000f:0.0} mm (real gap {worstGap * 1000f:0.00} mm), " +
                                   $"{trimmed} pieces over 10 mm, worst face {worstFace * 1000f:0.000} mm");
             Assert.That(fullSize, Is.InRange(1, live.Count - 1), "Both sizes were checked");
             Assert.LessOrEqual(trimmed, 4, "Pieces with a corner trimmed by more than 1 cm");
@@ -237,25 +241,85 @@ namespace Unascended.Tests
             return 2f * math.length(area) / outline;
         }
 
-        /// <summary>How far from a point the collider is met by a ray coming from 1 m further out.</summary>
-        private static float RayError(Collider collider, Vector3 point, Vector3 outward)
+        /// <summary>
+        /// How far from a point the collider is met by a ray coming from 1 m further out, and the gap between the
+        /// point and the surface that was met.
+        /// </summary>
+        private static float RayError(Collider collider, Vector3 point, Vector3 outward, out float gap)
         {
             bool met = collider.Raycast(new Ray(point + outward, -outward), out RaycastHit hit, 5f);
+            gap = met ? math.abs(Vector3.Dot(hit.normal, point - hit.point)) : float.MaxValue;
             return met ? math.abs(hit.distance - 1f) : float.MaxValue;
         }
 
         [Test]
-        public void HittingAPieceIsRecordedButBreaksNothing()
+        public void HittingAPieceBreaksItAgain()
         {
             Apply(Shoot(Front, Vector3.left), 1, out HitRecord first, out BreakResult broke);
+            GameObject old = Shoot(Front, Vector3.left).collider.gameObject;
+            Mesh drawn = old.GetComponent<MeshFilter>().sharedMesh, exact = old.GetComponent<MeshCollider>().sharedMesh;
             Assert.IsTrue(Apply(Shoot(Front, Vector3.left), 4, out HitRecord second, out BreakResult result));
 
             Assert.AreEqual(1, second.Number);
             Assert.That(second.SlabId, Is.InRange(180, 179 + broke.PieceCount), "A piece, not the old slab");
             Assert.AreNotEqual(first.SlabId, second.SlabId);
-            Assert.AreEqual(0, result.PieceCount);
-            Assert.AreEqual(broke.ChunksNow, tower.Live.Count);
-            Assert.AreEqual(broke.ChunksNow, spawner.TowerRoot.childCount);
+            Assert.Greater(result.PieceCount, 1);
+            Assert.Less(tower.Live.IndexOf(second.SlabId), 0, "The piece broke");
+            Assert.AreEqual(broke.ChunksNow - result.BrokenCount + result.PieceCount, tower.Live.Count);
+            Assert.IsTrue(old == null && drawn == null && exact == null, "Its object and both meshes are freed");
+            AssertObjectsMatchTheList();
+            Assert.AreEqual(2 * PiecesNow(), PieceMeshCount());
+        }
+
+        [Test]
+        public void ManyHitsOnOneSpotEndInPiecesTooSmallToBreak()
+        {
+            int hits = 0;
+            BreakResult result;
+            do
+            {
+                Apply(Shoot(Front, Vector3.left), 1, out _, out result);
+                AssertObjectsMatchTheList();
+                Assert.Less(++hits, 200);
+            }
+            while (result.PieceCount > 0);
+            TestContext.WriteLine($"Nothing within 0.4 m breaks any more after {hits - 1} tier 1 hits, {tower.Live.Count} chunks");
+            BreakResult last = tower.LastBreak;
+            Assert.Greater(last.PieceCount, 0, "A hit that breaks nothing does not wipe the readout");
+            int recorded = log.Hits.Count;
+            Assert.IsTrue(Apply(Shoot(Front, Vector3.left), 1, out _, out result), "Still recorded");
+            Assert.AreEqual(recorded + 1, log.Hits.Count);
+            Assert.AreEqual(2 * PiecesNow(), PieceMeshCount(), "No meshes left behind");
+        }
+
+        [Test]
+        public void PiecesThatBreakBeforeTheyHaveObjectsAreStillShownRight()
+        {
+            // Four strong hits with no time in between to make objects. Shots must always find the wall.
+            for (int n = 0; n < 4; n++)
+            {
+                RaycastHit hit = Shoot(Front + new Vector3(0f, 0.7f * n, 0.1f * n), Vector3.left);
+                Assert.AreEqual(7f, hit.distance, 1e-3f, $"Hit {n}");
+                Assert.IsTrue(DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), 1f, 4, hit.point,
+                    Vector3.left, out HitRecord record, out BreakResult result));
+                Assert.Greater(result.PieceCount, 0, $"Hit {n}");
+                for (float y = 3.1f; y < 9f; y += 0.4f)
+                    Assert.AreEqual(7f, Shoot(new Vector3(10f, y, 0.25f), Vector3.left).distance, 1e-3f, $"No gap at height {y}");
+            }
+            Assert.Greater(tower.WaitingCount, 0);
+            float3[] corners = Corners(tower.Live);
+            tower.FinishBuilding();
+            CollectionAssert.AreEqual(corners, Corners(tower.Live));
+            AssertObjectsMatchTheList();
+            Assert.AreEqual(2 * PiecesNow(), PieceMeshCount());
+            TestContext.WriteLine(BaselineCaster.DescribeLastBreak(tower.LastBreak));
+        }
+
+        private int PiecesNow()
+        {
+            int count = 0;
+            for (int i = 0; i < tower.Live.Count; i++) if (tower.Live[i].Level != ChunkLevel.Slab) count++;
+            return count;
         }
 
         [TestCase(3, false, 2, 0)]   // too weak
@@ -317,12 +381,21 @@ namespace Unascended.Tests
 
             Apply(a, 1, out _, out _);
             Assert.IsTrue(DestructibleStructure.ApplyHit(log, slab, 1f, 1, b.point, Vector3.left,
-                out HitRecord second, out BreakResult result));
+                out HitRecord second, out _));
+            tower.FinishBuilding();
+            float3[] corners = Corners(tower.Live);
 
-            // The same shot a frame later must name the same piece.
-            int later = Shoot(Front + Vector3.up * 0.3f, Vector3.left).collider.GetComponent<ImpactTarget>().SlabId;
-            Assert.AreEqual(later, second.SlabId);
-            Assert.AreEqual(0, result.PieceCount);
+            // The same shots, but the second a frame later, must hit the same piece and break the same way.
+            spawner.Spawn();
+            tower = spawner.Structure;
+            log = new HitLog(12345u);
+            Apply(Shoot(Front, Vector3.left), 1, out _, out _);
+            Apply(Shoot(Front + Vector3.up * 0.3f, Vector3.left), 1, out HitRecord later, out _);
+            Assert.AreEqual(later.SlabId, second.SlabId);
+            // Within 1 mm: the two shots meet colliders with different meshes, so they land a rounding error apart.
+            float3[] expected = Corners(tower.Live);
+            Assert.AreEqual(expected.Length, corners.Length);
+            for (int i = 0; i < corners.Length; i++) Assert.Less(math.distance(expected[i], corners[i]), 1e-3f, $"Corner {i}");
         }
 
         [Test]
@@ -395,7 +468,7 @@ namespace Unascended.Tests
             Assert.IsTrue(DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), 1f, 4, hit.point,
                 Vector3.left, out HitRecord record, out BreakResult result));
             int waiting = tower.WaitingCount;
-            Assert.AreEqual(result.SlabCount - 1, waiting, "Only the slab that was hit is swapped at once");
+            Assert.AreEqual(result.BrokenCount - 1, waiting, "Only the slab that was hit is swapped at once");
             Assert.IsNull(tower.ObjectFor(record.SlabId));
             float3[] corners = Corners(tower.Live);
 
@@ -510,11 +583,11 @@ namespace Unascended.Tests
         {
             Assert.AreEqual("Last break: none yet\n", BaselineCaster.DescribeLastBreak(default));
             var b = new BreakResult
-                { PieceCount = 133, SlabCount = 17, ChunksNow = 296, Milliseconds = 24.12, Frames = 4, LongestFrame = 8.34 };
-            Assert.AreEqual("Last break: 133 pieces from 17 slabs   (296 in tower)\n   24.1 ms over 4 frames, longest 8.3 ms",
+                { PieceCount = 133, BrokenCount = 17, ChunksNow = 296, Milliseconds = 24.12, Frames = 4, LongestFrame = 8.34 };
+            Assert.AreEqual("Last break: 133 pieces from 17 chunks   (296 in tower)\n   24.1 ms over 4 frames, longest 8.3 ms",
                 BaselineCaster.DescribeLastBreak(b));
-            b.SlabCount = b.Frames = 1;
-            StringAssert.Contains("from 1 slab ", BaselineCaster.DescribeLastBreak(b));
+            b.BrokenCount = b.Frames = 1;
+            StringAssert.Contains("from 1 chunk ", BaselineCaster.DescribeLastBreak(b));
             StringAssert.Contains("over 1 frame,", BaselineCaster.DescribeLastBreak(b));
         }
     }

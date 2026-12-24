@@ -19,5 +19,8 @@ namespace Unascended.Destruction
 
         public int MaxLivePhysicsChunks => maxLivePhysicsChunks;
         public float MinChunkSize => minChunkSize;
+
+        /// <summary>Pieces smaller than this stop breaking: twice the minimum (owner decision 2026-12-23).</summary>
+        public float SmallestToBreak => 2f * minChunkSize;
     }
 }

@@ -289,7 +289,7 @@ namespace Unascended.Magic
         }
 
         /// <summary>
-        /// The readout's two break lines: "Last break: 14 pieces from 2 slabs   (192 in tower)", then the time
+        /// The readout's two break lines: "Last break: 14 pieces from 2 chunks   (192 in tower)", then the time
         /// it took. "Last break: none yet" and a blank line before the first.
         /// </summary>
         public static string DescribeLastBreak(BreakResult b)
@@ -297,8 +297,8 @@ namespace Unascended.Magic
             return b.PieceCount == 0
                 ? "Last break: none yet\n"
                 : string.Format(CultureInfo.InvariantCulture,
-                    "Last break: {0} pieces from {1} slab{2}   ({3} in tower)\n   {4:0.0} ms over {5} frame{6}, longest {7:0.0} ms",
-                    b.PieceCount, b.SlabCount, b.SlabCount == 1 ? "" : "s", b.ChunksNow,
+                    "Last break: {0} pieces from {1} chunk{2}   ({3} in tower)\n   {4:0.0} ms over {5} frame{6}, longest {7:0.0} ms",
+                    b.PieceCount, b.BrokenCount, b.BrokenCount == 1 ? "" : "s", b.ChunksNow,
                     b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame);
         }
 

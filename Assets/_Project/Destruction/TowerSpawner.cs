@@ -48,6 +48,9 @@ namespace Unascended.Destruction
         [Tooltip("How much hits break, by strength (Data/Fracture/BaselineFracture).")]
         [SerializeField] private FractureData fracture;
 
+        [Tooltip("Limits, such as the size at which pieces stop breaking (Data/Budgets/BaselineBudgets).")]
+        [SerializeField] private DestructionBudgets budgets;
+
         private readonly List<Mesh> spawnedMeshes = new List<Mesh>();
 
         /// <summary>Parent object of all slab objects, or null before spawning.</summary>
@@ -83,6 +86,7 @@ namespace Unascended.Destruction
             if (floorMaterial == null) Debug.LogWarning("TowerSpawner: no floor material set. The floor will draw pink.", this);
 
             if (fracture == null) Debug.LogWarning("TowerSpawner: no fracture data set. Hits will break nothing.", this);
+            if (budgets == null) Debug.LogWarning("TowerSpawner: no budgets set. Hits will break nothing.", this);
 
             SpawnTower();
             SpawnFloor();
@@ -127,7 +131,7 @@ namespace Unascended.Destruction
                 TowerRoot = root.transform;
                 TowerRoot.SetParent(transform, false);
                 Structure = root.AddComponent<DestructibleStructure>();
-                Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture);
+                Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture, budgets);
 
                 for (int i = 0; i < chunks.Length; i++)
                 {

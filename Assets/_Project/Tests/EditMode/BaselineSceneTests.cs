@@ -71,6 +71,8 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(InteriorMaterialPath)), "Interior Material");
             Assert.That(so.FindProperty("fracture").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<FractureData>(FracturePath)), "Fracture");
+            Assert.That(so.FindProperty("budgets").objectReferenceValue, Is.SameAs(
+                AssetDatabase.LoadAssetAtPath<DestructionBudgets>("Assets/_Project/Data/Budgets/BaselineBudgets.asset")), "Budgets");
             Assert.That(so.FindProperty("floorSize").vector2Value, Is.EqualTo(new Vector2(40f, 40f)), "Floor Size");
             Assert.That(so.FindProperty("floorThickness").floatValue, Is.EqualTo(1f), "Floor Thickness");
         }

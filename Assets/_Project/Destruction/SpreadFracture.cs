@@ -141,7 +141,7 @@ namespace Unascended.Destruction
             for (int attempt = 0; attempt < MostTriesPerPoint && landed < TriesPerPoint; attempt++)
             {
                 double3 p = SlideTowardHit(stone.Anywhere(ref random), hit, reach, ref random);
-                if (!InAny(shapes, p)) continue;
+                if (!stone.Holds(shapes, p)) continue;
                 landed++;
 
                 // Gap to the other points, compared with the distance from the hit: points close to the hit
@@ -202,17 +202,22 @@ namespace Unascended.Destruction
             return a + along * math.saturate((root - half) / squared);
         }
 
-        private static bool InAny(in ConvexPieces shapes, double3 p)
+        /// <summary>True when a point is in a shape. Stops at the first face it is in front of.</summary>
+        private static bool Holds(in ConvexPieces shapes, int shape, double3 point)
         {
-            for (int s = 0; s < shapes.Count; s++)
-                if (Outside(shapes, s, p) <= SeamTolerance) return true;
-            return false;
+            ConvexPiece info = shapes.Pieces[shape];
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = shapes.Faces[info.FaceStart + f];
+                if (math.dot((double3)face.Normal, point - Corner(shapes, info, face, 0)) > SeamTolerance) return false;
+            }
+            return true;
         }
 
         private static bool HoldsAny(in ConvexPieces shapes, int shape, NativeList<double3> points, int count)
         {
             for (int i = 0; i < count; i++)
-                if (Outside(shapes, shape, points[i]) <= SeamTolerance) return true;
+                if (Holds(shapes, shape, points[i])) return true;
             return false;
         }
 
@@ -232,20 +237,31 @@ namespace Unascended.Destruction
             private NativeList<double3x4> solids;
             private NativeList<double> volumeUpTo;
             private NativeList<int> firstSolid;   // of each shape, plus one entry for the end
+            private NativeList<double3x2> boxes;  // lowest and highest corner around each shape
 
             public Sampler(in ConvexPieces shapes, Allocator allocator)
             {
                 solids = new NativeList<double3x4>(256, allocator);
                 volumeUpTo = new NativeList<double>(256, allocator);
                 firstSolid = new NativeList<int>(shapes.Count + 1, allocator);
+                boxes = new NativeList<double3x2>(shapes.Count, allocator);
                 double total = 0.0;
                 for (int s = 0; s < shapes.Count; s++)
                 {
                     firstSolid.Add(solids.Length);
                     ConvexPiece info = shapes.Pieces[s];
                     double3 centre = double3.zero;
-                    for (int c = 0; c < info.CornerCount; c++) centre += shapes.Corners[info.CornerStart + c];
+                    double3 lo = double.MaxValue, hi = double.MinValue;
+                    for (int c = 0; c < info.CornerCount; c++)
+                    {
+                        double3 corner = shapes.Corners[info.CornerStart + c];
+                        centre += corner;
+                        lo = math.min(lo, corner);
+                        hi = math.max(hi, corner);
+                    }
                     centre /= info.CornerCount;
+                    // A little bigger than the shape, so the quick check never rules out what the full one allows.
+                    boxes.Add(new double3x2(lo - 1e-4, hi + 1e-4));
                     for (int f = 0; f < info.FaceCount; f++)
                     {
                         ConvexFace face = shapes.Faces[info.FaceStart + f];
@@ -267,6 +283,18 @@ namespace Unascended.Destruction
                 solids.Dispose();
                 volumeUpTo.Dispose();
                 firstSolid.Dispose();
+                boxes.Dispose();
+            }
+
+            /// <summary>True when a point is in any of the shapes. The boxes rule out most shapes quickly.</summary>
+            public bool Holds(in ConvexPieces shapes, double3 p)
+            {
+                for (int s = 0; s < boxes.Length; s++)
+                {
+                    if (math.any(p < boxes[s].c0) || math.any(p > boxes[s].c1)) continue;
+                    if (SpreadFracture.Holds(shapes, s, p)) return true;
+                }
+                return false;
             }
 
             public double3 Anywhere(ref HitRandom random) => Pick(0, solids.Length, ref random);
@@ -319,7 +347,7 @@ namespace Unascended.Destruction
                         insideIndex.Clear();
                         for (int i = 0; i < points.Length; i++)
                         {
-                            if (Outside(shapes, s, points[i]) > SeamTolerance) continue;
+                            if (!Holds(shapes, s, points[i])) continue;
                             inside.Add(points[i]);
                             insideIndex.Add(i);
                         }
