@@ -153,6 +153,7 @@ namespace Unascended.Tests
         [Test]
         public void CuttingABodyAllAroundSplitsItInTwo()
         {
+            tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             Rigidbody top = MovedTop();
             double volume = FallenVolume();
             float whole = top.mass;
@@ -175,6 +176,7 @@ namespace Unascended.Tests
         [Test]
         public void HitsWhileItFallsAndWhilePiecesWaitForTheirObjects()
         {
+            tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             Cut(60, out _);
             float3[] standing = CornersOf(tower.Live);
             double volume = FallenVolume();
@@ -202,6 +204,7 @@ namespace Unascended.Tests
         [Test]
         public void TheRecordsAloneGiveTheSameChunksWhateverThePhysicsDid()
         {
+            tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             Cut(60, out _);
             for (int n = 0; n < 8; n++)
             {

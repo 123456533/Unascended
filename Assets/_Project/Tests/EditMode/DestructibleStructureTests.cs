@@ -175,6 +175,7 @@ namespace Unascended.Tests
         [Test]
         public void EveryPieceHasItsNumberMaterialsAndExactCollider([Values(1, 2, 3, 4)] int tier)
         {
+            tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             // Hits slab after slab at one of its corners, from the top down so the rest stays up. The shapes of what falls
             // are still in the lists where they were. Nothing moves: physics does not run in Edit mode.
             LiveChunks live = tower.Live;

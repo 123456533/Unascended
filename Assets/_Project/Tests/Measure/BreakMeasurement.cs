@@ -57,7 +57,7 @@ namespace Unascended.Tests
             ("Break.1 Reach", 1e6), ("Break.2 Scatter", 1e6), ("Break.3 Cut", 1e6), ("Break.4 Turn", 1e6),
             ("Break.5 CutAgain", 1e6), ("Break.6 Join", 1e6), ("Break.7 List", 1e6), ("Break.8 Objects", 1e6),
             ("Break.9 Fall", 1e6), ("Break.10 LetGo", 1e6), ("Break.11 Evaporate", 1e6), ("Break.12 Wide cracks", 1e6),
-            ("Break.13 Shove", 1e6), ("Break.14 Tend", 1e6), ("Break.15 Particles", 1e6),
+            ("Break.13 Shove", 1e6), ("Break.14 Tend", 1e6), ("Break.15 Particles", 1e6), ("Break.16 MakeRoom", 1e6),
             ("FixedUpdate.PhysicsFixedUpdate", 1e6), ("Physics.Simulate", 1e6), ("Update.ScriptRunBehaviourUpdate", 1e6),
         };
 

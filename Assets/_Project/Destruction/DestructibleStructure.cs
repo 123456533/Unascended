@@ -70,6 +70,9 @@ namespace Unascended.Destruction
     /// their objects. Then what no longer holds together goes on as separate bodies, each with the speed it had as
     /// part of the whole. Bodies that went over the edge of the floor are removed.
     ///
+    /// There are never more bodies than <see cref="MostBodies"/> (Step 5 slice 5b). All bodies are made in one place,
+    /// <see cref="LetGo"/>, which makes room first (<see cref="DebrisCap"/>). This only touches what fell, never what stands.
+    ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
     /// turn a broken chunk keeps its old object, which has exactly the outline of its pieces together, so
@@ -102,7 +105,8 @@ namespace Unascended.Destruction
             public LandingSensor Sensor;   // on the same object
             public FallenBody Source;      // until then: the body it splits off from, or null for the structure
             public Vector3 Centre;         // where the Rigidbody's origin is among the shapes in the chunk list
-            public bool Gone;              // everything it was made of is in other bodies now
+            public bool Gone;              // everything it was made of is in other bodies now, or was removed
+            public float Mass;             // kilograms, worked out when it is let go or splits
             public readonly List<int> Chunks = new List<int>();
 
             // How it moved just before it split, in world coordinates.
@@ -132,6 +136,8 @@ namespace Unascended.Destruction
         private readonly List<Rigidbody> looseBodies = new List<Rigidbody>();
         private readonly List<Blow> blows = new List<Blow>();
         private readonly List<Rigidbody> shoved = new List<Rigidbody>();   // working space
+        private readonly List<CapCandidate> candidates = new List<CapCandidate>();   // working space
+        private readonly List<int> tooMany = new List<int>();   // working space
         private PhysicsMaterial slippery;
 
         // A loose piece that is still slippery.
@@ -180,6 +186,7 @@ namespace Unascended.Destruction
             this.material = material;
             this.fracture = fracture;
             this.budgets = budgets;
+            MostBodies = budgets != null ? budgets.MaxLivePhysicsChunks : 0;
             fallIds = new NativeList<int>(256, Allocator.Persistent);
             fallGroups = new NativeList<int2>(64, Allocator.Persistent);
             if (material != null)
@@ -263,10 +270,13 @@ namespace Unascended.Destruction
             return count;
         }
 
-        /// <summary>The most bodies there should be at once, from the budgets file. 0 without one. Not enforced yet (slice 5b).</summary>
-        public int MostBodies => budgets != null ? budgets.MaxLivePhysicsChunks : 0;
+        /// <summary>
+        /// The most bodies there can be at once, from the budgets file. 0 without one. Tests set their own; a change counts
+        /// from the next time bodies are made.
+        /// </summary>
+        public int MostBodies { get; set; }
 
-        /// <summary>How many bodies all landings so far added by breaking bodies into more. For measuring.</summary>
+        /// <summary>How many bodies all landings so far added by breaking bodies into more, before the cap. For measuring.</summary>
         public int BodiesFromLandings { get; private set; }
 
         /// <summary>The scene object of a chunk, standing or fallen, or null if it does not exist or has none yet.</summary>
@@ -459,7 +469,7 @@ namespace Unascended.Destruction
             return volume;
         }
 
-        private static readonly Collider[] around = new Collider[64];
+        private static readonly Collider[] around = new Collider[256];
 
         /// <summary>Wakes bodies that lie on a chunk which is about to go. Unity lets still bodies sleep, and they would hang in the air.</summary>
         private static void WakeWhatRestsOn(GameObject chunk)
@@ -518,14 +528,49 @@ namespace Unascended.Destruction
                 break;
             }
             if (lost == null) return;
-            foreach (int id in lost.Chunks) RemoveObject(id);
-            var ids = new NativeArray<int>(lost.Chunks.Count, Allocator.Temp);
-            for (int i = 0; i < ids.Length; i++) ids[i] = lost.Chunks[i];
+            RemoveBody(lost);
+        }
+
+        /// <summary>
+        /// Removes something that fell for good: its chunks, their objects and meshes, and its Rigidbody if it has one yet. A
+        /// landing it was waiting to carry out is dropped with it.
+        /// </summary>
+        private void RemoveBody(FallenBody body)
+        {
+            foreach (int id in body.Chunks) RemoveObject(id);
+            var ids = new NativeArray<int>(body.Chunks.Count, Allocator.Temp);
+            for (int i = 0; i < ids.Length; i++) ids[i] = body.Chunks[i];
             Fallen.Remove(ids);
             ids.Dispose();
-            fallenBodies.Remove(lost.Number);
-            ForgetLoose(lost.Rb);
-            RemoveRigidbody(lost);
+            fallenBodies.Remove(body.Number);
+            if (body.Rb == null)
+            {
+                falling.Remove(body);
+                return;
+            }
+            ForgetLoose(body.Rb);
+            // What just split off still needs its old body, for its place and speed. LetGo removes that at the end.
+            if (splitting.Contains(body)) body.Gone = true;
+            else RemoveRigidbody(body);
+        }
+
+        /// <summary>
+        /// Removes debris until everything that is about to become a body fits under the cap (Step 5 slice 5b). When one
+        /// break makes too many, some of its own pieces go here before they ever become bodies.
+        /// </summary>
+        private void MakeRoom()
+        {
+            // Everything that fell is in this list, with or without a Rigidbody. Emptied old bodies are not: they have no colliders.
+            if (fallenBodies.Count <= MostBodies) return;
+            using var timing = BreakMarkers.MakeRoom.Auto();
+            candidates.Clear();
+            foreach (KeyValuePair<int, FallenBody> b in fallenBodies)
+                candidates.Add(new CapCandidate(b.Key, b.Value.Mass / material.Density, b.Value.Rb == null));
+            DebrisCap.Choose(candidates, MostBodies, budgets.RemoveLastVolume, tooMany);
+            // First wake what rests on them, while they are all still there to be found.
+            foreach (int number in tooMany)
+                foreach (int id in fallenBodies[number].Chunks) WakeWhatRestsOn(objects[id]);
+            foreach (int number in tooMany) RemoveBody(fallenBodies[number]);
         }
 
         /// <summary>Stops treating a body as a loose piece, because it broke or is removed.</summary>
@@ -780,7 +825,10 @@ namespace Unascended.Destruction
                 body.Velocity = body.Rb.linearVelocity;
                 body.Turning = body.Rb.angularVelocity;
                 body.BalancePoint = body.Rb.worldCenterOfMass;
+                body.Mass = MassOf(body);
             }
+            foreach (FallenBody body in falling) body.Mass = MassOf(body);
+            MakeRoom();
 
             foreach (FallenBody body in falling)
             {
@@ -808,7 +856,7 @@ namespace Unascended.Destruction
                 // Unity works out the balance point from the colliders.
                 body.Centre = centre;
                 body.Rb = go.AddComponent<Rigidbody>();
-                body.Rb.mass = MassOf(body);
+                body.Rb.mass = body.Mass;
                 body.Rb.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
                 bodies.Add(body.Rb);
                 AddSensor(body);
@@ -832,7 +880,7 @@ namespace Unascended.Destruction
                     RemoveRigidbody(body);
                     continue;
                 }
-                body.Rb.mass = MassOf(body);
+                body.Rb.mass = body.Mass;
                 StartPause(body);
                 MoveOn(body, body);
                 body.Rb.WakeUp();

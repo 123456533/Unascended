@@ -129,6 +129,7 @@ namespace Unascended.Tests
         [Test]
         public void RecordsWithDissolvingGiveTheSameChunks()
         {
+            tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             HitFront(new Evaporation(1f, 0.6f), out _);   // the wall, before it falls
             tower.FinishBuilding();
             Cut(60, out _);

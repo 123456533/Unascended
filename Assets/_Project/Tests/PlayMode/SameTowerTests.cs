@@ -16,6 +16,7 @@ namespace Unascended.Tests
     /// The same hits leave the same standing chunks at any frame rate, through a whole collapse in the real scene with
     /// landings and dissolving pieces (Step 4 slice 4f). What falls differs a little each time, because Unity's physics
     /// is not exactly repeatable: that must never show in what stands. EditMode tests check single hits this way.
+    /// Nor may the cap on bodies show there (Step 5 slice 5b), so it also runs with a cap of only 10.
     /// </summary>
     public class SameTowerTests
     {
@@ -26,23 +27,46 @@ namespace Unascended.Tests
             public int[] Ids;
             public float3[] Corners;
             public int BeforeCut, Landings, Dissolved;
+            public BodyCounter Counter;
+        }
+
+        /// <summary>Counts the bodies that are really in the scene, just before every physics step.</summary>
+        private sealed class BodyCounter : MonoBehaviour
+        {
+            public int Steps, Most;
+
+            private void FixedUpdate()
+            {
+                Steps++;
+                Most = Math.Max(Most, FindObjectsByType<Rigidbody>().Length);
+            }
         }
 
         [TearDown]
-        public void TearDown() => Time.captureFramerate = 0;
+        public void TearDown()
+        {
+            Time.captureFramerate = 0;
+            Time.timeScale = 1f;
+        }
 
         [UnityTest, Timeout(300000)]
         public IEnumerator SameHitsLeaveTheSameStandingChunksAtAnyFrameRate()
         {
-            var speeds = new (string name, Func<int, int> perSecond)[]
-                { ("144", _ => 144), ("60", _ => 60), ("15", _ => 15), ("uneven", i => i % 7 == 0 ? 12 : 200) };
+            var speeds = new (string name, Func<int, int> perSecond, int cap)[]
+            {
+                ("144", _ => 144, 300), ("60", _ => 60, 300), ("15", _ => 15, 300), ("uneven", i => i % 7 == 0 ? 12 : 200, 300),
+                ("60, cap 10,", _ => 60, 10), ("uneven, cap 10,", i => i % 7 == 0 ? 12 : 200, 10),
+            };
             Run first = null;
-            foreach ((string name, Func<int, int> perSecond) in speeds)
+            foreach ((string name, Func<int, int> perSecond, int cap) in speeds)
             {
                 var run = new Run();
-                yield return Collapse(perSecond, run);
+                yield return Collapse(perSecond, cap, run);
                 Debug.Log($"{name} frames per second: {run.AfterHit.Count} hits, {run.BeforeCut} chunks before the cut, {run.Ids.Length} stand, " +
-                          $"{run.Landings} landings, {run.Dissolved} dissolved");
+                          $"{run.Landings} landings, {run.Dissolved} dissolved, most bodies {run.Counter.Most} in {run.Counter.Steps} physics steps");
+                Assert.Greater(run.Counter.Steps, 100);
+                Assert.LessOrEqual(run.Counter.Most, cap, $"Never over the cap, {name}");
+                if (cap == 10) Assert.AreEqual(cap, run.Counter.Most, "The cap was reached, or this checks nothing");
                 Assert.Greater(run.Landings, 0, "Something landed hard");
                 Assert.Greater(run.Dissolved, 0);
                 Assert.Greater(run.Ids.Length, 0, "Something still stands to compare");
@@ -54,11 +78,15 @@ namespace Unascended.Tests
         }
 
         /// <summary>Shots at the wall, the base cut, shots at the falling and landed top, and shots at the stump.</summary>
-        private static IEnumerator Collapse(Func<int, int> perSecond, Run run)
+        private static IEnumerator Collapse(Func<int, int> perSecond, int cap, Run run)
         {
+            Time.timeScale = 1f;
             yield return SceneManager.LoadSceneAsync("BaselineTest");
             yield return null;
             DestructibleStructure tower = UnityEngine.Object.FindAnyObjectByType<DestructibleStructure>();
+            Assert.AreEqual(300, tower.MostBodies, "From the budgets file");
+            tower.MostBodies = cap;
+            run.Counter = new GameObject("Body counter").AddComponent<BodyCounter>();
             var spell = Resources.FindObjectsOfTypeAll<IcicleSpellData>().First();
             var cut = new BaseCut(Resources.FindObjectsOfTypeAll<BaselineCasterData>().First());
             var log = new HitLog(7u);
@@ -131,6 +159,15 @@ namespace Unascended.Tests
             run.Ids = Enumerable.Range(0, tower.Live.Count).Select(i => tower.Live[i].Id).ToArray();
             run.Corners = tower.Live.Shapes.Corners.AsArray().ToArray();
             run.Landings = tower.Landings.Count;
+
+            // Nothing of what was removed is left. Stop the physics first, so nothing lands or gets lost any more, and wait
+            // until the last landings are carried out: Unity only cleans up at the end of a frame.
+            Time.timeScale = 0f;
+            for (int still = 0; still < 10; still = tower.IsBuilding ? 0 : still + 1) yield return null;
+            ImpactTarget[] chunks = UnityEngine.Object.FindObjectsByType<ImpactTarget>(FindObjectsInactive.Include).Where(t => !t.IsFloor).ToArray();
+            Assert.AreEqual(tower.Live.Count + tower.Fallen.Count, chunks.Length, "One object for each chunk");
+            Assert.AreEqual(2 * chunks.Count(c => c.name.StartsWith("Piece ")),
+                Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name.StartsWith("Piece ")), "Two meshes for each piece, and no others");
         }
 
         private static uint Fingerprint(LiveChunks live)
