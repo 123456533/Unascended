@@ -509,7 +509,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Evaporation answers from the owner (2026-12-24), all as temporary placeholders, because every spell will be different:
   - Hit directly = within half the icicle's width of the impact. Large chunks that are hit but don't become small pieces stay. The same share at every power.
   - Look: the dissolving pieces break into many smaller particles, and those shrink and fade in 0.4 s. Other spells will look different later: bright beams, for example, will just remove the stone.
-- Slice 4e built (2026-12-24, waiting for the owner's Play check). Differences from the proposed plan, and code choices:
+- Slice 4e built and closed (2026-12-24, the owner did the Play check and reported that it looks great). Differences from the proposed plan, and code choices:
   - The whole look is in the spell's file, not the fracture file, because it differs per spell: `evaporation` 1, `dissolveMaterial`, `dissolveParticles` 30 per piece, `dissolveSeconds` 0.4, `dissolveDrift` 0.5 m/s. Without a dissolve material the pieces are simply gone, which is what a bright beam needs.
   - `DestructibleStructure` only takes the stone away and lists the pieces (`Evaporated`). The spell's side draws them (`DissolveEffect`, one particle system). The hit record stores the share and the radius, so records still give the same chunks.
   - Dissolved pieces take their share of the icicle's force with them. Bodies that rested on something dissolved are woken, so they fall.
@@ -524,9 +524,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4d closed, 4e built, before the owner's Play check)
+## Work stopped here (2026-12-24, slice 4e closed, 4f not started)
 
-Slice 4e (evaporation) is built and committed in two parts: EditMode 613 of 613 and PlayMode 7 of 7 passed. The owner checked 4d in Play mode and it is closed. 4e still waits for its Play check. Next: close 4e, then slice 4f (measure a base cut and landing in a real window, smooth it if a frame passes 33 ms, close Step 4, and ask again about load-bearing failure).
+Slice 4e (evaporation) is built and committed in two parts: EditMode 613 of 613 and PlayMode 7 of 7 passed. The owner checked 4d and 4e in Play mode and both are closed. Next, in a fresh session: slice 4f, nothing of it is built (measure a base cut and landing in a real window, smooth it if a frame passes 33 ms, close Step 4, and ask again about load-bearing failure).
 
 Earlier note (slice 4d built), kept for the record:
 
