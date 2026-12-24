@@ -269,6 +269,57 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void TheDebrisCountFollowsHitsSplitsRemovalsAndANewTower()
+        {
+            void AssertCount(string when)
+            {
+                DebrisCount count = tower.CountDebris();
+                Assert.AreEqual(host.GetComponentsInChildren<Rigidbody>().Length, count.Bodies, when);
+                Assert.AreEqual(tower.Fallen.Count, count.Chunks, when);
+                Assert.AreEqual(tower.Bodies.Count(b => !b.IsSleeping()), count.Moving, when);
+            }
+            Assert.AreEqual(default(DebrisCount), tower.CountDebris(), "Nothing fell yet");
+            Assert.AreEqual(300, tower.MostBodies);
+
+            Rigidbody top = MovedTop();
+            AssertCount("After the cut");
+            DebrisCount before = tower.CountDebris();
+            Assert.Greater(before.Bodies, 1);
+            Assert.Greater(before.Chunks, before.Bodies, "The top is one body with many chunks");
+
+            foreach (Rigidbody body in tower.Bodies) body.Sleep();
+            Assert.AreEqual(0, tower.CountDebris().Moving);
+            Assert.AreEqual(before.Bodies, tower.CountDebris().Bodies, "Resting ones count too");
+            tower.Bodies[0].WakeUp();
+            Assert.AreEqual(1, tower.CountDebris().Moving);
+
+            Assert.IsTrue(HitBody(top, Vector3.zero, Vector3.right, 4, out _, out _, out BreakResult result));
+            tower.FinishBuilding();
+            AssertCount("After a split");
+            Assert.AreEqual(before.Bodies - 1 + result.BodiesNow, tower.CountDebris().Bodies);
+
+            int bodies = tower.CountDebris().Bodies;
+            tower.Bodies[0].transform.position = new Vector3(30f, -25f, 0f);
+            Physics.SyncTransforms();
+            tower.RemoveLostBody();
+            AssertCount("After a removal");
+            Assert.AreEqual(bodies - 1, tower.CountDebris().Bodies);
+            Assert.AreEqual(0, tower.BodiesFromLandings, "All of this came from hits");
+
+            Respawn(1u);
+            Assert.AreEqual(default(DebrisCount), tower.CountDebris(), "A new tower has no debris");
+        }
+
+        [Test]
+        public void ReadoutShowsTheDebris()
+        {
+            var debris = new DebrisCount { Bodies = 128, Moving = 40, Chunks = 210 };
+            Assert.AreEqual("Debris 128 / 300 bodies   (40 moving, 210 chunks)", BaselineCaster.DescribeDebris(debris, 300));
+            Assert.AreEqual("Debris 1 / 300 bodies   (0 moving, 1 chunk)",
+                BaselineCaster.DescribeDebris(new DebrisCount { Bodies = 1, Chunks = 1 }, 300));
+        }
+
+        [Test]
         public void ReadoutTellsHitsOnFallenPiecesApart()
         {
             var b = new BreakResult { PieceCount = 40, BrokenCount = 6, ChunksNow = 296, BodiesNow = 9, Milliseconds = 12.34, Frames = 3, LongestFrame = 7.89 };

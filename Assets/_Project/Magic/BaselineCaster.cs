@@ -341,6 +341,13 @@ namespace Unascended.Magic
                     b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame, b.FallenCount);
         }
 
+        /// <summary>The readout's debris line, e.g. "Debris 128 / 300 bodies   (40 moving, 210 chunks)".</summary>
+        public static string DescribeDebris(DebrisCount debris, int most)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "Debris {0} / {1} bodies   ({2} moving, {3} chunk{4})",
+                debris.Bodies, most, debris.Moving, debris.Chunks, debris.Chunks == 1 ? "" : "s");
+        }
+
         /// <summary>The readout's mastery line, e.g. "Mastery 1.25  (power cap 1.25)".</summary>
         public static string DescribeMastery(float mastery, float cap)
         {

@@ -76,7 +76,9 @@ namespace Unascended.Tests
             Rigidbody body = KnockLoose()[0];
             foreach (Rigidbody other in tower.Bodies) if (other != body) other.isKinematic = true;   // out of the way
             Hold(body, 14f, 14f, height);
+            int bodies = tower.Bodies.Count;
             yield return Steps(math.sqrt(2f * height / 9.81f) + 1f);
+            Assert.AreEqual(bodies + tower.BodiesFromLandings, tower.Bodies.Count, "Every new body came from a landing");
             result.AddRange(tower.Landings);
         }
 

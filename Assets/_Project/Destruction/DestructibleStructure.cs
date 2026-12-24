@@ -41,6 +41,16 @@ namespace Unascended.Destruction
         public double LongestFrame;
     }
 
+    /// <summary>How much debris there is now (Step 5 slice 5a). A body is one object that Unity's physics moves.</summary>
+    public struct DebrisCount
+    {
+        /// <summary>Bodies, resting ones included, and how many of them are moving (Unity has not put them to rest).</summary>
+        public int Bodies, Moving;
+
+        /// <summary>Chunks in all those bodies together. A big group is one body with many chunks.</summary>
+        public int Chunks;
+    }
+
     /// <summary>
     /// A structure that can be broken (Step 3 slices 3b to 3e). Sits on the Tower object, keeps the list
     /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit breaks
@@ -214,6 +224,7 @@ namespace Unascended.Destruction
             blows.Clear();
             slipperyPieces.Clear();
             landings.Clear();
+            BodiesFromLandings = 0;
             anyLanding = false;
             wide = default;
             DestroySafely(slippery);
@@ -243,6 +254,20 @@ namespace Unascended.Destruction
 
         /// <summary>Everything that fell, one body per group. Chunk objects are its children, or the body itself.</summary>
         public IReadOnlyList<Rigidbody> Bodies => bodies;
+
+        /// <summary>Counts the debris now. Allocates nothing.</summary>
+        public DebrisCount CountDebris()
+        {
+            var count = new DebrisCount { Bodies = bodies.Count, Chunks = Fallen != null ? Fallen.Count : 0 };
+            foreach (Rigidbody body in bodies) if (!body.IsSleeping()) count.Moving++;
+            return count;
+        }
+
+        /// <summary>The most bodies there should be at once, from the budgets file. 0 without one. Not enforced yet (slice 5b).</summary>
+        public int MostBodies => budgets != null ? budgets.MaxLivePhysicsChunks : 0;
+
+        /// <summary>How many bodies all landings so far added by breaking bodies into more. For measuring.</summary>
+        public int BodiesFromLandings { get; private set; }
 
         /// <summary>The scene object of a chunk, standing or fallen, or null if it does not exist or has none yet.</summary>
         public GameObject ObjectFor(int chunkId) => objects.TryGetValue(chunkId, out GameObject go) ? go : null;
@@ -722,6 +747,7 @@ namespace Unascended.Destruction
                 falling.Remove(body);
                 if (body.Loose && body.Rb != null) ForgetLoose(body.Rb);
             }
+            if (landingParts > 0) BodiesFromLandings += fallGroups.Length - 1;
             return fallGroups.Length;
         }
 
