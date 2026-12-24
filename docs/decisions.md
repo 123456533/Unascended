@@ -439,6 +439,15 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Seven other settings (distance 0 to 1 m, delay 0 to 2 s) were close; a 2 s delay slid further (1.5 to 2.2 m). The 0.5 m and 0.5 s are tunable.
   - Run once in Play mode by a temporary script (not kept): 5 of 6, 6 of 8, 18 of 27 and 42 of 52 pieces on the ground about 4 s after the shot. After `B` the top dropped 2.1 m in about 2 s, then tipped over and lay on its side by about 8 s. Frame times were not measured in this run.
   - Tests: EditMode 542 to 545.
+- Flying and wedged pieces (owner, 2026-12-24, after the third look: "things seem to be fixed", but separated pieces tend to get stuck and some "unrealistically fly out when hit, especially at larger powers"). The owner took both suggestions:
+  - The standing wall within reach absorbs its share of the icicle's momentum, by weight and distance like the loose pieces. A shot at something that already fell loses nothing to the wall.
+  - No hit makes a piece faster than 6 m/s (`fastestShove`), also when hits add up. Suggested as about 10; 6 measured better.
+  - A loose piece still wedged in its place is tugged sideways at 3 m/s every 0.5 s, at most 8 times (`tugSpeed`, `tugAfterSeconds`, `mostTugs`), each time toward the next of the open sides, starting with back toward the shooter. Wedged = something within 10 cm above it or on both sides; a piece that only lies on a ledge is left alone. Suggested as straight toward the open side after about 1 s; changing sides and tugging sooner freed more.
+  - Measured in simulation (3 seeds, 3 shots each at or beside the last hole, all values in the fracture file):
+    - Still wedged at power 0.2, 0.4, 0.6, 1 and 2: 30, 8, 16, 25, 23 pieces before; 18, 5, 7, 6, 6 now (of 74, 90, 215, 459, 459).
+    - Furthest piece at power 1 and 2: 124 and 453 m before; 19 and 57 m now. The far ones are pieces that go off the edge of the floor, which are not removed until 4b.
+  - Run once in Play mode by a temporary script (not kept): 5 of 6, 21 of 24, 47 of 53 and 38 of 41 pieces on the ground 7 s after the shot, furthest 15 m. After `B` the top dropped 2 m in 1 s, and 7.3 m by 7 s. Worst frame 18 to 22 ms during hits and collapse, without screenshots, but 107 ms at the first shot (for slice 4e).
+  - Tests: EditMode 545 to 552.
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
@@ -447,7 +456,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-24, slice 4a2 built, before the owner's Play check)
 
-Slice 4a2 is built and committed: EditMode 545 of 545 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force, the second to normal friction coming back (entries above). Next: the owner's third Play check. Then ask whether to add a slice for load-bearing failure before 4b.
+Slice 4a2 is built and committed: EditMode 552 of 552 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force, the second to normal friction coming back, the third to a wall that absorbs force, a speed limit and tugs (entries above). Next: the owner's fourth Play check. Then ask whether to add a slice for load-bearing failure before 4b.
 
 Earlier note (slice 4a1 built), kept for the record:
 
