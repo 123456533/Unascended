@@ -62,7 +62,9 @@ namespace Unascended.Tests
             ShootWall(1f, 9f);
             tower.FinishBuilding();
             Time.timeScale = 0f;   // nothing moves from here on, so the numbers can be compared exactly
-            Rigidbody body = tower.Bodies.Where(b => b.GetComponentsInChildren<ImpactTarget>().Length == 1).OrderByDescending(b => b.mass).First();
+            // The heaviest single piece that does not split first.
+            Rigidbody body = tower.Bodies.Where(b => b.GetComponentsInChildren<ImpactTarget>().Length == 1 &&
+                tower.Fallen.SizeOf(tower.Fallen.IndexOf(b.GetComponentInChildren<ImpactTarget>().SlabId)) <= 2f).OrderByDescending(b => b.mass).First();
             // Far from everything, turned, flying and spinning.
             body.transform.SetPositionAndRotation(new Vector3(60f, 20f, 5f), Quaternion.Euler(40f, 110f, -65f));
             Physics.SyncTransforms();
@@ -81,7 +83,8 @@ namespace Unascended.Tests
             tower.FinishBuilding();
             Assert.AreEqual(0, tower.Bodies.Count);
             var system = GameObject.Find("Dissolving debris").GetComponent<ParticleSystem>();
-            Assert.AreEqual(10 * tower.Dissolved.Chunks, system.particleCount, "10 particles for each piece");
+            int large = tower.DebrisSplitting / 4;   // chunks over 2 m, which split in 4 first
+            Assert.AreEqual(10 * (tower.Dissolved.Chunks - large), system.particleCount, "10 particles for each piece");
             var all = new ParticleSystem.Particle[system.particleCount];
             system.GetParticles(all);
             ParticleSystem.Particle[] mine = all.Where(p => Vector3.Distance(p.position, balance) < 10f).ToArray();
@@ -93,8 +96,48 @@ namespace Unascended.Tests
                 Assert.AreEqual(0.5f, drift.magnitude, 1e-3f, "The speed of that spot of the piece, plus the drift");
             }
             Time.timeScale = 1f;
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(0, system.particleCount, "0.4 s are over, also for what split first");
+        }
+
+        [UnityTest]
+        public IEnumerator LargeRemovedChunksSplitBeforeTheyDissolveAndLeaveNothingBehind()
+        {
+            // With a lower limit, in a copy of the data file, because this tower has few chunks over 2 m.
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var spawner = Object.FindAnyObjectByType<TowerSpawner>();
+            FieldInfo data = typeof(TowerSpawner).GetField("fracture", hidden);
+            FractureData copy = Object.Instantiate((FractureData)data.GetValue(spawner));
+            typeof(FractureData).GetField("dissolveWholeSize", hidden).SetValue(copy, 0.5f);
+            data.SetValue(spawner, copy);   // the next test loads the scene again
+            spawner.Spawn();
+            tower = spawner.Structure;
+            int Meshes() => Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name == "Splitting debris");
+
+            tower.MostBodies = 0;
+            ShootWall(1f, 9f);
+            tower.FinishBuilding();
+            int first = tower.DebrisSplitting;
+            Debug.Log($"{tower.Dissolved.Chunks} chunks removed, {first} splitting pieces");
+            Assert.Greater(first, 0);
+            Assert.AreEqual(0, tower.Bodies.Count, "They are no bodies");
+            yield return null;
+            yield return null;
+            Assert.Greater(Meshes(), 0, "Drawn");
+            int most = 0;
+            for (float t = 0f; t < 0.55f; t += Time.deltaTime)
+            {
+                most = Mathf.Max(most, tower.DebrisSplitting);
+                Assert.LessOrEqual(tower.DebrisSplitting, 200);
+                yield return null;
+            }
+            Assert.Greater(most, first, "Some split again");
+            Assert.AreEqual(0, tower.DebrisSplitting, "Three rounds are over");
+            Assert.Greater(tower.DebrisParticles, 0, "Now they are particles");
             yield return new WaitForSeconds(0.5f);
-            Assert.AreEqual(0, system.particleCount, "0.4 s are over");
+            Assert.AreEqual(0, tower.DebrisParticles);
+            Assert.AreEqual(0, Meshes(), "No meshes left");
+            Object.Destroy(copy);
         }
 
         [UnityTest]

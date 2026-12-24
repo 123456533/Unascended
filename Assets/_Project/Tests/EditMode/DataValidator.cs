@@ -274,6 +274,14 @@ namespace Unascended.Tests
             if (float.IsInfinity(look.Seconds)) problems.Add($"{label}: dissolve seconds must be a finite number.");
             CheckAtLeast(look.Drift, "dissolve drift", label, problems);
             if (float.IsInfinity(look.Drift)) problems.Add($"{label}: dissolve drift must be a finite number.");
+            if (look.Split.Rounds == 0) return;
+            if (look.Split.Rounds < 0 || look.Split.Rounds > 5)
+                problems.Add($"{label}: dissolve split rounds is {look.Split.Rounds}, it must be from 0 to 5.");
+            if (look.Split.Pieces < 2) problems.Add($"{label}: dissolve split pieces is {look.Split.Pieces}, it must be at least 2.");
+            if (look.Split.MostPieces < 0) problems.Add($"{label}: most splitting pieces is {look.Split.MostPieces}, it must not be negative.");
+            CheckAbove(look.Split.WholeSize, 0f, "dissolve whole size", label, problems);
+            CheckAbove(look.Split.RoundSeconds, 0f, "dissolve round seconds", label, problems);
+            if (float.IsInfinity(look.Split.RoundSeconds)) problems.Add($"{label}: dissolve round seconds must be a finite number.");
         }
 
         private static void CheckAbove(float value, float limit, string what, string label, List<string> problems)

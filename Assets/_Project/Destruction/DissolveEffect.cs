@@ -25,6 +25,7 @@ namespace Unascended.Destruction
         private readonly GameObject go;
         private readonly Mesh shard;
         private readonly ParticleSystem particles;
+        private readonly DissolveSplitter splitter;   // null when this look never splits anything
         private uint shown;
 
         public DissolveEffect(string name, DissolveLook look, Transform parent)
@@ -62,6 +63,19 @@ namespace Unascended.Destruction
             drawn.alignment = ParticleSystemRenderSpace.World;
             drawn.sharedMaterial = look.Material;
             drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (look.Split.Rounds > 0) splitter = new DissolveSplitter(look.Split, look.Drift, Emit);
+        }
+
+        /// <summary>Large pieces that are still splitting (<see cref="DissolveSplitter"/>).</summary>
+        public int SplittingCount => splitter != null ? splitter.Count : 0;
+
+        /// <summary>Moves on and draws the large pieces that are still splitting. Call once per frame if the look splits any.</summary>
+        public void Tick(float seconds, Material outside, Material interior)
+        {
+            if (splitter == null || splitter.Count == 0) return;
+            using var timing = BreakMarkers.Particles.Auto();
+            splitter.Tick(seconds);
+            splitter.Draw(outside, interior);
         }
 
         /// <summary>Particles drawn now.</summary>
@@ -90,16 +104,24 @@ namespace Unascended.Destruction
             particles.Clear();
         }
 
-        /// <summary>Breaks these pieces into particles.</summary>
+        /// <summary>Breaks these pieces into particles. Large ones split first, if the look says so.</summary>
         /// <param name="pose">Where the pieces' coordinates are in the world.</param>
         /// <param name="motion">How the pieces moved, which the particles go on doing. Leave out for pieces at rest.</param>
         public void Show(in ConvexPieces pieces, Pose pose, DissolveMotion motion = default)
         {
             if (particles == null) return;
             using var timing = BreakMarkers.Particles.Auto();
+            for (int i = 0; i < pieces.Count; i++)
+                if (splitter == null || !splitter.TryAdd(pieces, i, pose, motion)) Emit(pieces, i, 1, pose, motion);
+        }
+
+        private void Emit(ConvexPieces pieces, Pose pose, DissolveMotion motion) => Emit(pieces, 0, pieces.Count, pose, motion);
+
+        private void Emit(in ConvexPieces pieces, int first, int count, Pose pose, DissolveMotion motion)
+        {
             var shape = new ConvexShape(Allocator.Temp);
             var points = new NativeList<double3>(look.Particles, Allocator.Temp);
-            for (int i = 0; i < pieces.Count; i++)
+            for (int i = first; i < first + count; i++)
             {
                 pieces.CopyTo(i, ref shape);
                 // Only for the look, so any seed will do.
@@ -130,6 +152,7 @@ namespace Unascended.Destruction
 
         public void Dispose()
         {
+            splitter?.Dispose();
             DestroySafely(go);
             DestroySafely(shard);
         }

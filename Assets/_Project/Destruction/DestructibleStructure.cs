@@ -311,6 +311,9 @@ namespace Unascended.Destruction
         /// <summary>Particles of removed debris drawn now. For measuring.</summary>
         public int DebrisParticles => dissolving != null ? dissolving.Count : 0;
 
+        /// <summary>Large removed pieces that are still splitting before they dissolve. Only drawn, never bodies.</summary>
+        public int DebrisSplitting => dissolving != null ? dissolving.SplittingCount : 0;
+
         /// <summary>The scene object of a chunk, standing or fallen, or null if it does not exist or has none yet.</summary>
         public GameObject ObjectFor(int chunkId) => objects.TryGetValue(chunkId, out GameObject go) ? go : null;
 
@@ -537,6 +540,7 @@ namespace Unascended.Destruction
         {
             do ContinueBuilding(Time.frameCount);
             while (BreakNextLanding(Time.frameCount));
+            dissolving?.Tick(Time.deltaTime, outsideAndInterior[0], outsideAndInterior[1]);
         }
 
         private void FixedUpdate()
@@ -609,7 +613,7 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// Removes something that fell and draws it as particles (Step 5 slice 5d). They start where the body is now and keep
-        /// its speed.
+        /// its speed. Large chunks split a few times first (<see cref="DissolveSplitter"/>).
         /// </summary>
         private void DissolveBody(FallenBody body)
         {

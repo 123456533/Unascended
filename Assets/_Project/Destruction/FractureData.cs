@@ -126,8 +126,30 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float dissolveDrift = 0.5f;
 
+        [Tooltip("Removed chunks longer than this split into parts before they dissolve, in metres. Smaller ones dissolve right away.")]
+        [Min(0.01f)]
+        [SerializeField] private float dissolveWholeSize = 2f;
+
+        [Tooltip("Parts a large chunk splits into each time.")]
+        [Min(2)]
+        [SerializeField] private int dissolveSplitPieces = 4;
+
+        [Tooltip("How often a large chunk and its parts can split. Then what is left dissolves whatever its size. 0: never.")]
+        [Range(0, 5)]
+        [SerializeField] private int dissolveSplitRounds = 3;
+
+        [Tooltip("Seconds from one split to the next.")]
+        [Min(0.01f)]
+        [SerializeField] private float dissolveRoundSeconds = 0.15f;
+
+        [Tooltip("Most splitting pieces drawn at once. Above that, large chunks dissolve right away.")]
+        [Min(0)]
+        [SerializeField] private int mostSplittingPieces = 200;
+
         /// <summary>How removed debris looks while it dissolves.</summary>
-        public DissolveLook DissolveLook => new DissolveLook(dissolveMaterial, dissolveParticles, dissolveSeconds, dissolveDrift);
+        public DissolveLook DissolveLook => new DissolveLook(dissolveMaterial, dissolveParticles, dissolveSeconds, dissolveDrift,
+            new DissolveSplit(dissolveWholeSize, dissolveSplitPieces, dissolveSplitRounds, dissolveRoundSeconds, mostSplittingPieces));
+
         public int DepthCount => depths.Length;
         public float PieceDrawnScale => pieceDrawnScale;
         public float GrazeDepth => grazeDepth;

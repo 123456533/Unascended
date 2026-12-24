@@ -46,3 +46,8 @@ MonoBehaviour:
   dissolveParticles: 10
   dissolveSeconds: 0.4
   dissolveDrift: 0.5
+  dissolveWholeSize: 2
+  dissolveSplitPieces: 4
+  dissolveSplitRounds: 3
+  dissolveRoundSeconds: 0.15
+  mostSplittingPieces: 200
