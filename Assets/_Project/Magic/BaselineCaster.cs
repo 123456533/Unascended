@@ -27,6 +27,7 @@ namespace Unascended.Magic
     /// Step 3 slice 3b: a slab hit also breaks the slab into pieces (DestructibleStructure), and the
     /// readout shows the last break: how many pieces, how long it took, and the tower's chunk count.
     /// Step 4 slice 4a2: debug key B cuts the tower's base with real tier 4 hits, without icicles (BaseCut).
+    /// Step 5 slice 5a: the readout counts the debris, a few times per second.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -81,6 +82,14 @@ namespace Unascended.Magic
         private InputAction refillAction;
         private InputAction cutBaseAction;
         private BaseCut baseCut;
+
+        /// <summary>Seconds between looks at the debris: the numbers change too fast to read, and new text costs memory.</summary>
+        private const float DebrisLookSeconds = 0.25f;
+
+        private DestructibleStructure structure;
+        private DebrisCount debris;
+        private int mostBodies;
+        private float untilDebrisLook;
 
         private string readout = "";
         private int shownCastPercent = -1;
@@ -193,10 +202,27 @@ namespace Unascended.Magic
             else
                 icicles.HideGrowing();
 
+            changed |= LookAtDebris(Time.unscaledDeltaTime);
+
             // The cast line changes during a cast; rebuild text only when the whole percent changes.
             if (CastPercent(state) != shownCastPercent) changed = true;
 
             if (changed) RefreshReadout();
+        }
+
+        /// <summary>Counts the debris again when it is time. Returns true if the readout must change.</summary>
+        private bool LookAtDebris(float seconds)
+        {
+            untilDebrisLook -= seconds;
+            if (untilDebrisLook > 0f) return false;
+            untilDebrisLook = DebrisLookSeconds;
+            if (structure == null) structure = FindAnyObjectByType<DestructibleStructure>();
+            DebrisCount now = structure != null ? structure.CountDebris() : default;
+            int most = structure != null ? structure.MostBodies : 0;
+            if (most == mostBodies && now.Bodies == debris.Bodies && now.Moving == debris.Moving && now.Chunks == debris.Chunks) return false;
+            debris = now;
+            mostBodies = most;
+            return true;
         }
 
         /// <summary>Marks, records and applies one hit, with the weight and speed of an icicle of this power. Returns true if it was recorded.</summary>
@@ -230,7 +256,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 272f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 298f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -266,7 +292,8 @@ namespace Unascended.Magic
                       DescribeCost(state.CurrentCost, spell.LengthForPower(state.Power)) + "\n" +
                       DescribeCast(shownCastPercent) + "\n" +
                       DescribeLastHit(hits.Hits) + "\n" +
-                      DescribeLastBreak(lastBreak) +
+                      DescribeLastBreak(lastBreak) + "\n" +
+                      DescribeDebris(debris, mostBodies) +
                       "\nScroll: power   [ ]: mastery   R: refill   B: cut base";
         }
 

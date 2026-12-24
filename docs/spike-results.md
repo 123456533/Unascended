@@ -197,3 +197,27 @@ Rubble from high up breaks again when it lands, into about 8 pieces each time. N
 
 - Once or twice per start of Unity, the whole main thread has one frame of 62 to 125 ms while the game's own part is mostly short (2 to 32 ms). It also happens with the untouched tower and with the old code, so it is probably the Editor. Not proven, and a built game was not measured.
 - Not measured: a built game, tiers 1 to 3, a full-size (3840 x 2160) view.
+
+## Step 5: debris cap (2026-12-24, in progress)
+
+### Before the cap (slice 5a)
+
+Measured by `tools/measure-breaks.ps1 -Rapid` in a real Unity window, two runs, power 1.00 (tier 4), Game view 1707 x 768, VSync off. Only the counter is new, nothing is limited yet.
+
+| 15 quick shots at the standing tower | Run 1 | Run 2 |
+|---|---|---|
+| Bodies about 1.5 s after the last shot (limit 300) | 3,255 | 3,598 |
+| Bodies about 2 s later | 3,562 | 3,916 |
+| Most moving at once | 3,047 | 3,396 |
+| Landings that broke something | 402 | 448 |
+| Bodies those landings added | 2,917 | 3,188 |
+| Of those landings, bodies under 1 m³ | 390 | 439 |
+| Average fps while shooting | 131 | 114 |
+| Average fps right after | 37 | 30 |
+| Longest frame while shooting (game's own part) | 39.05 ms | 51.51 ms |
+| Longest frame right after (game's own part) | 40.1 ms | 54.8 ms |
+| Draw calls right after | 27,348 | 29,743 |
+
+- About 89% of the bodies come from landings, and 97 to 98% of those landings are of bodies under 1 m³. So the 1 m³ rule of slice 5c should remove most of the growth.
+- Over 90% of the bodies still counted as moving (not put to rest by Unity) when the shots were over.
+- Run 1 went on to 50 shots (run 2 was under 30 fps, so the script skipped the rest): 5,346 bodies, 17 fps, longest frame 112 ms.

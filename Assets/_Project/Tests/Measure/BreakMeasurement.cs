@@ -316,6 +316,20 @@ namespace Unascended.Tests
             Line($"{shots} rapid shots in {F(seconds)} s: {mine.Count} breaks, average {F((Time.frameCount - frame) / seconds)} fps");
             foreach (BreakResult b in mine) Line("   " + Describe(b));
             DescribeFrames(from, Recorded);
+            DescribeDebris(from, Recorded);
+        }
+
+        /// <summary>How much debris there was, and where it came from (Step 5 slice 5a).</summary>
+        private static void DescribeDebris(int from, int to)
+        {
+            var mine = counts.Where(c => c.row >= from && c.row < to).ToArray();
+            DebrisCount now = tower.CountDebris();
+            LandingRecord[] landings = tower.Landings.ToArray();
+            const float cubicMetre = 2500f;   // kg of stone
+            Line($"   debris: most bodies {(mine.Length > 0 ? mine.Max(c => c.bodies) : 0)}, most moving at once {(mine.Length > 0 ? mine.Max(c => c.moving) : 0)}; " +
+                 $"now {now.Bodies} bodies ({now.Moving} moving, {now.Chunks} chunks), limit {tower.MostBodies}");
+            Line($"   so far {landings.Length} landings broke something and added {tower.BodiesFromLandings} bodies; " +
+                 $"{landings.Count(l => l.Mass < cubicMetre)} of them were of bodies under 1 m3");
         }
 
         /// <summary>Refills flux, then clicks once.</summary>

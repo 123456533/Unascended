@@ -557,6 +557,14 @@ Newest at the bottom. Add the date, the decision and the reason.
     - 5f: measure, warm-up for removal, smooth, close Step 5. Only if a frame passes 33 ms: clear a few still pieces early.
 
 
+- Slice 5a built (2026-12-24), waiting for the owner's Play check: the debris counter. Code choices (not game rules):
+  - The readout has a line like "Debris 128 / 300 bodies   (40 moving, 210 chunks)", counted again four times per second. "Moving" means Unity has not put the body to rest. The limit comes from the budgets file (`maxLivePhysicsChunks`; the name says chunks, but it counts bodies). Nothing is limited yet, so the number passes 300.
+  - `DestructibleStructure.CountDebris`, `MostBodies`, and `BodiesFromLandings` (for measuring).
+  - `tools/measure-breaks.ps1 -Rapid` also prints most bodies, and how many came from landings.
+  - "Before" numbers: `docs/spike-results.md`, "Step 5". 15 quick shots leave 3,562 and 3,916 bodies; about 89% come from landings, nearly all of bodies under 1 m³.
+  - For 5e: over 90% of the bodies still counted as moving when the shots were over, so "lying still" cannot simply mean "Unity put it to rest". Use the speed instead (`lyingStillSpeed` exists).
+  - Tests: EditMode 614 to 616, PlayMode 8 to 9.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
@@ -569,9 +577,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 5 plan approved, slice 5a next)
+## Work stopped here (2026-12-24, slice 5a waiting for the Play check)
 
-The Step 5 plan (debris cap) is approved, see the entry above the Revisit list. Next: slice 5a (counter), and only that, then the owner's Play check. Numbers to beat: "Too many bodies" in `docs/spike-results.md`. After Step 5 comes the draw-call plan, before Step 7.
+Slice 5a (debris counter) is built and committed in two parts: EditMode 616 of 616 and PlayMode 9 of 9 passed. Next: the owner's Play check, then close 5a, then slice 5b (the cap with the simplest rule), nothing of which is built. Plan: entry above the Revisit list. After Step 5 comes the draw-call plan, before Step 7.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 

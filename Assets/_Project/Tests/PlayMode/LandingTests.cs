@@ -120,6 +120,23 @@ namespace Unascended.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheReadoutOnScreenCountsTheDebris()
+        {
+            var caster = Object.FindAnyObjectByType<BaselineCaster>();
+            string Readout() => (string)typeof(BaselineCaster)
+                .GetField("readout", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(caster);
+            yield return new WaitForSecondsRealtime(0.4f);
+            StringAssert.Contains("\nDebris 0 / 300 bodies   (0 moving, 0 chunks)\n", Readout());
+            foreach (Rigidbody body in KnockLoose()) body.isKinematic = true;   // so the numbers stay as they are
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.Greater(tower.Bodies.Count, 20);
+            StringAssert.Contains($"\nDebris {tower.Bodies.Count} / 300 bodies ", Readout());
+            Respawn();
+            yield return new WaitForSecondsRealtime(0.4f);
+            StringAssert.Contains("\nDebris 0 / 300 bodies ", Readout(), "It finds the new tower");
+        }
+
+        [UnityTest]
         public IEnumerator ATurnedBodyBreaksAtTheCornerThatTouches()
         {
             Rigidbody body = KnockLoose()[0];
