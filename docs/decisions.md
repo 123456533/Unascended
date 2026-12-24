@@ -380,12 +380,27 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Big landings: option B, a few large cracks through the whole body. Rejected: chips only (the top stays one big block) and splitting along slab seams (boxy).
 - Doc gaps filled in `destruction.md` (owner's request, 2026-12-23): nothing broken looks boxy, falling pieces included; leftovers count as ordinary pieces; the draw-call risk.
 
+- Slice 4a1 built (2026-12-23): who holds whom, and what falls. Logic and tests only, the scene does not use it yet. Code choices (not game rules):
+  - `Attachments`: a list of chunk pairs that touch over at least `leastHoldingArea` (new value on the material files, 0.05 m²). `Update` drops pairs whose chunks are gone and compares only new chunks with the rest. `FindFalling` lists what the floor does not hold up, one group per connected cluster, ordered by lowest chunk number.
+  - `LiveChunk.Loose`: true for small pieces made by a hit. They hold on to nothing, not even the floor. This is separate from the "still part of the wall" mark, which is only for drawing.
+  - `LiveChunks.Remove` takes fallen chunks out. Their numbers are never reused.
+  - Measured in Edit mode tests, not Play mode: cutting the base with level tier 4 shots at 1.5 m height, taking out what falls after each shot, dropped the top (about 180 chunks, 264 to 270 of 322 m³) as one group after 5 to 16 shots in 5 runs with different seeds. Slowest update and search: 0.8 ms (170 chunks).
+  - To watch in 4a2: those cuts left only 0 to 7 chunks standing, so there is hardly a stump. The debug key may need to aim higher. Shots also fly through holes and hit the far wall, which helps the cut.
+  - Contact check: on a broken tower of 319 chunks, all surfaces minus twice the contacts equal the outside of the untouched tower (675.232 m²), so no contact is missed or counted twice.
+  - Tests: EditMode 499 to 520. Checked by hand with two deliberate bugs together (small pieces never come loose, contact areas measured wrongly): 8 tests failed; restoring the code brought back exactly the version that passed 520 of 520.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: ask the owner after the slice 4a2 Play check, before 4b, whether to add a slice for it.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-23, Step 3 closed)
+## Work stopped here (2026-12-23, slice 4a1 built)
+
+Slice 4a1 (attachments and what falls, logic and tests only) is built and committed: EditMode 520 of 520 passed. Nothing visible changed, so it needs no Play check. Next, in a fresh session: slice 4a2 (cut the base, the top falls as one piece), as in the approved Step 4 plan above. It connects `Attachments` to `DestructibleStructure`. After the owner's 4a2 Play check, ask whether to add a slice for load-bearing failure before 4b (Revisit list).
+
+Not checked: Play mode (the scene does not use the new code), and identical groups on a different computer.
+
+Earlier note (Step 3 closed), kept for the record:
 
 Step 3 (fracture) is done, committed and checked by the owner in Play mode: EditMode 499 of 499 passed. Next, in a fresh session: propose a plan for Step 4 (structural collapse), split into small slices, and wait for the owner's approval before building. Start from the connected-fall rule in `docs/design/destruction.md`; the `PartOfWall` mark must never keep a chunk from falling. After Step 4: the approved draw call plan, before Step 7.
 
