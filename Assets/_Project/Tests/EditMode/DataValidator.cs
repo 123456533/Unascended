@@ -145,6 +145,12 @@ namespace Unascended.Tests
                         problems.Add($"{label}: loose friction is {fracture.LooseFriction}, it must be from 0 to 1.");
                     CheckAtLeast(fracture.GripAfterDistance, "grip after distance", label, problems);
                     CheckAtLeast(fracture.GripAfterSeconds, "grip after seconds", label, problems);
+                    CheckAbove(fracture.FastestShove, 0f, "fastest shove", label, problems);
+                    if (float.IsInfinity(fracture.FastestShove)) problems.Add($"{label}: fastest shove must be a finite number.");
+                    CheckAbove(fracture.TugAfterSeconds, 0f, "tug after seconds", label, problems);
+                    CheckAtLeast(fracture.TugSpeed, "tug speed", label, problems);
+                    if (float.IsInfinity(fracture.TugSpeed)) problems.Add($"{label}: tug speed must be a finite number.");
+                    if (fracture.MostTugs < 0) problems.Add($"{label}: most tugs is {fracture.MostTugs}, it must be 0 or more.");
                     CheckAtLeast(fracture.BlockedWithin, "blocked within", label, problems);
                     if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))

@@ -92,6 +92,9 @@ namespace Unascended.Destruction
             public Rigidbody Body;
             public Vector3 Start;       // where it was let go
             public float SecondsAway;   // since it got far enough from there
+            public float SecondsStuck;  // since it was let go or last tugged, while still close to there
+            public int Tugs;
+            public Vector3 Shot;        // direction of the hit that knocked it loose, zero if that hit had no force
         }
 
         private readonly List<SlipperyPiece> slipperyPieces = new List<SlipperyPiece>();
@@ -288,20 +291,33 @@ namespace Unascended.Destruction
 
         private void Update() => ContinueBuilding(Time.frameCount);
 
-        private void FixedUpdate() => RestoreFriction(Time.fixedDeltaTime);
+        private void FixedUpdate() => TendLoosePieces(Time.fixedDeltaTime);
 
         /// <summary>
         /// Gives loose pieces normal friction again a moment after they got away from where they broke off, so they do not
         /// slide across the ground (owner decision 2026-12-24). Pieces still wedged in place stay slippery. Works on any
-        /// ground. Call once per physics step.
+        /// ground. A piece that stays wedged gets a gentle tug toward an open side now and then, a few times
+        /// (owner decision 2026-12-24). Call once per physics step.
         /// </summary>
-        public void RestoreFriction(float seconds)
+        public void TendLoosePieces(float seconds)
         {
             for (int i = slipperyPieces.Count - 1; i >= 0; i--)
             {
                 SlipperyPiece piece = slipperyPieces[i];
                 float far = fracture.GripAfterDistance;
-                if (piece.SecondsAway <= 0f && (piece.Body.position - piece.Start).sqrMagnitude < far * far) continue;
+                if (piece.SecondsAway <= 0f && (piece.Body.position - piece.Start).sqrMagnitude < far * far)
+                {
+                    if (piece.Tugs >= fracture.MostTugs) continue;
+                    piece.SecondsStuck += seconds;
+                    if (piece.SecondsStuck >= fracture.TugAfterSeconds)
+                    {
+                        piece.SecondsStuck = 0f;
+                        piece.Tugs++;
+                        Tug(piece);
+                    }
+                    slipperyPieces[i] = piece;
+                    continue;
+                }
                 piece.SecondsAway += seconds;
                 slipperyPieces[i] = piece;
                 if (piece.SecondsAway < fracture.GripAfterSeconds) continue;
@@ -309,6 +325,49 @@ namespace Unascended.Destruction
                 slipperyPieces[i] = slipperyPieces[slipperyPieces.Count - 1];
                 slipperyPieces.RemoveAt(slipperyPieces.Count - 1);
             }
+        }
+
+        private void Tug(in SlipperyPiece piece)
+        {
+            if (piece.Shot == Vector3.zero || !IsWedged(piece.Body, piece.Shot)) return;
+            // Eight ways around, starting with back toward the shooter. Each tug takes the next open one, which wiggles it.
+            Vector3 up = Physics.gravity.sqrMagnitude > 0f ? -Physics.gravity.normalized : Vector3.up;
+            int open = 0;
+            for (int i = 0; i < 8; i++) if (!IsBlocked(piece.Body, WayAround(i, piece.Shot, up))) open++;
+            if (open == 0) return;
+            int pick = (piece.Tugs - 1) % open;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 way = WayAround(i, piece.Shot, up);
+                if (IsBlocked(piece.Body, way) || pick-- > 0) continue;
+                piece.Body.linearVelocity = way * fracture.TugSpeed;
+                return;
+            }
+        }
+
+        /// <summary>Way 0 is straight back, then 45 degrees to one side and the other, and so on; way 7 is along the shot.</summary>
+        private static Vector3 WayAround(int i, Vector3 shot, Vector3 up) =>
+            Quaternion.AngleAxis((i % 2 == 0 ? -45f : 45f) * ((i + 1) / 2), up) * -shot;
+
+        /// <summary>True when a piece has something right above it or on both sides. One that only lies on a ledge has not.</summary>
+        private static bool IsWedged(Rigidbody piece, Vector3 shot)
+        {
+            Vector3 up = Physics.gravity.sqrMagnitude > 0f ? -Physics.gravity.normalized : Vector3.up;
+            if (IsTouching(piece, up)) return true;
+            Vector3 side = Vector3.Cross(up, shot).normalized;
+            return side != Vector3.zero && IsTouching(piece, side) && IsTouching(piece, -side);
+        }
+
+        /// <summary>True when anything else is within 10 cm of a piece's edge on this side.</summary>
+        private static bool IsTouching(Rigidbody piece, Vector3 direction)
+        {
+            Vector3 half = piece.GetComponent<Collider>().bounds.extents;
+            float toEdge = math.abs(half.x * direction.x) + math.abs(half.y * direction.y) + math.abs(half.z * direction.z);
+            int count = Physics.RaycastNonAlloc(piece.worldCenterOfMass, direction, behind, toEdge + 0.1f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (behind[i].rigidbody != piece) return true;
+            return false;
         }
 
         /// <summary>
@@ -438,8 +497,9 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Shares the momentum of each hit among the loose pieces within its reach, the nearest the fastest, but none faster
-        /// than the projectile. A piece with something solid close behind it is thrown back toward the shooter instead (owner
+        /// Shares the momentum of each hit among the loose pieces and the standing wall within its reach, the nearest the
+        /// fastest, but none faster than <see cref="FractureData.FastestShove"/>. The wall does not move: its share is
+        /// absorbed (owner decision 2026-12-24). A shot at something that already fell loses nothing to the wall. A piece with something solid close behind it is thrown back toward the shooter instead (owner
         /// decision 2026-12-24). A bigger falling group is shoved only when it was hit itself.
         /// </summary>
         private void ApplyBlows()
@@ -462,15 +522,40 @@ namespace Unascended.Destruction
                     shoved.Add(blow.Hit);
                     sum += blow.Hit.mass * Share(Vector3.Distance(blow.Hit.worldCenterOfMass, blow.Point));
                 }
+                if (blow.Hit == null) sum += WallWithin(blow);
+                for (int i = 0; i < slipperyPieces.Count; i++)
+                {
+                    SlipperyPiece piece = slipperyPieces[i];
+                    if (piece.Shot != Vector3.zero) continue;
+                    piece.Shot = blow.Direction;
+                    slipperyPieces[i] = piece;
+                }
                 foreach (Rigidbody piece in shoved)
                 {
                     float share = Share(Vector3.Distance(piece.worldCenterOfMass, blow.Point));
                     float speed = math.min(blow.Speed, blow.Mass * blow.Speed * share / sum);
-                    bool back = IsBlocked(piece, blow.Direction);
-                    piece.linearVelocity += (back ? -speed : speed) * blow.Direction;
+                    Vector3 way = IsBlocked(piece, blow.Direction) ? -blow.Direction : blow.Direction;
+                    // Several hits in a row do not add up to more than the limit either.
+                    float room = math.max(0f, fracture.FastestShove - Vector3.Dot(piece.linearVelocity, way));
+                    piece.linearVelocity += math.min(speed, room) * way;
                 }
             }
             blows.Clear();
+        }
+
+        /// <summary>Weight of the standing chunks within reach of a hit, each counted less the further its middle is.</summary>
+        private float WallWithin(in Blow blow)
+        {
+            float sum = 0f;
+            for (int i = 0; i < Live.Count; i++)
+            {
+                if (!objects.TryGetValue(Live[i].Id, out GameObject go) || !go.TryGetComponent(out Collider wall)) continue;
+                Bounds bounds = wall.bounds;
+                if (bounds.SqrDistance(blow.Point) > blow.Reach * blow.Reach) continue;
+                if (Vector3.Distance(wall.ClosestPoint(blow.Point), blow.Point) > blow.Reach) continue;
+                sum += (float)Live.VolumeOf(i) * material.Density * Share(Vector3.Distance(bounds.center, blow.Point));
+            }
+            return sum;
         }
 
         /// <summary>How much of a hit's speed a piece gets: 1 at the hit, a quarter 1 m away.</summary>

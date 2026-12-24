@@ -65,6 +65,22 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float gripAfterSeconds = 0.5f;
 
+        [Tooltip("A hit never makes a loose piece faster than this, in metres per second.")]
+        [Min(0f)]
+        [SerializeField] private float fastestShove = 6f;
+
+        [Tooltip("A wedged loose piece that did not get out of the wall is tugged after this many seconds, and again after as many.")]
+        [Min(0.02f)]
+        [SerializeField] private float tugAfterSeconds = 0.5f;
+
+        [Tooltip("Speed of a tug, in metres per second.")]
+        [Min(0f)]
+        [SerializeField] private float tugSpeed = 3f;
+
+        [Tooltip("How often a wedged piece is tugged before it is left where it is.")]
+        [Min(0)]
+        [SerializeField] private int mostTugs = 8;
+
         [Tooltip("A hit throws a loose piece back toward the shooter when something solid is this close behind it, in metres.")]
         [Min(0f)]
         [SerializeField] private float blockedWithin = 1f;
@@ -75,6 +91,10 @@ namespace Unascended.Destruction
         public float BuildMillisecondsPerFrame => buildMillisecondsPerFrame;
         public float LooseFriction => looseFriction;
         public float BlockedWithin => blockedWithin;
+        public float FastestShove => fastestShove;
+        public float TugAfterSeconds => tugAfterSeconds;
+        public float TugSpeed => tugSpeed;
+        public int MostTugs => mostTugs;
         public float GripAfterDistance => gripAfterDistance;
         public float GripAfterSeconds => gripAfterSeconds;
 

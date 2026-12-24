@@ -31,4 +31,8 @@ MonoBehaviour:
   looseFriction: 0.05
   gripAfterDistance: 0.5
   gripAfterSeconds: 0.5
+  fastestShove: 6
+  tugAfterSeconds: 0.5
+  tugSpeed: 3
+  mostTugs: 8
   blockedWithin: 1

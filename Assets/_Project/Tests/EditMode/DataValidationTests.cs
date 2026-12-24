@@ -155,6 +155,10 @@ namespace Unascended.Tests
         [TestCase("looseFriction", 2f, "loose friction is 2")]
         [TestCase("gripAfterDistance", -1f, "grip after distance is -1")]
         [TestCase("gripAfterSeconds", -1f, "grip after seconds is -1")]
+        [TestCase("fastestShove", 0f, "fastest shove is 0")]
+        [TestCase("fastestShove", float.PositiveInfinity, "fastest shove must be a finite")]
+        [TestCase("tugAfterSeconds", 0f, "tug after seconds is 0")]
+        [TestCase("tugSpeed", -1f, "tug speed is -1")]
         [TestCase("blockedWithin", -1f, "blocked within is -1")]
         [TestCase("blockedWithin", float.PositiveInfinity, "blocked within must be a finite")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)

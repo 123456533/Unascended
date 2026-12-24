@@ -80,7 +80,7 @@ namespace Unascended.Tests
         /// <summary>One physics step, as in the game.</summary>
         private void StepPhysics()
         {
-            tower.RestoreFriction(Step);
+            tower.TendLoosePieces(Step);
             Physics.Simulate(Step);
         }
 
@@ -131,9 +131,10 @@ namespace Unascended.Tests
             speeds.Sort();
             TestContext.WriteLine($"Icicle {Icicle.MassForPower(1f):0} kg: {speeds.Count} pieces, {speeds[0].speed:0.0} m/s nearest, {speeds.Last().speed:0.0} m/s furthest");
             for (int i = 1; i < speeds.Count; i++) Assert.LessOrEqual(speeds[i].speed, speeds[i - 1].speed + 1e-3f, "Nearer is faster");
-            Assert.LessOrEqual(speeds[0].speed, 40.001f, "Not faster than the icicle");
+            Assert.LessOrEqual(speeds[0].speed, 6.001f, "Not faster than the limit");
             double icicle = Icicle.MassForPower(1f) * 40.0;
-            Assert.AreEqual(icicle, momentum, icicle * 0.01, "The pieces share the icicle's momentum, no more and no less");
+            Assert.Greater(momentum, icicle * 0.1);
+            Assert.Less(momentum, icicle * 0.9, "The wall absorbs a part");
             Assert.AreEqual(result.FallenCount, seen);
             Assert.AreEqual(0, spawner.TowerRoot.GetComponentsInChildren<Rigidbody>().Length, "What stands does not move");
         }
@@ -175,12 +176,63 @@ namespace Unascended.Tests
             // The first moves 0.6 m, the second 0.4 m, the rest stay. Physics does not run here.
             loose[0].position += Vector3.right * 0.6f;
             loose[1].position += Vector3.right * 0.4f;
-            tower.RestoreFriction(0.3f);
+            tower.TendLoosePieces(0.3f);
             Assert.IsTrue(loose.All(Slippery), "0.3 s is too soon");
-            tower.RestoreFriction(0.3f);
+            tower.TendLoosePieces(0.3f);
             Assert.IsFalse(Slippery(loose[0]), "Far enough for 0.6 s");
-            for (int i = 0; i < 100; i++) tower.RestoreFriction(1f);
+            for (int i = 0; i < 100; i++) tower.TendLoosePieces(1f);
             Assert.IsTrue(loose.Skip(1).All(Slippery), "Still in place, so still slippery");
+        }
+
+        [Test]
+        public void NoPieceGetsFasterThanTheLimitHoweverStrongOrManyTheHits()
+        {
+            for (int shot = 0; shot < 4; shot++)
+            {
+                Hit(Front + 1.5f * shot * Vector3.up, Vector3.left, 4, 3f);   // each at the edge of the last hole
+                tower.FinishBuilding();
+                // Physics does not run here, so the shoves would add up.
+                Assert.LessOrEqual(tower.Bodies.Max(b => b.linearVelocity.magnitude), 6.01f, $"Shot {shot}");
+            }
+        }
+
+        [Test]
+        public void WedgedPiecesAreTuggedOutAFewTimes()
+        {
+            Hit(Front, Vector3.left, 4, 0f);   // power 0: next to no shove, but the shot's direction is known
+            tower.FinishBuilding();
+            Rigidbody[] loose = tower.Bodies.Where(b => b.TryGetComponent(out Collider c) && c.sharedMaterial != null).ToArray();
+            Assert.Greater(loose.Length, 10);
+            // They are packed in the wall as they broke. Physics does not run here.
+            for (int i = 1; i <= 10; i++)
+            {
+                foreach (Rigidbody b in loose) b.linearVelocity = Vector3.zero;
+                tower.TendLoosePieces(0.3f);
+                Assert.IsTrue(loose.All(b => b.linearVelocity == Vector3.zero), "Too soon");
+                tower.TendLoosePieces(0.3f);
+                int tugged = loose.Count(b => b.linearVelocity != Vector3.zero);
+                if (i > 8) Assert.AreEqual(0, tugged, "Left alone after 8 tugs");
+                else Assert.Greater(tugged, loose.Length / 2, $"Tug {i}");
+                foreach (Rigidbody b in loose.Where(b => b.linearVelocity != Vector3.zero))
+                {
+                    Assert.AreEqual(3f, b.linearVelocity.magnitude, 1e-3f, "Gentle");
+                    Assert.AreEqual(0f, b.linearVelocity.y, 1e-3f, "Sideways, never up or down");
+                }
+            }
+        }
+
+        [Test]
+        public void APieceThatOnlyLiesThereIsNotTugged()
+        {
+            Hit(Front, Vector3.left, 4, 0f);
+            tower.FinishBuilding();
+            Rigidbody piece = tower.Bodies.First(b => b.TryGetComponent(out Collider c) && c.sharedMaterial != null);
+            // Take everything else away: nothing above it and nothing beside it, as on a ledge.
+            foreach (Collider c in Object.FindObjectsByType<Collider>())
+                if (c.gameObject != piece.gameObject) c.enabled = false;
+            Physics.SyncTransforms();
+            for (int i = 0; i < 10; i++) tower.TendLoosePieces(0.6f);
+            Assert.Less(piece.linearVelocity.magnitude, 0.1f);
         }
 
         [Test]

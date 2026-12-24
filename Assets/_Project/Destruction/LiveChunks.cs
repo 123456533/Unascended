@@ -359,6 +359,13 @@ namespace Unascended.Destruction
             return -1;
         }
 
+        /// <summary>Volume of a chunk that exists in cubic metres.</summary>
+        public double VolumeOf(int index)
+        {
+            shapes.CopyTo(index, ref shape);
+            return SeamJoiner.Volume(shape);
+        }
+
         /// <summary>Volume of a fallen chunk in cubic metres.</summary>
         public double FallenVolume(int index)
         {
