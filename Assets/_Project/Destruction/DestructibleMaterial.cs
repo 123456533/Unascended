@@ -25,9 +25,14 @@ namespace Unascended.Destruction
         [Min(0.001f)]
         [SerializeField] private float density = 2500f;
 
+        [Tooltip("Energy a falling body takes unharmed when it lands, in joules per cubic metre of the body. 50,000 is a drop of about 2 m for stone.")]
+        [Min(0.001f)]
+        [SerializeField] private float strength = 50000f;
+
         public int HardnessTier => hardnessTier;
         public bool Indestructible => indestructible;
         public float LeastHoldingArea => leastHoldingArea;
         public float Density => density;
+        public float Strength => strength;
     }
 }

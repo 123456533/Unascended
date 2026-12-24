@@ -85,6 +85,15 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float blockedWithin = 1f;
 
+        [Header("Landing")]
+        [Tooltip("Seconds after a break in which landing cannot break the parts again, so they do not shatter in an endless chain.")]
+        [Min(0f)]
+        [SerializeField] private float landingPauseSeconds = 0.25f;
+
+        [Tooltip("Something fallen that moves slower than this counts as ground for what lands on it, in metres per second.")]
+        [Min(0f)]
+        [SerializeField] private float lyingStillSpeed = 0.5f;
+
         public int DepthCount => depths.Length;
         public float PieceDrawnScale => pieceDrawnScale;
         public float GrazeDepth => grazeDepth;
@@ -97,6 +106,8 @@ namespace Unascended.Destruction
         public int MostTugs => mostTugs;
         public float GripAfterDistance => gripAfterDistance;
         public float GripAfterSeconds => gripAfterSeconds;
+        public float LandingPauseSeconds => landingPauseSeconds;
+        public float LyingStillSpeed => lyingStillSpeed;
 
         /// <summary>Amounts for a depth, counting from 1. Deeper than the list goes means the last entry.</summary>
         public FractureAmounts AmountsFor(int depth)

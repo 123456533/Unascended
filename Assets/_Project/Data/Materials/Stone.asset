@@ -16,3 +16,4 @@ MonoBehaviour:
   indestructible: 0
   leastHoldingArea: 0.05
   density: 2500
+  strength: 50000

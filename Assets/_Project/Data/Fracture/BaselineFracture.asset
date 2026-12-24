@@ -36,3 +36,5 @@ MonoBehaviour:
   tugSpeed: 3
   mostTugs: 8
   blockedWithin: 1
+  landingPauseSeconds: 0.25
+  lyingStillSpeed: 0.5

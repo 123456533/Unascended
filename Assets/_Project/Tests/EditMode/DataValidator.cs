@@ -103,6 +103,8 @@ namespace Unascended.Tests
                         problems.Add($"{label}: least holding area must be a finite number.");
                     CheckAbove(material.Density, 0f, "density", label, problems);
                     if (float.IsInfinity(material.Density)) problems.Add($"{label}: density must be a finite number.");
+                    CheckAbove(material.Strength, 0f, "strength", label, problems);
+                    if (float.IsInfinity(material.Strength)) problems.Add($"{label}: strength must be a finite number.");
                     // Indestructible materials ignore their hardness tier (docs/decisions.md).
                     if (material.Indestructible) break;
                     if (tiers == null)
@@ -155,6 +157,10 @@ namespace Unascended.Tests
                     if (fracture.MostTugs < 0) problems.Add($"{label}: most tugs is {fracture.MostTugs}, it must be 0 or more.");
                     CheckAtLeast(fracture.BlockedWithin, "blocked within", label, problems);
                     if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
+                    CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
+                    if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
+                    CheckAtLeast(fracture.LyingStillSpeed, "lying still speed", label, problems);
+                    if (float.IsInfinity(fracture.LyingStillSpeed)) problems.Add($"{label}: lying still speed must be a finite number.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");
                     break;

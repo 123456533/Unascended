@@ -217,6 +217,27 @@ namespace Unascended.Tests
             StringAssert.Contains(expected, problems[0]);
         }
 
+        [TestCase(0f, "strength is 0")]
+        [TestCase(float.NaN, "strength is NaN")]
+        [TestCase(float.PositiveInfinity, "strength must be a finite")]
+        public void BadStrengthIsCaught(float value, string expected)
+        {
+            var problems = ValidateEdited<DestructibleMaterial>("strength", p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
+        [TestCase("landingPauseSeconds", -1f, "landing pause is -1")]
+        [TestCase("landingPauseSeconds", float.PositiveInfinity, "landing pause must be a finite")]
+        [TestCase("lyingStillSpeed", -1f, "lying still speed is -1")]
+        [TestCase("lyingStillSpeed", float.PositiveInfinity, "lying still speed must be a finite")]
+        public void BadLandingValueIsCaught(string field, float value, string expected)
+        {
+            var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
         [Test]
         public void IcicleLengthOfZeroIsCaught()
         {
