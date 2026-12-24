@@ -120,8 +120,6 @@ namespace Unascended.Tests
                 case DestructionBudgets budgets:
                     if (budgets.MaxLivePhysicsChunks <= 0)
                         problems.Add($"{label}: live physics chunk cap is {budgets.MaxLivePhysicsChunks}, it must be above 0.");
-                    if (!(budgets.RemoveLastVolume > 0f))
-                        problems.Add($"{label}: remove last volume is {budgets.RemoveLastVolume}, it must be above 0.");
                     if (!(budgets.MinChunkSize > 0f))
                         problems.Add($"{label}: minimum chunk size is {budgets.MinChunkSize}, it must be above 0.");
                     if (!(budgets.RemoveBelowDepth > 0f))

@@ -224,7 +224,9 @@ Measured by `tools/measure-breaks.ps1 -Rapid` in a real Unity window, two runs, 
 
 ### With the cap (slice 5b)
 
-Same script and settings, two runs. Oldest debris goes first and simply vanishes.
+Same script and settings. The smallest debris goes first and simply vanishes (the final rule, one run): most bodies 300; 15 shots 256 fps while shooting and 252 right after, longest frame 25.3 ms, 4,410 draw calls; 50 shots 236 and 287 fps, longest frame 18.1 ms, 3,956 draw calls. No frame of the whole main thread was over 33 ms while shooting or after.
+
+The table is from the first version of the rule, oldest first, two runs.
 
 | Quick shots at the standing tower | 15, run 1 | 15, run 2 | 50, run 1 | 50, run 2 |
 |---|---|---|---|---|

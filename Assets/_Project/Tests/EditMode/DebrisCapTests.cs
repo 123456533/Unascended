@@ -8,41 +8,33 @@ namespace Unascended.Tests
     /// <summary>Checks the rule for which debris goes first (Step 5 slice 5b). Removing it is checked in FallingTests.</summary>
     public class DebrisCapTests
     {
-        private static int[] Choose(int most, params CapCandidate[] candidates)
+        private static int[] Choose(int most, params (int number, float size)[] bodies)
         {
             var remove = new List<int> { 99 };   // left over from the last time
-            DebrisCap.Choose(candidates.ToList(), most, 8.0, remove);
+            DebrisCap.Choose(bodies.Select(b => new CapCandidate(b.number, b.size)).ToList(), most, remove);
             return remove.ToArray();
         }
-
-        private static CapCandidate Old(int number, double volume) => new CapCandidate(number, volume, false);
-        private static CapCandidate New(int number, double volume) => new CapCandidate(number, volume, true);
 
         [Test]
         public void NothingGoesWhileAllFit()
         {
             Assert.IsEmpty(Choose(3));
-            Assert.IsEmpty(Choose(3, Old(1, 1.0), Old(2, 1.0), New(3, 0.1)));
+            Assert.IsEmpty(Choose(3, (1, 1f), (2, 1f), (3, 0.1f)));
         }
 
         [Test]
-        public void TheOldestGoFirstWhateverTheirSizeOrOrder()
+        public void TheSmallestGoFirstAndTheBiggestLastWhateverTheirAge()
         {
-            CollectionAssert.AreEqual(new[] { 2, 4 }, Choose(3, Old(9, 0.1), New(12, 0.01), Old(4, 5.0), Old(7, 0.2), Old(2, 7.9)));
+            (int, float)[] all = { (1, 200f), (2, 0.5f), (3, 9f), (4, 0.1f), (5, 300f), (6, 1f) };
+            CollectionAssert.AreEqual(new[] { 4, 2, 6, 3, 1, 5 }, Choose(0, all));
+            CollectionAssert.AreEqual(new[] { 4, 2 }, Choose(4, all));
         }
 
         [Test]
-        public void BigBodiesGoLast()
+        public void EqualSizesAlwaysGoInTheSameOrder()
         {
-            CapCandidate[] all = { Old(1, 8.0), Old(2, 200.0), Old(3, 0.5), New(4, 0.5), New(5, 9.0), Old(6, 1.0) };
-            CollectionAssert.AreEqual(new[] { 3, 6, 4, 1, 2, 5 }, Choose(0, all));
-            CollectionAssert.AreEqual(new[] { 3, 6 }, Choose(4, all));
-        }
-
-        [Test]
-        public void WhenOneBreakMakesTooManyTheSmallestNewPiecesGo()
-        {
-            CollectionAssert.AreEqual(new[] { 1, 5, 2, 4 }, Choose(2, Old(1, 1.0), New(2, 0.3), New(3, 0.5), New(4, 0.3), New(5, 0.1), New(6, 0.4)));
+            CollectionAssert.AreEqual(new[] { 1, 2 }, Choose(1, (3, 1f), (1, 1f), (2, 1f)));
+            CollectionAssert.AreEqual(new[] { 1, 2 }, Choose(1, (2, 1f), (3, 1f), (1, 1f)));
         }
     }
 }

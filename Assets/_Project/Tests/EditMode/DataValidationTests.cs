@@ -137,14 +137,6 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void EveryBodyCountingAsBigIsCaught()
-        {
-            var problems = ValidateEdited<DestructionBudgets>("removeLastVolume", p => p.floatValue = 0f);
-            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
-            StringAssert.Contains("remove last volume is 0", problems[0]);
-        }
-
-        [Test]
         public void MinimumChunkSizeOfZeroIsCaught()
         {
             var problems = ValidateEdited<DestructionBudgets>("minChunkSize", p => p.floatValue = 0f);

@@ -100,18 +100,19 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void TheOldestGoFirstAndOnlyAsManyAsNeeded()
+        public void TheSmallestGoFirstOldOrNewAndOnlyAsManyAsNeeded()
         {
             int others = PieceMeshes();
             Hit(Front, Vector3.left, 2);
             tower.FinishBuilding();
-            int[] first = tower.Bodies.Where(b => b.mass < 8f * Density).Select(NumberOf).OrderBy(n => n).ToArray();
+            int[] old = tower.Bodies.Select(NumberOf).ToArray();
             Hit(Front + 4f * Vector3.up, Vector3.left, 2);
             Dictionary<int, double> all = FallenVolumes();
-            Assert.Greater(first.Length, 3);
-            tower.MostBodies = all.Count - 3;
+            int[] smallest = all.OrderBy(v => v.Value).Take(all.Count / 2).Select(v => v.Key).ToArray();
+            Assert.IsTrue(smallest.Any(old.Contains) && !smallest.All(old.Contains), "Some old and some new, or this checks too little");
+            tower.MostBodies = all.Count - smallest.Length;
             tower.FinishBuilding();
-            CollectionAssert.AreEquivalent(all.Keys.Except(first.Take(3)), tower.Bodies.Select(NumberOf));
+            CollectionAssert.AreEquivalent(all.Keys.Except(smallest), tower.Bodies.Select(NumberOf));
             AssertNothingLeftBehind(others);
         }
 
@@ -120,23 +121,27 @@ namespace Unascended.Tests
         {
             Hit(Front, Vector3.left, 4);
             tower.FinishBuilding();
-            Rigidbody[] loose = tower.Bodies.Where(b => b.mass < 8f * Density).OrderBy(NumberOf).ToArray();
-            Rigidbody below = loose[0], above = loose.Last();
+            Rigidbody[] bySize = tower.Bodies.OrderBy(b => b.mass).ToArray();
+            Rigidbody below = bySize[0], above = bySize.Last(b => ChunksIn(b).Length == 1);
+            int belowNumber = NumberOf(below);
             // Far from everything, one on top of the other, asleep in the air.
             below.position = below.transform.position = new Vector3(60f, 5f, 0f);
             Physics.SyncTransforms();
             above.position = above.transform.position = new Vector3(60f, 20f, 0f);
             Physics.SyncTransforms();
-            float gap = above.GetComponentInChildren<Collider>().bounds.min.y - below.GetComponentInChildren<Collider>().bounds.max.y;
+            // Its underside is uneven, so look for the spot right above the small one.
+            Assert.IsTrue(Physics.Raycast(below.worldCenterOfMass, Vector3.up, out RaycastHit underside, 30f) && underside.rigidbody == above);
+            float gap = underside.point.y - below.GetComponent<Collider>().bounds.max.y;
             above.position = above.transform.position += (gap - 0.02f) * Vector3.down;
             Physics.SyncTransforms();
             foreach (Rigidbody b in tower.Bodies) b.Sleep();
             float height = above.position.y;
 
             Hit(Front + 5f * Vector3.up, Vector3.left, 1);
-            tower.MostBodies = FallenVolumes().Count - 1;
+            Dictionary<int, double> volumes = FallenVolumes();
+            tower.MostBodies = volumes.Count(v => v.Value > volumes[belowNumber]);
             tower.FinishBuilding();
-            Assert.IsTrue(below == null, "The oldest went");
+            Assert.IsTrue(below == null, "It went");
             Assert.IsFalse(above.IsSleeping(), "Awake");
             for (int i = 0; i < 25; i++) StepPhysics();
             Assert.Less(above.position.y, height - 0.5f, "It fell");

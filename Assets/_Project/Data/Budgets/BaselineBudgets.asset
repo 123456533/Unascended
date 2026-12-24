@@ -13,6 +13,5 @@ MonoBehaviour:
   m_Name: BaselineBudgets
   m_EditorClassIdentifier:
   maxLivePhysicsChunks: 300
-  removeLastVolume: 8
   minChunkSize: 0.25
   removeBelowDepth: 20

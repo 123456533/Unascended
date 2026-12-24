@@ -555,8 +555,8 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Removes debris until everything that is about to become a body fits under the cap (Step 5 slice 5b). When one
-        /// break makes too many, some of its own pieces go here before they ever become bodies.
+        /// Removes debris, the smallest first, until everything that is about to become a body fits under the cap (Step 5
+        /// slice 5b). New pieces small enough to go never become bodies.
         /// </summary>
         private void MakeRoom()
         {
@@ -565,8 +565,8 @@ namespace Unascended.Destruction
             using var timing = BreakMarkers.MakeRoom.Auto();
             candidates.Clear();
             foreach (KeyValuePair<int, FallenBody> b in fallenBodies)
-                candidates.Add(new CapCandidate(b.Key, b.Value.Mass / material.Density, b.Value.Rb == null));
-            DebrisCap.Choose(candidates, MostBodies, budgets.RemoveLastVolume, tooMany);
+                candidates.Add(new CapCandidate(b.Key, b.Value.Mass));
+            DebrisCap.Choose(candidates, MostBodies, tooMany);
             // First wake what rests on them, while they are all still there to be found.
             foreach (int number in tooMany)
                 foreach (int id in fallenBodies[number].Chunks) WakeWhatRestsOn(objects[id]);

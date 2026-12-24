@@ -13,10 +13,6 @@ namespace Unascended.Destruction
         [Min(1)]
         [SerializeField] private int maxLivePhysicsChunks = 300;
 
-        [Tooltip("Bodies of at least this many cubic metres are the last to go when there are too many.")]
-        [Min(0.001f)]
-        [SerializeField] private float removeLastVolume = 8f;
-
         [Tooltip("Smallest chunk allowed, in metres, measured as the longest side of the chunk's bounding box. Smaller debris dissolves.")]
         [Min(0.01f)]
         [SerializeField] private float minChunkSize = 0.25f;
@@ -27,7 +23,6 @@ namespace Unascended.Destruction
 
         public float RemoveBelowDepth => removeBelowDepth;
         public int MaxLivePhysicsChunks => maxLivePhysicsChunks;
-        public float RemoveLastVolume => removeLastVolume;
         public float MinChunkSize => minChunkSize;
 
         /// <summary>Pieces smaller than this stop breaking: twice the minimum (owner decision 2026-12-23).</summary>

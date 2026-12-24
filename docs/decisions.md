@@ -540,7 +540,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Step 5 plan (debris cap) approved by the owner (2026-12-24), with all recommended answers. Only slice 5a may be built first. A *body* is one object that Unity's physics moves; it holds one chunk (a loose piece) or many (the fallen top).
   - Answers:
     1. The cap counts bodies, 300, resting ones included. Chunks are shown but not capped.
-    2. Lying still goes first, oldest first; then moving, oldest first; bodies of 8 m³ and up last.
+    2. Lying still goes first, oldest first; then moving, oldest first; bodies of 8 m³ and up last. (Replaced 2026-12-24: only size counts, see slice 5b below.)
     3. Bodies under 1 m³ stay whole when they land (tune in 5c). This changes the 4c rule that every size breaks from the same height. Spells still break small pieces.
     4. Single pieces under 0.25 m dissolve as they break off, instead of becoming bodies.
     5. Debris uses the Icicle's dissolve look, with about 10 particles per piece instead of 30.
@@ -571,16 +571,16 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Tests: EditMode 614 to 616, PlayMode 8 to 9.
 
 - Slice 5b built (2026-12-24, waits for the owner's Play check): never more than 300 bodies. Code choices (not game rules, unless marked):
-  - The rule is pure code in `DebrisCap`: old bodies first, the oldest first; then new pieces, the smallest first; bodies of 8 m³ and up last (`removeLastVolume` in the budgets file). Removed debris just vanishes until 5d.
-  - Filled in where the plan was silent, for the owner to confirm: when all small old debris is gone and it is still too much, the smallest new pieces go before any big old body. Otherwise a shot at the fallen top could make the whole top vanish to fit tiny pieces.
+  - Owner decision (2026-12-24), replaces answer 2 of the plan: big parts go last, based only on size, not on age. So the smallest go first, old or new (pure code in `DebrisCap`). This holds for one huge break too. The first version went by age, with 8 m³ as "big"; that value is gone. Removed debris just vanishes until 5d.
+  - Follows from it: once the cap is reached, small chips of a new shot can vanish at once while larger old rubble stays.
+  - To settle before 5e: that slice was "lying still first, then moving". With only size counting, ask the owner whether 5e is still wanted.
   - `DestructibleStructure.MakeRoom` runs inside `LetGo`, the one place that makes bodies, before any new one exists. What rested on something removed is woken.
-  - A body that breaks keeps its age: its heaviest part stays the old body.
   - `MostBodies` comes from the budgets file. Tests can set their own.
   - Five old tests compare or add up all debris and need more than 300 bodies, so they set 10,000: `EveryPieceHasItsNumberMaterialsAndExactCollider`, `CuttingABodyAllAroundSplitsItInTwo`, `HitsWhileItFallsAndWhilePiecesWaitForTheirObjects`, `TheRecordsAloneGiveTheSameChunksWhateverThePhysicsDid`, `RecordsWithDissolvingGiveTheSameChunks`.
   - `SameTowerTests` also runs with a cap of 10: same standing tower. It counts the real bodies before every physics step and checks that no objects or meshes are left behind.
   - For Step 6: with the cap, the hit records alone still give the same standing tower, but no longer the same debris.
-  - Measured (`docs/spike-results.md`): after 15 quick shots 244 and 259 fps instead of 37 and 30; no frame of the game's own part over 33 ms, also with 50 shots.
-  - Tests: EditMode 616 to 626, PlayMode 9 (one of them extended).
+  - Measured (`docs/spike-results.md`): after 15 quick shots 252 fps instead of 37 and 30; no frame of the game's own part over 33 ms, also with 50 shots.
+  - Tests: EditMode 616 to 624, PlayMode 9 (one of them extended).
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
@@ -596,7 +596,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-24, slice 5b built, waits for the Play check)
 
-Slice 5b (the cap of 300 bodies) is built and committed in two parts: EditMode 626 of 626 and PlayMode 9 of 9 passed. Next: the owner's Play check (15 shots, then 50, at power 1.00), then close 5b, then in a fresh session slice 5c (small rubble stays whole on landing), nothing of it is built. Plan: entry above the Revisit list.
+Slice 5b (the cap of 300 bodies) is built and committed in two parts: EditMode 624 of 624 and PlayMode 9 of 9 passed. The owner then set the rule to size only, smallest first, which is built too. Next: the owner's Play check (15 shots, then 50, at power 1.00), then close 5b, then in a fresh session slice 5c (small rubble stays whole on landing), nothing of it is built. Plan: entry above the Revisit list.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
