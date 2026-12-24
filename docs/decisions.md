@@ -430,6 +430,15 @@ Newest at the bottom. Add the date, the decision and the reason.
   - For slice 4e: the first shot after starting Unity had a frame of 85 ms (92 ms before this change too), and frames of 48 and 52 ms came during the collapse, both right after a screenshot. Limit 33 ms. Causes not looked into. The warm-up does not practise the shove.
   - Tests: EditMode still 542 (two added, two for the removed values dropped).
   - Left for later by the owner: the other points of the Play check.
+- Loose pieces get normal friction back (owner, 2026-12-24, after the second look: "it works now", but the sliding "does look ridiculous"). A grippy floor was turned down by the owner because it won't work for the future of the game. The owner preferred normal friction after leaving the wall, or after a short time; built as both in one rule:
+  - A loose piece stays slippery until it is 0.5 m from where it was let go (`gripAfterDistance`), and gets Unity's normal friction 0.5 s later (`gripAfterSeconds`), both in the fracture file. Pieces still wedged in the wall stay slippery. It does not depend on the ground (`DestructibleStructure.RestoreFriction`, once per physics step).
+  - Measured in simulation, always slippery against the new rule (4 shots per tier, 8 base cuts):
+    - Slid after landing: 4.6 m, now 1.2 m on average. Still moving 6 s after the shot: 23%, now 1%.
+    - Down from the wall, tiers 1 to 4: 66, 84, 89, 85%, now 70, 84, 86, 84%.
+    - Top dropped 1 m after `B`: 0.4 to 2.8 s in both. Bodies off the floor 8 s after a base cut: 12%, now 1%.
+  - Seven other settings (distance 0 to 1 m, delay 0 to 2 s) were close; a 2 s delay slid further (1.5 to 2.2 m). The 0.5 m and 0.5 s are tunable.
+  - Run once in Play mode by a temporary script (not kept): 5 of 6, 6 of 8, 18 of 27 and 42 of 52 pieces on the ground about 4 s after the shot. After `B` the top dropped 2.1 m in about 2 s, then tipped over and lay on its side by about 8 s. Frame times were not measured in this run.
+  - Tests: EditMode 542 to 545.
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
@@ -438,7 +447,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-24, slice 4a2 built, before the owner's Play check)
 
-Slice 4a2 is built and committed: EditMode 542 of 542 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force (entry above). Next: the owner's second Play check. Then ask whether to add a slice for load-bearing failure before 4b.
+Slice 4a2 is built and committed: EditMode 545 of 545 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force, the second to normal friction coming back (entries above). Next: the owner's third Play check. Then ask whether to add a slice for load-bearing failure before 4b.
 
 Earlier note (slice 4a1 built), kept for the record:
 
