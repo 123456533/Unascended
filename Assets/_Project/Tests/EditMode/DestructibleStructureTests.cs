@@ -148,7 +148,7 @@ namespace Unascended.Tests
             Assert.AreEqual(pieces, result.PieceCount);
             Assert.AreEqual(slabCount, result.BrokenCount);
             Assert.Greater(fell, 0);
-            Assert.AreEqual(fell, result.FallenCount);
+            Assert.AreEqual(fell, result.FallenCount + result.TooSmallCount);
             Assert.AreEqual(180 - slabCount + pieces - fell, result.ChunksNow);
             AssertObjectsMatchTheList();
             Assert.Greater(result.Milliseconds, 0.0);
@@ -345,7 +345,7 @@ namespace Unascended.Tests
             Assert.AreNotEqual(first.SlabId, second.SlabId);
             Assert.Greater(result.PieceCount, 1);
             Assert.Less(tower.Live.IndexOf(second.SlabId), 0, "The piece broke");
-            Assert.AreEqual(broke.ChunksNow - result.BrokenCount + result.PieceCount - result.FallenCount, tower.Live.Count);
+            Assert.AreEqual(broke.ChunksNow - result.BrokenCount + result.PieceCount - result.FallenCount - result.TooSmallCount, tower.Live.Count);
             Assert.IsTrue(old == null && drawn == null && exact == null, "Its object and both meshes are freed");
             AssertObjectsMatchTheList();
             Assert.AreEqual(2 * PiecesNow(), PieceMeshCount());

@@ -179,7 +179,7 @@ namespace Unascended.Tests
             tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             Cut(60, out _);
             float3[] standing = CornersOf(tower.Live);
-            double volume = FallenVolume();
+            double volume = FallenVolume() + tower.Dissolved.Volume;
             int broke = 0;
             for (int step = 0; step < 100; step++)
             {
@@ -197,7 +197,9 @@ namespace Unascended.Tests
             tower.FinishBuilding();
             Assert.Greater(broke, 10);
             AssertBodiesMatchTheList();
-            Assert.AreEqual(volume, FallenVolume(), volume * 1e-5);
+            AssertNoBodyIsTooSmall();
+            TestContext.WriteLine($"{tower.Dissolved.Chunks} too small, {tower.Dissolved.Volume:0.0000} m3");
+            Assert.AreEqual(volume, FallenVolume() + tower.Dissolved.Volume, volume * 1e-5);
             CollectionAssert.AreEqual(standing, CornersOf(tower.Live), "The standing tower");
         }
 
@@ -229,6 +231,7 @@ namespace Unascended.Tests
             tower.FinishBuilding();
             Rigidbody piece = tower.Bodies.Where(b => b.TryGetComponent(out Collider _)).OrderByDescending(b => b.mass).First();
             float mass = piece.mass;
+            double dissolved = tower.Dissolved.Volume;
             int bodies = tower.Bodies.Count, id = ChunksIn(piece)[0].SlabId;
             piece.GetComponent<Collider>().sharedMaterial = null;   // it got away and grips again
             piece.transform.position = new Vector3(100f, 5f, 0f);
@@ -240,10 +243,11 @@ namespace Unascended.Tests
             tower.FinishBuilding();
             AssertBodiesMatchTheList();
             Assert.IsTrue(piece == null);
-            Assert.AreEqual(bodies - 1 + result.PieceCount, tower.Bodies.Count);
+            Assert.AreEqual(result.PieceCount - result.TooSmallCount, result.BodiesNow);
+            Assert.AreEqual(bodies - 1 + result.BodiesNow, tower.Bodies.Count);
             Rigidbody[] parts = tower.Bodies.Where(b => b.position.x > 90f).ToArray();
-            Assert.AreEqual(result.PieceCount, parts.Length);
-            Assert.AreEqual(mass, parts.Sum(b => b.mass), mass * 1e-3);
+            Assert.AreEqual(result.BodiesNow, parts.Length);
+            Assert.AreEqual(mass, parts.Sum(b => b.mass) + (tower.Dissolved.Volume - dissolved) * Density, mass * 1e-4);
             Assert.IsTrue(parts.All(b => Vector3.Distance(b.linearVelocity, Vector3.up) < 1e-3f));
             Assert.IsTrue(parts.All(b => b.GetComponent<Collider>().sharedMaterial == null), "Nothing to slide out of, so not slippery");
             for (int i = 0; i < 20; i++) StepPhysics();
@@ -331,9 +335,10 @@ namespace Unascended.Tests
             b.LandingDepth = 2;
             Assert.AreEqual("Last landing (depth 2): 40 pieces from 6 chunks   (now 9 bodies)\n   12.3 ms over 3 frames, longest 7.9 ms",
                 BaselineCaster.DescribeLastBreak(b));
-            b.EvaporatedCount = 5;
+            b.EvaporatedCount = 3;
+            b.TooSmallCount = 2;   // shown together
             StringAssert.EndsWith("longest 7.9 ms   5 dissolved", BaselineCaster.DescribeLastBreak(b));
-            b.EvaporatedCount = 0;
+            b.EvaporatedCount = b.TooSmallCount = 0;
             b.LargeParts = 3;
             StringAssert.StartsWith("Last landing (depth 2, split in 3): 40 pieces", BaselineCaster.DescribeLastBreak(b));
         }

@@ -347,10 +347,10 @@ namespace Unascended.Magic
         /// </summary>
         public static string DescribeLastBreak(BreakResult b)
         {
-            if (b.EvaporatedCount > 0)
+            if (b.EvaporatedCount + b.TooSmallCount > 0)
             {
-                int dissolved = b.EvaporatedCount;
-                b.EvaporatedCount = 0;
+                int dissolved = b.EvaporatedCount + b.TooSmallCount;
+                b.EvaporatedCount = b.TooSmallCount = 0;
                 return DescribeLastBreak(b) + string.Format(CultureInfo.InvariantCulture, "   {0} dissolved", dissolved);
             }
             if (b.BodiesNow > 0)

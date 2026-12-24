@@ -30,6 +30,9 @@ namespace Unascended.Destruction
         public int EvaporatedCount;
         public double EvaporatedVolume;
 
+        /// <summary>Number of pieces that broke off but dissolved because they were too small (Step 5 slice 5d). Not in the counts of what fell.</summary>
+        public int TooSmallCount;
+
         /// <summary>How many parts large cracks split the body into (slice 4d). 0 or 1: none.</summary>
         public int LargeParts;
 
@@ -81,7 +84,8 @@ namespace Unascended.Destruction
     ///
     /// There are never more bodies than <see cref="MostBodies"/> (Step 5 slice 5b). All bodies are made in one place,
     /// <see cref="LetGo"/>, which makes room first (<see cref="DebrisCap"/>). This only touches what fell, never what stands.
-    /// Removed debris dissolves into particles (slice 5d, <see cref="DissolveEffect"/>).
+    /// Removed debris dissolves into particles (slice 5d, <see cref="DissolveEffect"/>). Single pieces under the smallest size
+    /// (<see cref="DestructionBudgets.MinChunkSize"/>) dissolve as they break off and never become bodies.
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
@@ -103,6 +107,10 @@ namespace Unascended.Destruction
         private NativeList<int> pieceIds;   // working space
         private NativeList<int> splitIds;   // working space
         private ConvexPieces evaporated;
+        private float3 breakPoint;          // of the latest break, among the shapes
+        private int tooSmallCount;          // of the latest look at what broke off
+        private bool wakeAround;            // something too small dissolved, and its old object may still be there
+        private readonly List<FallenBody> tooSmall = new List<FallenBody>();   // working space
         private ConvexPieces dissolvedShapes;   // working space
         private DissolveEffect dissolving;      // draws removed debris, null until there is some
         private float evaporatedWeight;     // of the latest break, each piece counted less the further away, like in ApplyBlows
@@ -232,6 +240,7 @@ namespace Unascended.Destruction
             dissolving?.Dispose();
             dissolving = null;
             Dissolved = default;
+            wakeAround = false;
             holds?.Dispose();
             holds = null;
             fallenHolds?.Dispose();
@@ -411,6 +420,8 @@ namespace Unascended.Destruction
         {
             result = default;
             evaporatedWeight = 0f;
+            breakPoint = hit;
+            tooSmallCount = 0;
             if (evaporated.Pieces.IsCreated) evaporated.Clear();
             if (material == null || fracture == null || budgets == null) return false;
             int depth = FractureData.DepthFor(powerTier, material.HardnessTier, material.Indestructible);
@@ -439,7 +450,7 @@ namespace Unascended.Destruction
             else
             {
                 largest = TakeOutWhatFalls();
-                fell = fallIds.Length;
+                fell = fallIds.Length - tooSmallCount;
             }
             // The chunk that was hit goes first and right away, so a hit shows at once.
             if (!crackWide && list.WasBroken(chunkId)) SwapForPieces(chunkId);
@@ -448,7 +459,7 @@ namespace Unascended.Destruction
             {
                 PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
                 FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
-                EvaporatedCount = evaporated.Count, EvaporatedVolume = evaporatedVolume,
+                EvaporatedCount = evaporated.Count, EvaporatedVolume = evaporatedVolume, TooSmallCount = tooSmallCount,
             };
             AddWork(start);
 
@@ -560,7 +571,7 @@ namespace Unascended.Destruction
         /// </summary>
         private void RemoveBody(FallenBody body)
         {
-            foreach (int id in body.Chunks) RemoveObject(id);
+            foreach (int id in body.Chunks) if (objects.ContainsKey(id)) RemoveObject(id);   // one that just broke off has none yet
             var ids = new NativeArray<int>(body.Chunks.Count, Allocator.Temp);
             for (int i = 0; i < ids.Length; i++) ids[i] = body.Chunks[i];
             Fallen.Remove(ids);
@@ -622,6 +633,33 @@ namespace Unascended.Destruction
             else dissolving.Show(dissolvedShapes, new Pose(transform.position, transform.rotation));
             RemoveBody(body);
         }
+
+        /// <summary>
+        /// Dissolves every single piece that just broke off and is smaller than the smallest chunk allowed, instead of making it
+        /// a body (Step 5 slice 5d). Done at the break and not when bodies are made, so later hits meet the same
+        /// pieces at any frame rate. Small chunks that hold on to others stay.
+        /// </summary>
+        private void DissolveTooSmall()
+        {
+            tooSmall.Clear();
+            foreach (FallenBody body in falling) if (IsTooSmall(body)) tooSmall.Add(body);
+            foreach (FallenBody body in splitting) if (!body.Gone && IsTooSmall(body)) tooSmall.Add(body);
+            tooSmallCount = tooSmall.Count;
+            foreach (FallenBody body in tooSmall)
+            {
+                int id = body.Chunks[0], index = Fallen.IndexOf(id);
+                wakeAround = true;
+                if (objects.TryGetValue(id, out GameObject go)) WakeWhatRestsOn(go);
+                // It takes its share of the force along, like what evaporates, so the others do not fly faster.
+                evaporatedWeight += (float)Fallen.VolumeOf(index) * material.Density *
+                                    Share(math.distance(Centre(Fallen.Shapes, index), breakPoint));
+                remains.Remove(body);
+                DissolveBody(body);
+            }
+        }
+
+        private bool IsTooSmall(FallenBody body) =>
+            body.Chunks.Count == 1 && Fallen.SizeOf(Fallen.IndexOf(body.Chunks[0])) < budgets.MinChunkSize;
 
         /// <summary>Stops treating a body as a loose piece, because it broke or is removed.</summary>
         private void ForgetLoose(Rigidbody body)
@@ -781,6 +819,7 @@ namespace Unascended.Destruction
                 largest = math.max(largest, g.y);
             }
             fallenHolds.TakeFrom(holds, Fallen);
+            DissolveTooSmall();
             return largest;
         }
 
@@ -842,8 +881,10 @@ namespace Unascended.Destruction
                 falling.Remove(body);
                 if (body.Loose && body.Rb != null) ForgetLoose(body.Rb);
             }
-            if (landingParts > 0) BodiesFromLandings += fallGroups.Length - 1;
-            return fallGroups.Length;
+            DissolveTooSmall();
+            int now = fallGroups.Length - tooSmallCount;
+            if (landingParts > 0) BodiesFromLandings += now - 1;
+            return now;
         }
 
         /// <summary>
@@ -937,6 +978,7 @@ namespace Unascended.Destruction
             }
             falling.Clear();
             splitting.Clear();
+            wakeAround = false;
             ApplyBlows();
         }
 
@@ -1071,7 +1113,7 @@ namespace Unascended.Destruction
         {
             using var timing = BreakMarkers.Objects.Auto();
             waiting.Remove(brokenId);
-            if (evaporated.Count > 0) WakeWhatRestsOn(objects[brokenId]);
+            if (evaporated.Count > 0 || wakeAround) WakeWhatRestsOn(objects[brokenId]);
             RemoveObject(brokenId);
             Live.PiecesOf(brokenId, pieceIds, Fallen);
             AddPieceObjects(pieceIds);

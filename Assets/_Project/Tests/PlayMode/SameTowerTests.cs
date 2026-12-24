@@ -166,6 +166,12 @@ namespace Unascended.Tests
             for (int still = 0; still < 10; still = tower.IsBuilding ? 0 : still + 1) yield return null;
             ImpactTarget[] chunks = UnityEngine.Object.FindObjectsByType<ImpactTarget>(FindObjectsInactive.Include).Where(t => !t.IsFloor).ToArray();
             Assert.AreEqual(tower.Live.Count + tower.Fallen.Count, chunks.Length, "One object for each chunk");
+            foreach (Rigidbody body in tower.Bodies)
+            {
+                ImpactTarget[] parts = body.GetComponentsInChildren<ImpactTarget>();
+                if (parts.Length == 1)
+                    Assert.GreaterOrEqual(tower.Fallen.SizeOf(tower.Fallen.IndexOf(parts[0].SlabId)), 0.25f, "Too small to be a body");
+            }
             Assert.AreEqual(2 * chunks.Count(c => c.name.StartsWith("Piece ")),
                 Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name.StartsWith("Piece ")), "Two meshes for each piece, and no others");
         }

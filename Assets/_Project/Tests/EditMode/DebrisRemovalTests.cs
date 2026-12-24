@@ -46,7 +46,7 @@ namespace Unascended.Tests
                 double whole = Volume(tower.Live);
                 var cut = new BaseCut(Load<BaselineCasterData>("Caster/BaselineCaster"));
                 cut.Start(tower);
-                int shots = 0;
+                int shots = 0, tooSmall = 0;
                 for (int step = 0; cut.IsRunning || tower.IsBuilding || shots < 8; step++)
                 {
                     Assert.Less(step, 10000);
@@ -57,12 +57,14 @@ namespace Unascended.Tests
                             DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), BaseCut.Power, 4, hit.point,
                                 direction, out _, out BreakResult result, Icicle.MassForPower(BaseCut.Power), Icicle.FlightSpeed);
                             cut.Report(result);
+                            tooSmall += result.TooSmallCount;
                         }
                     }
                     else if (step % 10 == 0 && shots < 8)
                     {
                         Rigidbody top = tower.Bodies.OrderByDescending(b => b.mass).First();
-                        HitBody(top, Vector3.up * (shots % 4 - 2), Quaternion.Euler(0f, 50f * shots, 0f) * Vector3.forward, 4, out _, out _, out _, 1f);
+                        HitBody(top, Vector3.up * (shots % 4 - 2), Quaternion.Euler(0f, 50f * shots, 0f) * Vector3.forward, 4, out _, out _, out BreakResult result, 1f);
+                        tooSmall += result.TooSmallCount;
                         shots++;
                     }
                     tower.ContinueBuilding(Time.frameCount + step + 1);
@@ -71,7 +73,8 @@ namespace Unascended.Tests
                     StepPhysics();
                 }
                 Assert.AreEqual(whole, Volume(tower.Live) + Volume(tower.Fallen) + tower.Dissolved.Volume, whole * 1e-5, "No stone is lost");
-                Assert.AreEqual(most < 1000, tower.Dissolved.Chunks > 0, "Only the cap removes debris");
+                if (most < 1000) Assert.Greater(tower.Dissolved.Chunks, tooSmall, "The cap removes more");
+                else Assert.AreEqual(tooSmall, tower.Dissolved.Chunks, "Below the cap only what is too small goes");
                 return CornersOf(tower.Live);
             }
             float3[] unlimited = Collapse(100000, out int without);
