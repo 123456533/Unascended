@@ -553,6 +553,11 @@ Newest at the bottom. Add the date, the decision and the reason.
     - 5b: the cap with the simplest rule (oldest first, big ones last, pieces just vanish). `SameTowerTests` also with a cap of 10. 15 and 50 shot numbers.
     - 5c: small rubble stays whole on landing (value in the fracture file, validator check, rule in `destruction.md`).
     - 5d: dissolve look for debris (`DissolveEffect` moves to `Destruction/`), then single pieces under 0.25 m dissolve.
+    - 5d, added by the owner (2026-12-24): larger chunks that are removed split into several smaller chunks first, and those again if needed, until they are small enough to dissolve or after 3 rounds. Proposed, not yet confirmed by the owner:
+      - What is left after round 3 dissolves whatever its size.
+      - The splitting pieces are only drawn (no body, no collider), so they never count toward the cap of 300 and the cap stays exact.
+      - To settle at the start of 5d: from what size a chunk splits, into how many pieces, how long a round takes, and whether it also applies to what a spell dissolves. The number of drawn pieces needs its own limit: 4 pieces per round is already 64 after 3 rounds.
+      - It becomes its own part of 5d, after the plain dissolve works.
     - 5e: lying still first, then moving.
     - 5f: measure, warm-up for removal, smooth, close Step 5. Only if a frame passes 33 ms: clear a few still pieces early.
 
