@@ -558,7 +558,7 @@ Newest at the bottom. Add the date, the decision and the reason.
       - The splitting pieces are only drawn (no body, no collider), so they never count toward the cap of 300 and the cap stays exact.
       - To settle at the start of 5d: from what size a chunk splits, into how many pieces, how long a round takes, and whether it also applies to what a spell dissolves. The number of drawn pieces needs its own limit: 4 pieces per round is already 64 after 3 rounds.
       - It becomes its own part of 5d, after the plain dissolve works.
-    - 5e: lying still first, then moving.
+    - 5e: lying still first, then moving. (Skipped, owner decision 2026-12-24, see below.)
     - 5f: measure, warm-up for removal, smooth, close Step 5. Only if a frame passes 33 ms: clear a few still pieces early.
 
 
@@ -609,6 +609,8 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured with four base cuts: no frame of the game's own part over 33 ms (longest 25.5 ms). The first large split after starting Unity is not in the warm-up, that is for 5f.
   - Tests: EditMode 636 to 643, PlayMode 13 to 14.
 
+- Slice 5e skipped (owner decision 2026-12-24): only size decides which debris goes, not whether it lies still or moves. Reason: 5e would let a big stone lying still vanish before a small moving one, against the rule that big parts go last, and removed debris now fades, which hides the removal. If it ever bothers in a bigger scene: size first, and among pieces of about the same size the still one goes first.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
@@ -616,17 +618,16 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
 - Is settled debris saved? Decide when Step 6 is planned (owner, 2026-12-24). The owner wants destruction stored and leans toward saving debris up to the cap. `destruction.md` allows it; the Step 6 text in `baseline-test.md` only saves the tower, so rubble would be gone after loading.
 - The debris cap is per structure (Step 5 plan, 2026-12-24). With several structures the scene needs one shared cap.
-- Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judge in 5b and 5e.
+- Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judged in 5b; 5e was skipped.
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5d closed, ask about 5e next)
+## Work stopped here (2026-12-24, slice 5d closed, 5e skipped, slice 5f next)
 
 Slice 5d (removed debris dissolves, tiny pieces never become bodies, large chunks split first) is built and committed in three parts: EditMode 643 of 643 and PlayMode 14 of 14 passed. The owner checked all of it in Play mode and it is closed. Next, in a fresh session:
-1. Ask the owner whether slice 5e (what lies still goes first, then what moves) is still wanted. The cap goes only by size now (owner decision in 5b), so 5e would change that rule.
-2. Then slice 5f, the last of Step 5: measure, warm-up for removal and for the first large split, smooth, close Step 5. Known: single frames of 34.7 ms (first hit after starting Unity) and 36.6 ms (many bodies let go and removed at once, 13 ms of it `MakeRoom`), neither seen again in the last run.
-3. After Step 5: the approved draw-call plan, before Step 7.
+1. Slice 5f, the last of Step 5 (5e is skipped, owner decision). Propose a short plan first: measure, warm-up for removal and for the first large split, smooth, close Step 5. Known: single frames of 34.7 ms (first hit after starting Unity) and 36.6 ms (many bodies let go and removed at once, 13 ms of it `MakeRoom`), neither seen again in the last run.
+2. After Step 5: the approved draw-call plan, before Step 7.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
