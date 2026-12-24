@@ -277,6 +277,9 @@ namespace Unascended.Tests
             b.LandingDepth = 2;
             Assert.AreEqual("Last landing (depth 2): 40 pieces from 6 chunks   (now 9 bodies)\n   12.3 ms over 3 frames, longest 7.9 ms",
                 BaselineCaster.DescribeLastBreak(b));
+            b.EvaporatedCount = 5;
+            StringAssert.EndsWith("longest 7.9 ms   5 dissolved", BaselineCaster.DescribeLastBreak(b));
+            b.EvaporatedCount = 0;
             b.LargeParts = 3;
             StringAssert.StartsWith("Last landing (depth 2, split in 3): 40 pieces", BaselineCaster.DescribeLastBreak(b));
         }

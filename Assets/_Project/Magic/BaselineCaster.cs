@@ -67,6 +67,7 @@ namespace Unascended.Magic
         private BaselineCasterState state;
         private IcicleProjectiles icicles;
         private DebugMarkers markers;
+        private DissolveEffect dissolving;
         private HitLog hits;
         private BreakResult lastBreak;
         private DestructibleStructure lastBroken;
@@ -124,6 +125,7 @@ namespace Unascended.Magic
             state = new BaselineCasterState(caster, spell);
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
             markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
+            dissolving = new DissolveEffect(spell, transform);
             hits = new HitLog(save.SaveSeed);
             RefreshReadout();
         }
@@ -136,6 +138,7 @@ namespace Unascended.Magic
         {
             icicles?.Dispose();
             markers?.Dispose();
+            dissolving?.Dispose();
         }
 
         private void Update()
@@ -200,8 +203,9 @@ namespace Unascended.Magic
         {
             markers.Show(point);
             bool recorded = DestructibleStructure.ApplyHit(hits, target, power, tiers.TierForPower(power), point, direction,
-                out _, out broke, spell.MassForPower(power), spell.FlightSpeed);
+                out _, out broke, spell.MassForPower(power), spell.FlightSpeed, spell.EvaporationForPower(power));
             if (broke.PieceCount > 0) lastBroken = target.Structure.GetComponent<DestructibleStructure>();
+            if (broke.EvaporatedCount > 0) dissolving.Show(lastBroken.Evaporated, lastBroken.EvaporatedPose);
             return recorded;
         }
 
@@ -315,6 +319,12 @@ namespace Unascended.Magic
         /// </summary>
         public static string DescribeLastBreak(BreakResult b)
         {
+            if (b.EvaporatedCount > 0)
+            {
+                int dissolved = b.EvaporatedCount;
+                b.EvaporatedCount = 0;
+                return DescribeLastBreak(b) + string.Format(CultureInfo.InvariantCulture, "   {0} dissolved", dissolved);
+            }
             if (b.BodiesNow > 0)
                 return string.Format(CultureInfo.InvariantCulture,
                     (b.LandingDepth > 0 ? "Last landing (depth " + b.LandingDepth.ToString(CultureInfo.InvariantCulture) +

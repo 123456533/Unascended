@@ -164,7 +164,7 @@ namespace Unascended.Destruction
         }
 
         /// <summary>Volume in cubic metres, adding up four-cornered solids from the first corner.</summary>
-        internal static double Volume(in ConvexShape shape)
+        public static double Volume(in ConvexShape shape)
         {
             ReadOnlySpan<double3> corners = shape.Corners.AsArray().AsReadOnlySpan();
             ReadOnlySpan<int> loops = shape.Loops.AsArray().AsReadOnlySpan();

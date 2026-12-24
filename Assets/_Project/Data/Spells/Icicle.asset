@@ -25,7 +25,7 @@ MonoBehaviour:
   lifetimeSeconds: 3
   density: 917
   evaporation: 1
-  dissolveMaterial: {fileID: 0}
+  dissolveMaterial: {fileID: 2100000, guid: e0b75e9a991c1d864b159fefbd56ee40, type: 2}
   dissolveParticles: 30
   dissolveSeconds: 0.4
   dissolveDrift: 0.5
