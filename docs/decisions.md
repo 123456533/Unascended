@@ -589,7 +589,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured (`docs/spike-results.md`): during 15 quick shots 13 landings broke something, instead of 318 in slice 5b, none of them small. The cap of 300 is still reached.
   - Tests: EditMode 624 to 633, PlayMode 9 to 11.
 
-- Slice 5d built in two parts (2026-12-24), waiting for the owner's Play check: removed debris dissolves. Code choices (not game rules):
+- Slice 5d parts 1 and 2 built and closed (2026-12-24, the owner did the Play check and reported that it is good, so the look and the 10 particles stay): removed debris dissolves. Code choices (not game rules):
   - `DissolveEffect` moved from `Magic/` to `Destruction/`. How it looks is a `DissolveLook` (material, particles, seconds, drift). Each spell keeps its own in its file; the Icicle's file did not change. Debris has its own in the fracture file (10 particles, 0.4 s, 0.5 m/s drift, the same material as the Icicle, all tune).
   - The particles start where the piece is now and keep its speed and spin.
   - What the cap removes dissolves this way (`DestructibleStructure.DissolveBody`). Bodies far below the floor still just vanish.
@@ -612,9 +612,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5d parts 1 and 2 built, Play check open)
+## Work stopped here (2026-12-24, slice 5d parts 1 and 2 closed)
 
-Slice 5d parts 1 and 2 (removed debris dissolves; single pieces under 0.25 m never become bodies) are built and committed: EditMode 636 of 636 and PlayMode 13 of 13 passed, and measured. Nobody has looked at it in Play mode yet. Next: the owner's Play check (does debris fade nicely, or is it distracting in a big collapse?). Then the open questions about larger chunks that split up to 3 times before dissolving, then ask whether 5e is still wanted, then 5f (two frames over 33 ms, see `docs/spike-results.md`).
+Slice 5d parts 1 and 2 (removed debris dissolves; single pieces under 0.25 m never become bodies) are built and committed: EditMode 636 of 636 and PlayMode 13 of 13 passed, and measured. The owner checked it in Play mode and both parts are closed. Next, in a fresh session: the open questions about larger chunks that split up to 3 times before dissolving, then ask whether 5e is still wanted, then 5f (two frames over 33 ms, see `docs/spike-results.md`).
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
