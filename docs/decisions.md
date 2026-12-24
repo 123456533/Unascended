@@ -261,7 +261,14 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Collider check changed: facets under 0.5 mm wide are no longer aimed at (every missed ray was at one under 0.25 mm), and up to 4 pieces per broken tower may have a sharp tip trimmed by 1 to 3 cm (measured: about 5 pieces in 28,000, worst 2.4 cm). The old limit was 1 cm.
   - To watch: a tier 4 hit makes about 8 pieces under 5 cm thick, mostly where a crack runs close beside a seam. 3d2 should join many of them. If not, they matter once pieces fall (Step 4) and for the 300 chunk cap.
 
-## Work stopped here (2026-12-23, Step 3 slice 3d1 built, not yet checked by the owner)
+- Step 3 slice 3d1 closed (2026-12-23): the owner ran the Play check and reported that all of it works. The amounts, the 5 cm graze rule and the 8 ms per frame stay as they are. The owner gave no break times, so break time in Play mode is still not recorded (3f measures it).
+
+## Work stopped here (2026-12-23, Step 3 slice 3d1 closed)
+Slice 3d1 is done, committed and checked by the owner in Play mode: EditMode 448 of 448 passed. Next, in a fresh session: slice 3d2 (join parts of one piece across a seam when the result is still convex and its volume matches; plan above). If it turns out far more complex than planned, stop and ask the owner.
+
+Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3d1 build, before the owner's Play check), kept for the record:
 Slice 3d1 is built and committed in two parts: EditMode 448 of 448 passed. Not checked: nothing run in Play mode; nobody has seen the spread or the new readout lines, or felt whether a tier 4 hit stutters. Next: the owner's Play check (hit near a seam; tier 4; nothing outside the reach breaks; write down the time lines), then close 3d1, then 3d2 (joining across seams) in a fresh session. If 3d2 turns out far more complex than planned, stop and ask the owner.
 
 Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
