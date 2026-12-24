@@ -54,6 +54,12 @@ namespace Unascended.Destruction
         private NativeList<double3> points;
         private NativeList<int> pieceCounts;
         private NativeList<int> piecePoints;
+        private NativeList<int> partPoints;   // piecePoints, but only where a part may be joined
+
+        // The same three results before the extra points of slice 3e2.
+        private ConvexPieces firstBroken;
+        private NativeList<int> firstCounts;
+        private NativeList<int> firstPoints;
 
         // Parts of one piece joined across seams, and which piece each part went to.
         private ConvexPieces joined;
@@ -74,6 +80,10 @@ namespace Unascended.Destruction
             points = new NativeList<double3>(64, Allocator.Persistent);
             pieceCounts = new NativeList<int>(32, Allocator.Persistent);
             piecePoints = new NativeList<int>(256, Allocator.Persistent);
+            partPoints = new NativeList<int>(256, Allocator.Persistent);
+            firstBroken = new ConvexPieces(Allocator.Persistent);
+            firstCounts = new NativeList<int>(32, Allocator.Persistent);
+            firstPoints = new NativeList<int>(256, Allocator.Persistent);
             joined = new ConvexPieces(Allocator.Persistent);
             pieceOfPart = new NativeList<int>(256, Allocator.Persistent);
             childrenOf = new NativeHashMap<int, int2>(256, Allocator.Persistent);
@@ -92,6 +102,10 @@ namespace Unascended.Destruction
             points.Dispose();
             pieceCounts.Dispose();
             piecePoints.Dispose();
+            partPoints.Dispose();
+            firstBroken.Dispose();
+            firstCounts.Dispose();
+            firstPoints.Dispose();
             joined.Dispose();
             pieceOfPart.Dispose();
             childrenOf.Dispose();
@@ -104,6 +118,9 @@ namespace Unascended.Destruction
         public int NextId { get; private set; }
 
         public LiveChunk this[int index] => chunks[index];
+
+        /// <summary>The crack points of the latest hit: small pieces first, then leftovers. Read only.</summary>
+        public NativeArray<double3> LastPoints => points.AsArray();
 
         /// <summary>Shapes in the same order as the chunks, in the structure's own coordinates. Read only.</summary>
         public ConvexPieces Shapes => shapes;
@@ -165,6 +182,7 @@ namespace Unascended.Destruction
         /// <summary>
         /// Breaks the chunk that was hit and every other chunk within reach, all along the same cracks (slices
         /// 3d1 and 3e), then joins parts of one piece across the seams between slabs (slice 3d2).
+        /// Cracks turn back just before undamaged slabs, so breaks do not end in straight edges (<see cref="SeamTurner"/>).
         /// Old pieces beside the one that was hit are separate bodies: only crack points inside them break them.
         /// A chunk stays as it is when it is a piece smaller than <paramref name="smallestToBreak"/> metres, when
         /// the reach goes less than <paramref name="grazeDepth"/> metres into it, or when no crack crosses it.
@@ -181,6 +199,7 @@ namespace Unascended.Destruction
 
             inReach.Clear();
             inReachIds.Clear();
+            var taken = new NativeArray<bool>(chunks.Length, Allocator.Temp);
             int hitShape = -1;
             for (int i = 0; i < chunks.Length; i++)
             {
@@ -190,6 +209,7 @@ namespace Unascended.Destruction
                 shapes.CopyTo(i, ref shape);
                 inReach.Add(shape);
                 inReachIds.Add(chunks[i].Id);
+                taken[i] = true;
             }
             if (inReach.Count == 0) return 0;
             // The piece that was hit is too small to break, but its neighbours are not: start at the nearest.
@@ -203,27 +223,28 @@ namespace Unascended.Destruction
             SpreadFracture.Scatter(inReach, hitShape, hit, amounts, seed, points, loose);
             SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts, piecePoints, loose);
 
-            // What did not break does not take part in joining. Parts of loose pieces were cut by their own points
-            // only, so they get a number no point has: they stay in the list but match nothing.
-            var joinPoints = new NativeArray<int>(piecePoints.AsArray(), Allocator.Temp);
-            int part = 0;
-            for (int s = 0; s < inReachIds.Length; s++)
+            LabelParts(loose);
+
+            // Turn cracks back where a small piece touches an undamaged slab.
+            int oldPoints = points.Length;
+            if (SeamTurner.AddPoints(shapes, chunks, taken, broken, partPoints.AsArray(), amounts.nearPieces, grazeDepth, seed, points) > 0)
             {
-                if (pieceCounts[s] > 1) brokenIds.Add(inReachIds[s]);
-                for (int i = 0; i < pieceCounts[s]; i++)
-                {
-                    if (pieceCounts[s] <= 1) joinPoints[part + i] = -1;
-                    else if (loose[s]) joinPoints[part + i] = points.Length;
-                }
-                part += pieceCounts[s];
+                (broken, firstBroken) = (firstBroken, broken);
+                (pieceCounts, firstCounts) = (firstCounts, pieceCounts);
+                (piecePoints, firstPoints) = (firstPoints, piecePoints);
+                SpreadFracture.CutWithNewPoints(inReach, points.AsArray(), oldPoints, firstBroken, firstCounts, firstPoints,
+                    ref broken, pieceCounts, piecePoints, loose);
+                LabelParts(loose);
             }
-            SeamJoiner.Join(broken, joinPoints, points.AsArray(), ref joined, pieceOfPart);
+            taken.Dispose();
+            for (int s = 0; s < inReachIds.Length; s++) if (pieceCounts[s] > 1) brokenIds.Add(inReachIds[s]);
+            SeamJoiner.Join(broken, partPoints.AsArray(), points.AsArray(), ref joined, pieceOfPart);
 
             // What each piece comes from. Parts come chunk by chunk, so the first one seen has the lowest number.
             int firstId = NextId, made = joined.Count;
             var from = new NativeArray<LiveChunk>(made, Allocator.Temp);
             for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true };
-            part = 0;
+            int part = 0;
             for (int s = 0; s < inReachIds.Length; s++)
             {
                 int end = part + pieceCounts[s];
@@ -250,9 +271,20 @@ namespace Unascended.Destruction
             }
             for (int i = 0; i < made; i++) AddPiece(joined, i, from[i]);
             from.Dispose();
-            joinPoints.Dispose();
             loose.Dispose();
             return made;
+        }
+
+        /// <summary>
+        /// Fills partPoints. What did not break gets -1, so it does not take part in joining. Parts of loose pieces were
+        /// cut by their own points only, so they get a number no point has: they stay in the list but match nothing.
+        /// </summary>
+        private void LabelParts(NativeArray<bool> loose)
+        {
+            partPoints.Clear();
+            for (int s = 0; s < inReachIds.Length; s++)
+                for (int i = 0; i < pieceCounts[s]; i++)
+                    partPoints.Add(pieceCounts[s] <= 1 ? -1 : loose[s] ? int.MaxValue : piecePoints[partPoints.Length]);
         }
 
         /// <summary>True when a chunk comes closer to a point than this distance.</summary>

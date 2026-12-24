@@ -156,7 +156,7 @@ namespace Unascended.Tests
             TestContext.WriteLine($"Tier {tier}: {breaks} breaks, {milliseconds / breaks:0.00} ms each, " +
                                   $"{milliseconds / perPiece:0.000} ms per piece, slowest {slowest:0.00} ms for {slowestPieces} pieces");
             float worstCorner = 0f, worstFace = 0f, worstGap = 0f;
-            int trimmed = 0, fullSize = 0;
+            int trimmed = 0, fullSize = 0, slivers = 0;
             Assert.Greater(live.Count, 180 * 3);
             Assert.AreEqual(live.Count, spawner.TowerRoot.childCount);
 
@@ -179,6 +179,9 @@ namespace Unascended.Tests
                 Vector3[] vertices = drawn.vertices;
                 bool anyOutside = false;
                 float pieceWorst = 0f;
+                // Rays slide past pieces thinner than 2 mm, so for those the real distance is measured instead.
+                bool sliver = PieceChecks.Thickness(live.Shapes, i) < 2e-3;
+                if (sliver) slivers++;
                 for (int f = 0; f < info.FaceCount; f++)
                 {
                     ConvexFace face = live.Shapes.Faces[info.FaceStart + f];
@@ -188,7 +191,9 @@ namespace Unascended.Tests
                     {
                         Vector3 corner = live.Shapes.Corners[info.CornerStart + live.Shapes.Loops[face.LoopStart + k]];
                         middle += corner / face.LoopCount;
-                        float atCorner = RayError(collider, corner, (corner - go.transform.localPosition).normalized, out float gap);
+                        float gap, atCorner = 0f;
+                        if (sliver) gap = NearestSurface(collider, corner, go.transform.localPosition);
+                        else atCorner = RayError(collider, corner, (corner - go.transform.localPosition).normalized, out gap);
                         // Unity trims corners a little (measured: 1.6 mm at most). Along a very sharp tip that looks like
                         // more: measured up to 4.4 cm, for a real gap of 0.7 mm.
                         worstGap = math.max(worstGap, gap);
@@ -221,7 +226,7 @@ namespace Unascended.Tests
                 if (anyOutside) Assert.AreSame(outside, materials[0], go.name);
             }
             TestContext.WriteLine($"{live.Count} pieces, worst corner {worstCorner * 1000f:0.0} mm (real gap {worstGap * 1000f:0.00} mm), " +
-                                  $"{trimmed} pieces over 10 mm, worst face {worstFace * 1000f:0.000} mm");
+                                  $"{slivers} slivers under 2 mm, {trimmed} pieces over 10 mm, worst face {worstFace * 1000f:0.000} mm");
             Assert.That(fullSize, Is.InRange(1, live.Count - 1), "Both sizes were checked");
             Assert.LessOrEqual(trimmed, 4, "Pieces with a corner trimmed by more than 1 cm");
         }
@@ -250,6 +255,20 @@ namespace Unascended.Tests
             bool met = collider.Raycast(new Ray(point + outward, -outward), out RaycastHit hit, 5f);
             gap = met ? math.abs(Vector3.Dot(hit.normal, point - hit.point)) : float.MaxValue;
             return met ? math.abs(hit.distance - 1f) : float.MaxValue;
+        }
+
+        /// <summary>Distance from a corner to the nearest spot found on the collider, with rays from all sides.</summary>
+        private static float NearestSurface(Collider collider, Vector3 corner, Vector3 centre)
+        {
+            float nearest = float.MaxValue;
+            for (int r = 0; r < 4000; r++)
+            {
+                Vector3 target = Vector3.Lerp(corner, centre, r / 4000f * 0.2f);
+                Vector3 side = Quaternion.Euler(r * 137.5f, r * 73.1f, 0f) * Vector3.forward;
+                if (collider.Raycast(new Ray(target + side, -side), out RaycastHit hit, 5f))
+                    nearest = math.min(nearest, Vector3.Distance(hit.point, corner));
+            }
+            return nearest;
         }
 
         [Test]

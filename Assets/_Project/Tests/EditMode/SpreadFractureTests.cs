@@ -414,7 +414,6 @@ namespace Unascended.Tests
         [Test]
         public void OnlyLargeLeftoversArePartOfTheWall([Values(1, 2, 3, 4)] int depth)
         {
-            var shapes = new ConvexPieces(Allocator.Persistent);
             var points = new NativeList<double3>(Allocator.Persistent);
             var shape = new ConvexShape(Allocator.Persistent);
             int marked = 0, small = 0;
@@ -422,15 +421,9 @@ namespace Unascended.Tests
             {
                 for (int n = 0; n < 60; n++)
                 {
-                    int made = HitNumber(n, depth, out int hitSlab, out float3 hit);
-                    shapes.Clear();
-                    foreach (int s in broken.AsArray())
-                    {
-                        whole.CopyTo(s, ref shape);
-                        shapes.Add(shape);
-                    }
-                    SpreadFracture.Scatter(shapes, broken.AsArray().IndexOf(hitSlab), hit, Amounts[depth - 1],
-                        HitSeed.For(12345u, n), points);
+                    int made = HitNumber(n, depth, out _, out _);
+                    points.Clear();
+                    points.AddRange(live.LastPoints);
 
                     for (int i = 0; i < live.Count; i++)
                     {
@@ -453,7 +446,6 @@ namespace Unascended.Tests
             }
             finally
             {
-                shapes.Dispose();
                 points.Dispose();
                 shape.Dispose();
             }
@@ -516,6 +508,8 @@ namespace Unascended.Tests
                                   $"({100.0 * straight / (irregular + straight):0}% straight; {mostlyStraight} of {hits} hits more than half); " +
                                   $"straight before 3d3: {straightBefore / hits:0.00} m");
             Assert.Greater(irregular + straight, 0.0);
+            // Slice 3e2 turns cracks back before undamaged slabs. Without it: 43%, 31%, 21% and 9%.
+            Assert.Less(straight / (irregular + straight), depth < 4 ? 0.1 : 0.045);
         }
 
         /// <summary>Place in the list of the chunk that holds a spot, new pieces first, or -1.</summary>
@@ -574,6 +568,80 @@ namespace Unascended.Tests
                 counts.Dispose();
                 piecePoints.Dispose();
                 shape.Dispose();
+            }
+        }
+
+        [Test]
+        public void ExtraPointsLieJustInsideUndamagedSlabs([Values(1, 2, 3, 4)] int depth)
+        {
+            int extra = 0;
+            for (int n = 0; n < 60; n++)
+            {
+                HitNumber(n, depth, out _, out _);
+                double3[] points = live.LastPoints.ToArray();
+                for (int p = Amounts[depth - 1].nearPieces; p < points.Length; p++)
+                {
+                    // The other points lie in slabs that broke. Only the extra ones lie in a slab that is still whole.
+                    bool inWhole = false;
+                    for (int s = 0; s < 180 && !inWhole; s++)
+                        inWhole = live.IndexOf(s) >= 0 && SpreadFracture.Outside(whole, s, points[p]) < -1e-3;
+                    if (!inWhole) continue;
+                    extra++;
+                    double behind = double.MaxValue;
+                    foreach (int s in broken.AsArray())
+                        behind = math.min(behind, math.distance(SpreadFracture.ClosestPoint(whole, s, points[p]), points[p]));
+                    Assert.Less(behind, 0.3 + 1e-3, $"Hit {n}: point {p} is too far behind the seam");
+                }
+            }
+            TestContext.WriteLine($"Extra points depth {depth}: {extra / 60.0:0.0} per hit");
+            Assert.Greater(extra, 0);
+        }
+
+        [Test]
+        public void CuttingOnlyWhatNewPointsChangeEqualsCuttingEverything([Values(1, 2, 3, 4)] int depth)
+        {
+            // Slice 3e2 adds points after the first cut and re-cuts only the parts they change.
+            var points = new NativeList<double3>(Allocator.Persistent);
+            ConvexPieces first = new ConvexPieces(Allocator.Persistent), quick = new ConvexPieces(Allocator.Persistent), full = new ConvexPieces(Allocator.Persistent);
+            NativeList<int> firstCounts = new NativeList<int>(Allocator.Persistent), firstPoints = new NativeList<int>(Allocator.Persistent);
+            NativeList<int> counts = new NativeList<int>(Allocator.Persistent), piecePoints = new NativeList<int>(Allocator.Persistent);
+            NativeList<int> fullCounts = new NativeList<int>(Allocator.Persistent), fullPoints = new NativeList<int>(Allocator.Persistent);
+            var loose = new NativeArray<bool>(whole.Count, Allocator.Persistent);
+            int turned = 0;
+            try
+            {
+                for (int n = 0; n < 5; n++)
+                {
+                    HitNumber(n, depth, out int slab, out float3 hit);
+                    points.Clear();
+                    points.AddRange(live.LastPoints);
+                    int old = points.Length - 1;
+                    double3 last = points[old];
+                    points.Length = old;
+                    SpreadFracture.Cut(whole, points.AsArray(), ref first, firstCounts, firstPoints, loose);
+                    points.Add(last);
+                    SpreadFracture.CutWithNewPoints(whole, points.AsArray(), old, first, firstCounts, firstPoints, ref quick, counts, piecePoints, loose);
+                    SpreadFracture.Cut(whole, points.AsArray(), ref full, fullCounts, fullPoints, loose);
+                    CollectionAssert.AreEqual(fullCounts.AsArray().ToArray(), counts.AsArray().ToArray(), $"Hit {n}");
+                    CollectionAssert.AreEqual(fullPoints.AsArray().ToArray(), piecePoints.AsArray().ToArray(), $"Hit {n}");
+                    CollectionAssert.AreEqual(full.Corners.AsArray().ToArray(), quick.Corners.AsArray().ToArray(), $"Hit {n}");
+                    if (quick.Count != first.Count) turned++;
+                }
+                Assert.Greater(turned, 0, "The last point changed something");
+            }
+            finally
+            {
+                points.Dispose();
+                first.Dispose();
+                quick.Dispose();
+                full.Dispose();
+                firstCounts.Dispose();
+                firstPoints.Dispose();
+                counts.Dispose();
+                piecePoints.Dispose();
+                fullCounts.Dispose();
+                fullPoints.Dispose();
+                loose.Dispose();
             }
         }
 

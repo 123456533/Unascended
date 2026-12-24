@@ -387,6 +387,70 @@ namespace Unascended.Destruction
             }
         }
 
+        /// <summary>
+        /// Gives exactly what <see cref="Cut"/> would give after points were added at the end of the list, but only cuts
+        /// the parts that a new point changes. New points must not lie in a loose shape. The "old" lists are the
+        /// results of the cut without the new points.
+        /// </summary>
+        public static void CutWithNewPoints(in ConvexPieces shapes, NativeArray<double3> points, int oldPoints,
+            in ConvexPieces oldPieces, NativeList<int> oldCounts, NativeList<int> oldPiecePoints, ref ConvexPieces pieces,
+            NativeList<int> counts, NativeList<int> piecePoints, NativeArray<bool> loose)
+        {
+            VoronoiFracture.CheckPoints(points);
+            pieces.Clear();
+            counts.Clear();
+            piecePoints.Clear();
+            var shape = new ConvexShape(Allocator.Temp);
+            var current = new ConvexShape(Allocator.Temp);
+            var next = new ConvexShape(Allocator.Temp);
+            var clipper = new ConvexClipper(Allocator.Temp);
+            try
+            {
+                int part = 0;
+                for (int s = 0; s < shapes.Count; s++)
+                {
+                    shapes.CopyTo(s, ref shape);
+                    int before = pieces.Count;
+                    for (int end = part + oldCounts[s]; part < end; part++)
+                    {
+                        int point = oldPiecePoints[part];
+                        if (loose[s] || !AnyNewCloser(oldPieces, part, points, oldPoints, point)) oldPieces.CopyTo(part, ref current);
+                        else if (!VoronoiFracture.CutCell(shape, points, point, ref current, ref next, ref clipper)) continue;
+                        pieces.Add(current);
+                        piecePoints.Add(point);
+                    }
+                    for (int i = oldPoints; i < points.Length && !loose[s]; i++)
+                    {
+                        if (OwnsNothing(shape, points, i)) continue;
+                        if (!VoronoiFracture.CutCell(shape, points, i, ref current, ref next, ref clipper)) continue;
+                        pieces.Add(current);
+                        piecePoints.Add(i);
+                    }
+                    counts.Add(pieces.Count - before);
+                }
+            }
+            finally
+            {
+                shape.Dispose();
+                current.Dispose();
+                next.Dispose();
+                clipper.Dispose();
+            }
+        }
+
+        /// <summary>True when a new point is about as close to a corner of a part as the part's own point, or closer.</summary>
+        private static bool AnyNewCloser(in ConvexPieces parts, int part, NativeArray<double3> points, int oldPoints, int own)
+        {
+            ConvexPiece info = parts.Pieces[part];
+            for (int c = 0; c < info.CornerCount; c++)
+            {
+                double3 corner = parts.Corners[info.CornerStart + c];
+                double limit = math.distancesq(corner, points[own]) + 1e-4;
+                for (int i = oldPoints; i < points.Length; i++) if (math.distancesq(corner, points[i]) < limit) return true;
+            }
+            return false;
+        }
+
         /// <summary>True when one other point is closer to every corner, and so to the whole convex shape.</summary>
         private static bool OwnsNothing(in ConvexShape shape, NativeArray<double3> points, int i)
         {
