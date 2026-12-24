@@ -26,7 +26,7 @@ namespace Unascended.Destruction
     }
 
     /// <summary>
-    /// A structure that can be broken (Step 3 slices 3b to 3d1). Sits on the Tower object, keeps the list
+    /// A structure that can be broken (Step 3 slices 3b to 3d2). Sits on the Tower object, keeps the list
     /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit on a whole
     /// slab breaks it and every other whole slab within reach, and swaps their objects for one per piece.
     /// Pieces stay in place; falling is Step 4. Pieces do not break again yet.
@@ -34,7 +34,8 @@ namespace Unascended.Destruction
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, slab by slab, because a strong hit makes over 100. Until its
     /// turn a broken slab keeps its old object, which has exactly the outline of its pieces together, so
-    /// shots hit the same spots and the result does not depend on the frame rate.
+    /// shots hit the same spots and the result does not depend on the frame rate. A piece that crosses a seam
+    /// gets its object with the first of its slabs, and may overlap the old object of another for a few frames.
     ///
     /// Each piece is drawn slightly smaller so cracks show, but its collider has the exact shape, so
     /// a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
@@ -45,6 +46,7 @@ namespace Unascended.Destruction
         private readonly List<Mesh> pieceMeshes = new List<Mesh>();
         private readonly List<int> waiting = new List<int>();   // broken slabs whose pieces have no objects yet
         private NativeList<int> brokenIds;
+        private NativeList<int> pieceIds;   // working space
         private int workFrame = -1;
         private double workMilliseconds;   // spent in frame workFrame
         private BreakResult lastBreak;
@@ -62,6 +64,7 @@ namespace Unascended.Destruction
             Release();
             Live = new LiveChunks();
             brokenIds = new NativeList<int>(32, Allocator.Persistent);
+            pieceIds = new NativeList<int>(32, Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
             this.material = material;
@@ -76,6 +79,7 @@ namespace Unascended.Destruction
             Live?.Dispose();
             Live = null;
             if (brokenIds.IsCreated) brokenIds.Dispose();
+            if (pieceIds.IsCreated) pieceIds.Dispose();
             waiting.Clear();
             lastBreak = default;
             objects.Clear();
@@ -208,11 +212,8 @@ namespace Unascended.Destruction
         {
             waiting.Remove(slabId);
             RemoveObject(slabId);
-            int first = 0;
-            while (Live[first].ParentId != slabId) first++;
-            int end = first;
-            while (end < Live.Count && Live[end].ParentId == slabId) end++;
-            AddPieceObjects(first, end);
+            Live.PiecesOf(slabId, pieceIds);
+            AddPieceObjects(pieceIds);
         }
 
         private void RemoveObject(int chunkId)
@@ -225,8 +226,8 @@ namespace Unascended.Destruction
             DestroySafely(go);
         }
 
-        /// <summary>Makes an object for the chunks from one place in the list up to, but not including, another.</summary>
-        private void AddPieceObjects(int first, int end)
+        /// <summary>Makes an object for each of these pieces that has none yet.</summary>
+        private void AddPieceObjects(NativeList<int> ids)
         {
             var vertices = new NativeList<float3>(128, Allocator.Temp);
             var normals = new NativeList<float3>(128, Allocator.Temp);
@@ -234,14 +235,16 @@ namespace Unascended.Destruction
             var interior = new NativeList<int>(128, Allocator.Temp);
             try
             {
-                for (int i = first; i < end; i++)
+                foreach (int id in ids)
                 {
+                    if (objects.ContainsKey(id)) continue;   // made with another slab it comes from
+                    int i = Live.IndexOf(id);
                     vertices.Clear();
                     normals.Clear();
                     outside.Clear();
                     interior.Clear();
                     ConvexMesher.Append(Live.Shapes, i, vertices, normals, outside, interior);
-                    AddPieceObject(Live[i].Id, Centre(Live.Shapes, i), vertices, normals, outside, interior);
+                    AddPieceObject(id, Centre(Live.Shapes, i), vertices, normals, outside, interior);
                 }
             }
             finally

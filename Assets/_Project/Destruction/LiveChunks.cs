@@ -9,7 +9,10 @@ namespace Unascended.Destruction
     {
         public int Id;
 
-        /// <summary>Number of the chunk this one was broken from, or <see cref="Chunk.NoParent"/>.</summary>
+        /// <summary>
+        /// Number of the chunk this one was broken from, or <see cref="Chunk.NoParent"/>. A piece joined across
+        /// seams comes from several slabs: this is the lowest one. <see cref="LiveChunks.PiecesOf"/> knows all.
+        /// </summary>
         public int ParentId;
 
         public ChunkLevel Level;
@@ -46,6 +49,13 @@ namespace Unascended.Destruction
         private NativeList<int> pieceCounts;
         private NativeList<int> piecePoints;
 
+        // Parts of one piece joined across seams, and which piece each part went to.
+        private ConvexPieces joined;
+        private NativeList<int> pieceOfPart;
+
+        // (broken chunk, piece) for every piece that holds some of that chunk.
+        private NativeList<int2> origins;
+
         public LiveChunks()
         {
             chunks = new NativeList<LiveChunk>(256, Allocator.Persistent);
@@ -57,6 +67,9 @@ namespace Unascended.Destruction
             points = new NativeList<double3>(64, Allocator.Persistent);
             pieceCounts = new NativeList<int>(32, Allocator.Persistent);
             piecePoints = new NativeList<int>(256, Allocator.Persistent);
+            joined = new ConvexPieces(Allocator.Persistent);
+            pieceOfPart = new NativeList<int>(256, Allocator.Persistent);
+            origins = new NativeList<int2>(256, Allocator.Persistent);
         }
 
         public void Dispose()
@@ -71,6 +84,9 @@ namespace Unascended.Destruction
             points.Dispose();
             pieceCounts.Dispose();
             piecePoints.Dispose();
+            joined.Dispose();
+            pieceOfPart.Dispose();
+            origins.Dispose();
         }
 
         public int Count => chunks.Length;
@@ -125,15 +141,22 @@ namespace Unascended.Destruction
             // Fracture first: if it throws, the list is still untouched.
             int index = LoadShape(id);
             VoronoiFracture.Fracture(shape, pieceCount, seed, ref broken);
-            return ReplaceWithBroken(index);
+            LiveChunk parent = RemoveAt(index);
+            for (int i = 0; i < broken.Count; i++)
+            {
+                origins.Add(new int2(id, NextId));
+                AddPiece(broken, i, parent);
+            }
+            return broken.Count;
         }
 
         /// <summary>
         /// Breaks the slab that was hit and every other whole slab within reach, all along the same cracks
-        /// (slice 3d1). A slab stays whole when the reach goes less than <paramref name="grazeDepth"/>
+        /// (slice 3d1), then joins parts of one piece across the seams between them (slice 3d2).
+        /// A slab stays whole when the reach goes less than <paramref name="grazeDepth"/>
         /// metres into it, or when no crack crosses it. The hit is in the structure's own coordinates.
         /// Puts the broken slabs in <paramref name="brokenIds"/>, in number order, and returns how many
-        /// pieces were made. They are the last ones in the list, slab after slab in that same order.
+        /// pieces were made. They are the last ones in the list, ordered by the first slab they come from.
         /// </summary>
         public int BreakAround(int hitId, float3 hit, in FractureAmounts amounts, float grazeDepth, uint seed,
             NativeList<int> brokenIds)
@@ -158,17 +181,37 @@ namespace Unascended.Destruction
             SpreadFracture.Scatter(inReach, hitShape, hit, amounts, seed, points);
             SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts, piecePoints);
 
-            int made = 0, first = 0;
+            // Whole slabs do not take part in joining.
+            int part = 0;
             for (int s = 0; s < inReachIds.Length; s++)
             {
-                int count = pieceCounts[s];
-                if (count > 1)
+                if (pieceCounts[s] > 1) brokenIds.Add(inReachIds[s]);
+                else for (int i = 0; i < pieceCounts[s]; i++) piecePoints[part + i] = -1;
+                part += pieceCounts[s];
+            }
+            SeamJoiner.Join(broken, piecePoints.AsArray(), points.AsArray(), ref joined, pieceOfPart);
+
+            // Parts come slab by slab and pieces in the order of their first part, so a piece is always added
+            // while going through the first slab it comes from.
+            int firstId = NextId, made = joined.Count;
+            part = 0;
+            for (int s = 0; s < inReachIds.Length; s++)
+            {
+                int end = part + pieceCounts[s];
+                if (pieceCounts[s] <= 1)
                 {
-                    ReplaceWithBroken(IndexOf(inReachIds[s]), first, count);
-                    brokenIds.Add(inReachIds[s]);
-                    made += count;
+                    part = end;
+                    continue;
                 }
-                first += count;
+                LiveChunk parent = RemoveAt(IndexOf(inReachIds[s]));
+                for (; part < end; part++)
+                {
+                    int id = firstId + pieceOfPart[part];
+                    origins.Add(new int2(parent.Id, id));
+                    // Slabs come in number order, so the bottom layer is first: if any slab a piece comes from
+                    // stands on the floor, the first one does.
+                    if (id == NextId) AddPiece(joined, pieceOfPart[part], parent);
+                }
             }
             return made;
         }
@@ -188,27 +231,38 @@ namespace Unascended.Destruction
             return index;
         }
 
-        private int ReplaceWithBroken(int index) => ReplaceWithBroken(index, 0, broken.Count);
-
-        /// <summary>Replaces a chunk with some of the pieces in the working space.</summary>
-        private int ReplaceWithBroken(int index, int first, int count)
+        private LiveChunk RemoveAt(int index)
         {
-            LiveChunk parent = chunks[index];
+            LiveChunk gone = chunks[index];
             chunks.RemoveAt(index);
             shapes.RemoveAt(index);
-            for (int i = first; i < first + count; i++)
+            return gone;
+        }
+
+        /// <summary>Adds a piece from the working space at the end of the list.</summary>
+        private void AddPiece(in ConvexPieces from, int piece, in LiveChunk parent)
+        {
+            from.CopyTo(piece, ref shape);
+            shapes.Add(shape);
+            chunks.Add(new LiveChunk
             {
-                broken.CopyTo(i, ref shape);
-                shapes.Add(shape);
-                chunks.Add(new LiveChunk
-                {
-                    Id = NextId++,
-                    ParentId = parent.Id,
-                    Level = parent.Level < ChunkLevel.Rubble ? parent.Level + 1 : ChunkLevel.Rubble,
-                    Anchored = parent.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
-                });
-            }
-            return count;
+                Id = NextId++,
+                ParentId = parent.Id,
+                Level = parent.Level < ChunkLevel.Rubble ? parent.Level + 1 : ChunkLevel.Rubble,
+                Anchored = parent.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
+            });
+        }
+
+        /// <summary>
+        /// Replaces <paramref name="ids"/> with every piece that holds some of a broken chunk, in number
+        /// order. A piece joined across a seam is in the list of each slab it comes from.
+        /// </summary>
+        public void PiecesOf(int brokenId, NativeList<int> ids)
+        {
+            ids.Clear();
+            for (int i = 0; i < origins.Length; i++)
+                if (origins[i].x == brokenId && IndexOf(origins[i].y) >= 0) ids.Add(origins[i].y);
+            ids.Sort();
         }
 
         /// <summary>
@@ -219,9 +273,11 @@ namespace Unascended.Destruction
         {
             int best = -1;
             float bestOutside = float.MaxValue;
-            for (int i = 0; i < chunks.Length; i++)
+            for (int o = 0; o < origins.Length; o++)
             {
-                if (chunks[i].ParentId != parentId) continue;
+                if (origins[o].x != parentId) continue;
+                int i = IndexOf(origins[o].y);
+                if (i < 0) continue;
 
                 // How far the point is in front of the face it is most in front of. 0 or less: inside.
                 float outside = float.MinValue;
@@ -235,7 +291,7 @@ namespace Unascended.Destruction
                 if (outside < bestOutside)
                 {
                     bestOutside = outside;
-                    best = chunks[i].Id;
+                    best = origins[o].y;
                 }
             }
             return best;

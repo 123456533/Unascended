@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Unascended.Tests
 {
     /// <summary>
-    /// Checks what a hit does to the real tower's scene objects (Step 3 slices 3b to 3d1), without Play
+    /// Checks what a hit does to the real tower's scene objects (Step 3 slices 3b to 3d2), without Play
     /// mode: the slabs in reach are swapped for pieces with matching numbers and colliders, other slabs are
     /// left alone, the result is the same at any frame rate, and floor hits, hits on pieces and hits too weak for the material
     /// break nothing.
@@ -155,7 +155,7 @@ namespace Unascended.Tests
                                   $"{milliseconds / perPiece:0.000} ms per piece, slowest {slowest:0.00} ms for {slowestPieces} pieces");
             float worstCorner = 0f, worstFace = 0f;
             int trimmed = 0;
-            Assert.Greater(live.Count, 180 * 4);
+            Assert.Greater(live.Count, 180 * 3);
             Assert.AreEqual(live.Count, spawner.TowerRoot.childCount);
 
             for (int i = 0; i < live.Count; i++)

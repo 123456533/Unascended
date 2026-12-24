@@ -222,6 +222,50 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void PiecesAcrossSeamsBelongToEverySlabTheyComeFrom()
+        {
+            var broken = new NativeList<int>(Allocator.Persistent);
+            var ids = new NativeList<int>(Allocator.Persistent);
+            try
+            {
+                live.BreakAround(5, corners[slabs[5].CornerStart + 4], new FractureAmounts(2.5f, 30, 1), 0.05f, Seed, broken);
+
+                var slabsOf = new Dictionary<int, int>();
+                var random = new HitRandom(1u);
+                int fromElsewhere = 0;
+                foreach (int s in broken.AsArray())
+                {
+                    live.PiecesOf(s, ids);
+                    Assert.Greater(ids.Length, 0, $"Slab {s}");
+                    foreach (int id in ids.AsArray())
+                    {
+                        slabsOf[id] = slabsOf.TryGetValue(id, out int n) ? n + 1 : 1;
+                        int parent = live[live.IndexOf(id)].ParentId;
+                        Assert.LessOrEqual(parent, s, "The parent is the lowest slab");
+                        if (parent != s) fromElsewhere++;
+                    }
+
+                    // Whatever spot of the broken slab is hit, the piece found there really holds it.
+                    int c = slabs[s].CornerStart;
+                    for (int n = 0; n < 50; n++)
+                    {
+                        float a = (float)random.NextDouble(), b = (float)random.NextDouble();
+                        float3 spot = math.lerp(math.lerp(corners[c], corners[c + 1], a), math.lerp(corners[c + 4], corners[c + 5], a), b);
+                        int piece = live.PieceAt(s, spot);
+                        Assert.Less(SpreadFracture.Outside(live.Shapes, live.IndexOf(piece), spot), 1e-5, $"Slab {s} at {spot}");
+                    }
+                }
+                Assert.Greater(fromElsewhere, 0, "Some pieces cross a seam");
+                Assert.AreEqual(live.Count - (180 - broken.Length), slabsOf.Count, "Every piece belongs to a slab");
+            }
+            finally
+            {
+                broken.Dispose();
+                ids.Dispose();
+            }
+        }
+
+        [Test]
         public void BadInputThrowsAndChangesNothing()
         {
             Assert.Throws<ArgumentException>(() => live.Break(180, 8, Seed), "Number not used yet");

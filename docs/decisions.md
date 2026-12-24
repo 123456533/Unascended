@@ -263,7 +263,23 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 3 slice 3d1 closed (2026-12-23): the owner ran the Play check and reported that all of it works. The amounts, the 5 cm graze rule and the 8 ms per frame stay as they are. The owner gave no break times, so break time in Play mode is still not recorded (3f measures it).
 
-## Work stopped here (2026-12-23, Step 3 slice 3d1 closed)
+- Slice 3d2 built (2026-12-23): parts of one piece on both sides of a seam become one piece. Code choices (not game rules):
+  - `SeamJoiner`: two parts with the same crack point are joined when exactly one slab plane lies between them and both are behind all other slab planes (so the result has no dents). The joined shape is cut again from those planes and the original crack planes, and is thrown away if its volume differs from its parts. It turned out about as complex as planned, so the safeguard was not needed.
+  - A piece can now come from several slabs. `LiveChunk.ParentId` is the lowest of them; `LiveChunks.PiecesOf(slab)` lists every piece that holds some of a broken slab.
+  - A slab that no crack crosses stays whole and is not joined to anything.
+  - A joined piece gets its scene object with the first of its slabs. For a few frames it can overlap the old object of a slab that still waits. Hits there are passed on to the right piece, as in 3d1.
+  - Measured over 60 random hits per tier, average pieces before and after joining: tier 1: 15 to 11. Tier 2: 31 to 18. Tier 3: 65 to 36. Tier 4: 133 to 70 (most 87).
+  - Tier 4 is well above the "about 45 or more" from the plan's simulation. A test that does not use the joining rule found no two pieces left that could be joined, so the rest cannot be joined two at a time while pieces must stay convex. The likely reason is the inside of the tower's 12 corners (not measured separately).
+  - Pieces under 5 cm thick at tier 4: 7.7 to 1.2 per hit.
+  - Time in Edit mode tests, not Play mode: joining takes about 5 ms at tier 4 (2 ms at tier 3, under 1 ms below), all in the frame of the hit. Fewer objects make up for it: one tier 4 break took 21.8 ms in total over 2 frames, but its longest frame was 15.6 ms (one break in 3d1: 10.5 ms). Still under 33 ms, but nothing is drawn in that number. If 3f shows a stutter, Burst or moving the first object to the next frame are the options.
+  - Tests: EditMode 448 to 461. The volume check in the spread test is now per hit instead of per slab, because pieces cross slabs; the seam-crack test looks at the parts before joining.
+
+## Work stopped here (2026-12-23, Step 3 slice 3d2 built)
+Slice 3d2 is built and committed in two parts: EditMode 461 of 461 passed. Not checked: nothing run in Play mode; nobody has seen the joined pieces. Next: the owner's Play check (hit near a seam: no crack along the seam inside the damage, except at the inside of the tower's corners; tier 4: fewer pieces, no stutter; write down the time lines), then close 3d2, then 3e (pieces break again) in a fresh session.
+
+Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3d1, closed), kept for the record:
 Slice 3d1 is done, committed and checked by the owner in Play mode: EditMode 448 of 448 passed. Next, in a fresh session: slice 3d2 (join parts of one piece across a seam when the result is still convex and its volume matches; plan above). If it turns out far more complex than planned, stop and ask the owner.
 
 Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.

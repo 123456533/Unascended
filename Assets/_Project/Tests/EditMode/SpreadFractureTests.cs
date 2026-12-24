@@ -228,7 +228,7 @@ namespace Unascended.Tests
         // ---- Pieces ----
 
         [Test]
-        public void PiecesAreGoodSolidsAndKeepEverySlabsVolume([Values(1, 2, 3, 4)] int depth)
+        public void PiecesAreGoodSolidsAndKeepTheVolumeOfTheBrokenSlabs([Values(1, 2, 3, 4)] int depth)
         {
             int pieces = 0, brokenSlabs = 0, most = 0, thin = 0;
             double thinnest = double.MaxValue, milliseconds = 0.0;
@@ -241,24 +241,17 @@ namespace Unascended.Tests
                 brokenSlabs += broken.Length;
                 most = math.max(most, made);
 
-                int at = live.Count - made;
-                for (int b = 0; b < broken.Length; b++)
+                double volume = 0.0, expected = 0.0;
+                for (int at = live.Count - made; at < live.Count; at++)
                 {
-                    double volume = 0.0;
-                    int first = at;
-                    for (; at < live.Count && live[at].ParentId == broken[b]; at++)
-                    {
-                        Assert.IsNull(PieceChecks.Problem(live.Shapes, at), $"Hit {n} piece {live[at].Id}");
-                        volume += PieceChecks.Volume(live.Shapes, at);
-                        double thickness = PieceChecks.Thickness(live.Shapes, at);
-                        thinnest = math.min(thinnest, thickness);
-                        if (thickness < 0.05) thin++;
-                    }
-                    Assert.Greater(at - first, 1, $"Hit {n} slab {broken[b]}");
-                    double expected = PieceChecks.Volume(whole, broken[b]);
-                    Assert.AreEqual(expected, volume, expected * 1e-4, $"Hit {n} slab {broken[b]}");
+                    Assert.IsNull(PieceChecks.Problem(live.Shapes, at), $"Hit {n} piece {live[at].Id}");
+                    volume += PieceChecks.Volume(live.Shapes, at);
+                    double thickness = PieceChecks.Thickness(live.Shapes, at);
+                    thinnest = math.min(thinnest, thickness);
+                    if (thickness < 0.05) thin++;
                 }
-                Assert.AreEqual(live.Count, at, "Pieces come slab by slab, in the order of the list");
+                foreach (int slab in broken.AsArray()) expected += PieceChecks.Volume(whole, slab);
+                Assert.AreEqual(expected, volume, expected * 1e-4, $"Hit {n}");
             }
             TestContext.WriteLine($"Depth {depth}: {pieces / 60.0:0.0} pieces (most {most}) from {brokenSlabs / 60.0:0.0} slabs, " +
                                   $"{milliseconds / 60:0.00} ms with a new list; {thin / 60.0:0.0} pieces per hit under 5 cm thick, " +
@@ -283,9 +276,8 @@ namespace Unascended.Tests
             int compared = 0;
             for (int n = 0; n < 30; n++)
             {
-                int made = HitNumber(n, depth, out _, out _);
-                var cracks = new List<(int slab, double3 from, double3 to)>();
-                for (int i = live.Count - made; i < live.Count; i++) AddSurfaceCracks(i, cracks);
+                HitNumber(n, depth, out int hitSlab, out float3 hit);
+                List<(int slab, double3 from, double3 to)> cracks = CracksBeforeJoining(hitSlab, hit, depth, HitSeed.For(12345u, n));
 
                 foreach ((int slab, double3 from, double3 to) crack in cracks)
                 {
@@ -305,10 +297,44 @@ namespace Unascended.Tests
             Assert.Greater(compared, 100);
         }
 
-        /// <summary>Lines where a crack comes out at the slab's original surface.</summary>
-        private void AddSurfaceCracks(int index, List<(int, double3, double3)> cracks)
+        /// <summary>Cuts the slabs that broke again, one by one, and returns the cracks on their surfaces.</summary>
+        private List<(int, double3, double3)> CracksBeforeJoining(int hitSlab, float3 hit, int depth, uint seed)
         {
-            ConvexPieces p = live.Shapes;
+            var cracks = new List<(int, double3, double3)>();
+            var shapes = new ConvexPieces(Allocator.Persistent);
+            var parts = new ConvexPieces(Allocator.Persistent);
+            var points = new NativeList<double3>(Allocator.Persistent);
+            var counts = new NativeList<int>(Allocator.Persistent);
+            var partPoints = new NativeList<int>(Allocator.Persistent);
+            var shape = new ConvexShape(Allocator.Persistent);
+            try
+            {
+                foreach (int s in broken.AsArray())
+                {
+                    whole.CopyTo(s, ref shape);
+                    shapes.Add(shape);
+                }
+                SpreadFracture.Scatter(shapes, broken.AsArray().IndexOf(hitSlab), hit, Amounts[depth - 1], seed, points);
+                SpreadFracture.Cut(shapes, points.AsArray(), ref parts, counts, partPoints);
+                int at = 0;
+                for (int s = 0; s < counts.Length; s++)
+                    for (int i = 0; i < counts[s]; i++) AddSurfaceCracks(parts, at++, broken[s], cracks);
+            }
+            finally
+            {
+                shapes.Dispose();
+                parts.Dispose();
+                points.Dispose();
+                counts.Dispose();
+                partPoints.Dispose();
+                shape.Dispose();
+            }
+            return cracks;
+        }
+
+        /// <summary>Lines where a crack comes out at the slab's original surface.</summary>
+        private static void AddSurfaceCracks(in ConvexPieces p, int index, int slab, List<(int, double3, double3)> cracks)
+        {
             ConvexPiece info = p.Pieces[index];
             var ofCracks = new HashSet<int2>();
             for (int pass = 0; pass < 2; pass++)
@@ -322,7 +348,7 @@ namespace Unascended.Tests
                         int a = p.Loops[face.LoopStart + k], b = p.Loops[face.LoopStart + (k + 1) % face.LoopCount];
                         if (pass == 0) ofCracks.Add(new int2(b, a));
                         else if (ofCracks.Contains(new int2(a, b)))
-                            cracks.Add((live[index].ParentId, p.Corners[info.CornerStart + a], p.Corners[info.CornerStart + b]));
+                            cracks.Add((slab, p.Corners[info.CornerStart + a], p.Corners[info.CornerStart + b]));
                     }
                 }
             }
