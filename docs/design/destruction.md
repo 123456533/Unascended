@@ -17,7 +17,7 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - At most 300 bodies of debris exist at once, resting ones included (owner decision 2026-12-24, built in Step 5 slice 5b). The smallest go first, so big parts go last; age does not count.
 - Extra debris is removed with the same evaporation animation, with fewer particles (owner decision 2026-12-24, built in Step 5 slice 5d). The particles keep the speed of the piece.
 - Single pieces under 0.25 m (tune) dissolve as they break off and never become debris (owner decision 2026-12-24, built in Step 5 slice 5d).
-- Larger chunks that are removed don't dissolve in one go (owner decision 2026-12-24, not built, Step 5 slice 5d). They split into several smaller chunks, and those split again if needed, until the pieces are small enough to dissolve or it has happened 3 times. The limit of 3 keeps the number of pieces from growing too far.
+- Larger chunks that are removed don't dissolve in one go (owner decision 2026-12-24, built in Step 5 slice 5d; mainly for later in the game, when larger things dissolve). Chunks over 2 m (tune) split into several smaller chunks, and those split again if needed, until the pieces are small enough to dissolve or it has happened 3 times. The limit of 3 keeps the number of pieces from growing too far.
 - Two levels of destruction (small, detailed and large, structural) unlock with player progress.
 - Planetary destruction is mostly scripted. The player probably won't gain planetary destruction, except through some niche spellbooks that are out of the way, and it won't be on the same scale as the scripted events.
 

@@ -597,8 +597,17 @@ Newest at the bottom. Add the date, the decision and the reason.
   - They are rare: 14 pieces in 24 hits on the wall, and 91 pieces (0.09 m³) in a test with a base cut and 100 physics steps of shots. So most of what fades is removed by the cap.
   - The readout adds them to "dissolved". `DestructibleStructure.Dissolved` counts all debris that dissolved; with what stands, fell and evaporated it adds up to the whole tower (tested).
   - Measured (`docs/spike-results.md`): particles cost at most 5.3 ms in a frame. Two single frames were over 33 ms: 34.7 (first hit after starting Unity) and 36.6 (many bodies let go and removed at once). For slice 5f.
-  - Not built: larger chunks that split up to 3 times before dissolving. It is the third part of 5d and still has the open questions in the Step 5 plan above.
+  - Larger chunks that split up to 3 times before dissolving: part 3, see the next entry.
   - Tests: EditMode 633 to 636, PlayMode 11 to 13. The Icicle's look is pinned to numbers taken from the code before the move. Six older tests now count dissolved pieces too.
+
+- Slice 5d part 3 built (2026-12-24), waiting for the owner's Play check: large removed chunks split before they dissolve. The owner took all suggestions, and said it is mainly for later in the game, when larger things are dissolved. So it goes by size, and ordinary rubble dissolves as before.
+  - Values (fracture file, all tune): chunks over 2 m (longest side) split into 4 parts (`dissolveWholeSize`, `dissolveSplitPieces`), 0.15 s per round, at most 3 rounds. After that what is left dissolves whatever its size. At most 200 splitting pieces at once; above that, chunks dissolve right away.
+  - Only for removed debris now. The values are part of the look (`DissolveSplit` in `DissolveLook`), so a later spell can have its own. The Icicle's does not split.
+  - Code: `DissolveSplitter`. The pieces are only drawn (`Graphics.RenderMesh`): no bodies or colliders, not saved, never counted toward the 300. They fly straight on with the chunk's speed and spin, without gravity, so one can pass through the floor in the at most 0.45 s it takes.
+  - Every chunk of a removed group splits on its own.
+  - Found by `SameTowerTests` while building: the rotation of spinning pieces drifted through rounding until Unity complained. It is normalised every step now.
+  - Measured with four base cuts: no frame of the game's own part over 33 ms (longest 25.5 ms). The first large split after starting Unity is not in the warm-up, that is for 5f.
+  - Tests: EditMode 636 to 643, PlayMode 13 to 14.
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
@@ -612,9 +621,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5d parts 1 and 2 closed)
+## Work stopped here (2026-12-24, slice 5d part 3 built, Play check open)
 
-Slice 5d parts 1 and 2 (removed debris dissolves; single pieces under 0.25 m never become bodies) are built and committed: EditMode 636 of 636 and PlayMode 13 of 13 passed, and measured. The owner checked it in Play mode and both parts are closed. Next, in a fresh session: the open questions about larger chunks that split up to 3 times before dissolving, then ask whether 5e is still wanted, then 5f (two frames over 33 ms, see `docs/spike-results.md`).
+Slice 5d is built and committed in three parts: EditMode 643 of 643 and PlayMode 14 of 14 passed. The owner checked parts 1 and 2 in Play mode and they are closed. Part 3 (large removed chunks split before they dissolve) has not been looked at in Play mode yet. Next: the owner's Play check of part 3, then ask whether 5e is still wanted, then 5f.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 

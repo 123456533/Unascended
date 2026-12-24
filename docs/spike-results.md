@@ -279,3 +279,5 @@ Same script and settings, one run, bodies under 1 m³ no longer break by landing
 - **Two frames were over the limit of 33 ms.** 34.7 ms: the first hit after starting Unity (the first hit of the later cuts took 17 to 18 ms). 36.6 ms: the parts of the landed top were let go while the cap was full; letting go took 31 ms, of which 13 ms was making room, and of that 3 ms particles. A collapse was last measured in 4f, before there was a cap, so how much of this is new in 5d is not known. For slice 5f.
 - The particles, the Icicle's own included, cost at most 5.3 ms in any frame.
 - The whole main thread had one frame each of 55, 59 and 126 ms, like the single long frames noted before (probably the Editor, not proven).
+
+With part 3 (large chunks split first), `-Collapse` again, two base cuts without and two with 12 shots: longest frame of the game's own part 24.1 and 18.6 ms without shots, 23.5 and 25.5 ms with. None over 33 ms. The 36.6 ms frame did not come back, but physics differs from run to run, so that does not prove it is gone.
