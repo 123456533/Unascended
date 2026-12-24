@@ -98,6 +98,9 @@ namespace Unascended.Tests
                     break;
 
                 case DestructibleMaterial material:
+                    CheckAbove(material.LeastHoldingArea, 0f, "least holding area", label, problems);
+                    if (float.IsInfinity(material.LeastHoldingArea))
+                        problems.Add($"{label}: least holding area must be a finite number.");
                     // Indestructible materials ignore their hardness tier (docs/decisions.md).
                     if (material.Indestructible) break;
                     if (tiers == null)

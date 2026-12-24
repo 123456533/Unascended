@@ -15,7 +15,7 @@ namespace Unascended.Destruction
     internal static class SeamTurner
     {
         /// <summary>How far apart (metres) two faces can be and still touch.</summary>
-        private const double TouchTolerance = 1e-4;
+        internal const double TouchTolerance = 1e-4;
 
         /// <summary>Touching areas under 1 square centimetre are ignored.</summary>
         private const double LeastArea = 1e-4;
@@ -131,7 +131,7 @@ namespace Unascended.Destruction
         }
 
         /// <summary>Cuts off the part of a flat outline that is in front of a face.</summary>
-        private static void Trim(in ConvexPieces shapes, ConvexPiece info, ConvexFace face, ref NativeList<double3> polygon,
+        internal static void Trim(in ConvexPieces shapes, ConvexPiece info, ConvexFace face, ref NativeList<double3> polygon,
             ref NativeList<double3> next)
         {
             next.Clear();
@@ -209,11 +209,11 @@ namespace Unascended.Destruction
             return mostTaken > 0;
         }
 
-        private static double3 Corner(in ConvexPieces shapes, ConvexPiece info, ConvexFace face, int k) =>
+        internal static double3 Corner(in ConvexPieces shapes, ConvexPiece info, ConvexFace face, int k) =>
             shapes.Corners[info.CornerStart + shapes.Loops[face.LoopStart + k % face.LoopCount]];
 
         /// <summary>Lowest and highest corner of the box around a shape, a little bigger so touching boxes meet.</summary>
-        private static double3x2 Box(in ConvexPieces shapes, int shape)
+        internal static double3x2 Box(in ConvexPieces shapes, int shape)
         {
             ConvexPiece info = shapes.Pieces[shape];
             double3 lo = double.MaxValue, hi = double.MinValue;
@@ -226,6 +226,6 @@ namespace Unascended.Destruction
             return new double3x2(lo - TouchTolerance, hi + TouchTolerance);
         }
 
-        private static bool Meet(in double3x2 a, in double3x2 b) => math.all(a.c0 <= b.c1) && math.all(b.c0 <= a.c1);
+        internal static bool Meet(in double3x2 a, in double3x2 b) => math.all(a.c0 <= b.c1) && math.all(b.c0 <= a.c1);
     }
 }

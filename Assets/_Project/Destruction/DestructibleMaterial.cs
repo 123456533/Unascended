@@ -17,7 +17,12 @@ namespace Unascended.Destruction
         [Tooltip("If on, nothing can break this material, whatever the tier. Hardness tier is ignored.")]
         [SerializeField] private bool indestructible;
 
+        [Tooltip("Two chunks hold on to each other when they touch over at least this area, in square metres.")]
+        [Min(0.0001f)]
+        [SerializeField] private float leastHoldingArea = 0.05f;
+
         public int HardnessTier => hardnessTier;
         public bool Indestructible => indestructible;
+        public float LeastHoldingArea => leastHoldingArea;
     }
 }

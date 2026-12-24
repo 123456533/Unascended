@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   hardnessTier: 1
   indestructible: 1
+  leastHoldingArea: 0.05

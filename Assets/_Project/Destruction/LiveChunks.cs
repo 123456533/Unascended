@@ -25,6 +25,11 @@ namespace Unascended.Destruction
         /// a gap around it (slice 3d3). Only for drawing. It must never keep a chunk from falling (Step 4).
         /// </summary>
         public bool PartOfWall;
+
+        /// <summary>
+        /// True for a small piece knocked loose by a hit (Step 4). It holds on to nothing, not even the floor.
+        /// </summary>
+        public bool Loose;
     }
 
     /// <summary>
@@ -170,6 +175,7 @@ namespace Unascended.Destruction
             LiveChunk parent = RemoveAt(index);
             parent.ParentId = id;
             parent.PartOfWall = false;
+            parent.Loose = false;
             childrenOf.Add(id, new int2(childIds.Length, broken.Count));
             for (int i = 0; i < broken.Count; i++)
             {
@@ -274,6 +280,8 @@ namespace Unascended.Destruction
                         // small piece is not part of the wall: there were already cracks around it.
                         origin.PartOfWall &= piecePoints[part] >= amounts.nearPieces &&
                                              (parent.Level == ChunkLevel.Slab || parent.PartOfWall);
+                        // Small pieces come loose; leftovers stay attached (Step 4). What was loose stays loose.
+                        origin.Loose |= parent.Loose || piecePoints[part] < amounts.nearPieces;
                         from[piece] = origin;
                     }
                 }
@@ -312,6 +320,15 @@ namespace Unascended.Destruction
             return index;
         }
 
+        /// <summary>Takes chunks out of the structure, because they fell (Step 4). Their numbers are never reused.</summary>
+        public void Remove(NativeArray<int> ids)
+        {
+            // Check first, so a wrong number changes nothing.
+            foreach (int id in ids)
+                if (IndexOf(id) < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
+            foreach (int id in ids) RemoveAt(IndexOf(id));
+        }
+
         private LiveChunk RemoveAt(int index)
         {
             LiveChunk gone = chunks[index];
@@ -322,7 +339,7 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// Adds a piece from the working space at the end of the list. <paramref name="origin"/> holds the
-        /// parent's number, whether any parent was anchored, their deepest level, and the wall mark.
+        /// parent's number, whether any parent was anchored, their deepest level, the wall mark and the loose mark.
         /// </summary>
         private void AddPiece(in ConvexPieces from, int piece, in LiveChunk origin)
         {
@@ -335,6 +352,7 @@ namespace Unascended.Destruction
                 Level = origin.Level < ChunkLevel.Rubble ? origin.Level + 1 : ChunkLevel.Rubble,
                 Anchored = origin.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
                 PartOfWall = origin.PartOfWall,
+                Loose = origin.Loose,
             });
         }
 
@@ -382,7 +400,7 @@ namespace Unascended.Destruction
                 open.Length--;
                 if (!childrenOf.TryGetValue(id, out int2 children))
                 {
-                    if (id != brokenId) ids.Add(id);   // never broken, so it still exists
+                    if (id != brokenId && IndexOf(id) >= 0) ids.Add(id);   // never broken; gone only if it fell
                     continue;
                 }
                 for (int i = 0; i < children.y; i++)

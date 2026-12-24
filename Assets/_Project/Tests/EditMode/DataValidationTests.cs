@@ -181,6 +181,15 @@ namespace Unascended.Tests
             StringAssert.Contains("depth 3 makes 1 near and 0 large", problems[0]);
         }
 
+        [TestCase(0f, "least holding area is 0")]
+        [TestCase(float.PositiveInfinity, "least holding area must be a finite")]
+        public void BadHoldingAreaIsCaught(float value, string expected)
+        {
+            var problems = ValidateEdited<DestructibleMaterial>("leastHoldingArea", p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
         [Test]
         public void IcicleLengthOfZeroIsCaught()
         {
