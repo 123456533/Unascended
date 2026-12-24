@@ -449,13 +449,30 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Run once in Play mode by a temporary script (not kept): 5 of 6, 21 of 24, 47 of 53 and 38 of 41 pieces on the ground 7 s after the shot, furthest 15 m. After `B` the top dropped 2 m in 1 s, and 7.3 m by 7 s. Worst frame 18 to 22 ms during hits and collapse, without screenshots, but 107 ms at the first shot (for slice 4e).
   - Tests: EditMode 545 to 552.
 - Slice 4a2 closed (2026-12-24): the owner ran the fourth Play check and reported that it all looks good. The owner chose to go straight to 4b, so load-bearing failure is not added before it; it stays on the Revisit list.
+- Slice 4b built (2026-12-24), waiting for the owner's Play check: hits break what fell, bodies split, bodies off the floor are removed. Code choices (not game rules):
+  - Fallen chunks live in a second chunk list (`DestructibleStructure.Fallen`), with their shapes where they were before they fell. A hit on a moved and turned body is turned back to there, so the wall's breaking code is used unchanged. Only the body that was hit breaks, not others lying against it.
+  - A hit record on a fallen chunk stores that turned-back spot. So the records alone give the same chunks again, standing and fallen, whatever the physics did (tested).
+  - Pieces made by breaking something that fell are numbered from 1,000,000, so the standing tower's numbers never depend on them.
+  - Pieces ride along on their body until all have their objects, then every loose piece and every group that still holds together goes on as its own body, with the speed that part had. The heaviest group stays the old body.
+  - What is left of the body that was hit takes its share of the icicle's momentum by weight, like the wall does, but it does move.
+  - Pieces of a loose piece that already got away are not slippery: they have nothing to slide out of.
+  - A body is removed when its balance point is 20 m below the tower's foot (`removeBelowDepth`, budgets file, placeholder), one per physics step.
+  - The warm-up also practises one hit on a fallen chunk. The readout says "(now 9 bodies)" for such hits.
+  - Replaced test: `HitsOnFallenPiecesAreRecordedAndBreakNothing` (the old rule). `FallenChunksKeepTheirShapesUntilForgotten` became `RemovedNumbersAreNeverReused`.
+  - Run once in Play mode by a temporary script (not kept), 13 tier 4 shots at the top: 3 while it fell, 10 after it landed. All broke it; the 3 standing chunks did not change; the top went from 671 to 450 t. Break work per frame 8 to 24 ms, three frames of 49 to 52 ms, all three within a moment of a screenshot (for slice 4e). 721 bodies at the end, over twice the cap of 300 that Step 5 will enforce.
+  - Yellow hit markers stay where the hit was, so they hang in the air when the body moves on.
+  - Tests: EditMode 552 to 564.
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4a2 closed, 4b not started)
+## Work stopped here (2026-12-24, slice 4b built, waiting for the owner's Play check)
+
+Slice 4b is built and committed in two parts: EditMode 564 of 564 passed, and one automatic run in Play mode (entry above). Next: the owner's Play check (shoot the top while it falls and after it lands). Then, in a fresh session, slice 4c (landing damage). Nothing of 4c is built.
+
+Earlier note (slice 4a2 closed), kept for the record:
 
 Slice 4a2 is built and committed: EditMode 552 of 552 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force, the second to normal friction coming back, the third to a wall that absorbs force, a speed limit and tugs (entries above). The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 4b, as in the approved Step 4 plan above (falling and landed pieces can be hit by the same rules as the wall, a body splits if its connection is cut, bodies that fall off the floor are removed). Nothing of 4b is built. Today a hit on a fallen piece is recorded and shoves it, but breaks nothing, and `LiveChunks` forgets fallen chunks once their bodies are made (`ForgetFallen`).
 
