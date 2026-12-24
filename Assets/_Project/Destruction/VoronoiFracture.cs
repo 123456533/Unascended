@@ -76,16 +76,29 @@ namespace Unascended.Destruction
         /// <summary>Replaces the contents of <paramref name="shape"/> with a copy of one piece.</summary>
         public void CopyTo(int piece, ref ConvexShape shape)
         {
+            // Spans: one check per list instead of one per value (slice 3f2).
             ConvexPiece info = Pieces[piece];
-            shape.Clear();
-            for (int i = 0; i < info.CornerCount; i++) shape.Corners.Add(Corners[info.CornerStart + i]);
-            for (int f = 0; f < info.FaceCount; f++)
+            ReadOnlySpan<float3> corners = Corners.AsArray().AsReadOnlySpan().Slice(info.CornerStart, info.CornerCount);
+            ReadOnlySpan<ConvexFace> faces = Faces.AsArray().AsReadOnlySpan().Slice(info.FaceStart, info.FaceCount);
+            ReadOnlySpan<int> loops = Loops.AsArray().AsReadOnlySpan();
+            int loopCount = 0;
+            for (int f = 0; f < faces.Length; f++) loopCount += faces[f].LoopCount;
+            shape.Corners.ResizeUninitialized(corners.Length);
+            shape.Faces.ResizeUninitialized(faces.Length);
+            shape.Loops.ResizeUninitialized(loopCount);
+
+            Span<double3> toCorners = shape.Corners.AsArray().AsSpan();
+            Span<ConvexFace> toFaces = shape.Faces.AsArray().AsSpan();
+            Span<int> toLoops = shape.Loops.AsArray().AsSpan();
+            for (int i = 0; i < corners.Length; i++) toCorners[i] = corners[i];
+            int at = 0;
+            for (int f = 0; f < faces.Length; f++)
             {
-                ConvexFace face = Faces[info.FaceStart + f];
-                int from = face.LoopStart;
-                face.LoopStart = shape.Loops.Length;
-                for (int k = 0; k < face.LoopCount; k++) shape.Loops.Add(Loops[from + k]);
-                shape.Faces.Add(face);
+                ConvexFace face = faces[f];
+                loops.Slice(face.LoopStart, face.LoopCount).CopyTo(toLoops.Slice(at));
+                face.LoopStart = at;
+                at += face.LoopCount;
+                toFaces[f] = face;
             }
         }
 
@@ -115,6 +128,40 @@ namespace Unascended.Destruction
                 info.CornerStart -= gone.CornerCount;
                 info.FaceStart -= gone.FaceCount;
                 Pieces[i] = info;
+            }
+        }
+    }
+
+    /// <summary>The plane halfway between a crack point and another one, seen from the first.</summary>
+    internal struct CrackPlane
+    {
+        public double3 Normal;
+        public double Offset;
+
+        /// <summary>The spot halfway between the two points.</summary>
+        public double3 Middle;
+
+        /// <summary>Squared distance from the first point to the plane. Infinite for the point itself, which cuts nothing.</summary>
+        public double DistanceSquared;
+
+        /// <summary>The planes between point <paramref name="i"/> and every point, in the order of the points.</summary>
+        public static void Fill(ReadOnlySpan<double3> points, int i, Span<CrackPlane> planes)
+        {
+            for (int j = 0; j < points.Length; j++)
+            {
+                if (j == i)
+                {
+                    planes[j] = new CrackPlane { DistanceSquared = double.PositiveInfinity };
+                    continue;
+                }
+                double3 normal = math.normalize(points[j] - points[i]), middle = (points[i] + points[j]) * 0.5;
+                planes[j] = new CrackPlane
+                {
+                    Normal = normal,
+                    Offset = math.dot(normal, middle),
+                    Middle = middle,
+                    DistanceSquared = math.distancesq(points[i], points[j]) * 0.25,
+                };
             }
         }
     }
@@ -160,19 +207,17 @@ namespace Unascended.Destruction
             pieces.Clear();
             var current = new ConvexShape(Allocator.Temp);
             var next = new ConvexShape(Allocator.Temp);
-            var clipper = new ConvexClipper(Allocator.Temp);
             try
             {
                 for (int i = 0; i < points.Length; i++)
                 {
-                    if (CutCell(shape, points, i, ref current, ref next, ref clipper)) pieces.Add(current);
+                    if (CutCell(shape, points, i, ref current, ref next)) pieces.Add(current);
                 }
             }
             finally
             {
                 current.Dispose();
                 next.Dispose();
-                clipper.Dispose();
             }
         }
 
@@ -196,19 +241,39 @@ namespace Unascended.Destruction
         /// <paramref name="current"/>. Returns false when the point owns nothing.
         /// </summary>
         internal static bool CutCell(in ConvexShape shape, NativeArray<double3> points, int i, ref ConvexShape current,
-            ref ConvexShape next, ref ConvexClipper clipper)
+            ref ConvexShape next)
+        {
+            Span<CrackPlane> planes = stackalloc CrackPlane[points.Length];
+            CrackPlane.Fill(points.AsReadOnlySpan(), i, planes);
+            return CutCell(shape, planes, points[i], ref current, ref next);
+        }
+
+        /// <summary>The same with the planes already worked out (<see cref="CrackPlane.Fill"/>), for cutting many shapes.</summary>
+        internal static bool CutCell(in ConvexShape shape, ReadOnlySpan<CrackPlane> planes, double3 point, ref ConvexShape current,
+            ref ConvexShape next)
         {
             current.CopyFrom(shape);
-            for (int j = 0; j < points.Length; j++)
+            ReadOnlySpan<double3> corners = current.Corners.AsArray().AsReadOnlySpan();
+            double furthest = FurthestSquared(corners, point);
+            for (int j = 0; j < planes.Length; j++)
             {
-                if (j == i) continue;
-                double3 normal = math.normalize(points[j] - points[i]);
-                double offset = math.dot(normal, (points[i] + points[j]) * 0.5);
-                if (!ConvexClipper.Cuts(current, normal, offset)) continue;
-                if (!clipper.Clip(current, normal, offset, ref next)) return false;
+                // The plane is further from the point than every corner, so it cannot cut. True for most of them. The
+                // rounding in this is a billion times smaller than the distance that counts as cutting.
+                if (planes[j].DistanceSquared >= furthest) continue;
+                if (!ConvexClipper.Cuts(corners, planes[j].Normal, planes[j].Offset)) continue;
+                if (!ConvexClipper.Clip(current, planes[j].Normal, planes[j].Offset, ref next)) return false;
                 (current, next) = (next, current);
+                corners = current.Corners.AsArray().AsReadOnlySpan();
+                furthest = FurthestSquared(corners, point);
             }
             return true;
+        }
+
+        private static double FurthestSquared(ReadOnlySpan<double3> corners, double3 point)
+        {
+            double furthest = 0.0;
+            for (int c = 0; c < corners.Length; c++) furthest = math.max(furthest, math.distancesq(corners[c], point));
+            return furthest;
         }
 
         /// <summary>

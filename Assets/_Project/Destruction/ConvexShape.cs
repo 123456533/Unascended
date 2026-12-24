@@ -97,43 +97,39 @@ namespace Unascended.Destruction
     }
 
     /// <summary>
-    /// Cuts convex shapes with a flat plane, keeping one side (Step 3 slice 3a). Holds working lists
-    /// that are reused from cut to cut, so cutting allocates nothing once they have grown.
+    /// Cuts convex shapes with a flat plane, keeping one side (Step 3 slice 3a). This runs hundreds of times per hit, so
+    /// it reads and writes lists as spans (one check per list, not one per value) and allocates nothing (slice 3f2).
     /// </summary>
-    public struct ConvexClipper : IDisposable
+    public static class ConvexClipper
     {
         /// <summary>Corners closer to the plane than this (metres) count as exactly on it.</summary>
         public const double OnPlaneTolerance = 1e-6;
 
-        private NativeList<double> distances;   // each source corner's distance past the plane
-        private NativeList<int> newIndex;       // source corner -> corner in the result, or -1
-        private NativeList<int3> cutEdges;      // (from, to, corner in the result) for each edge cut
-        private NativeList<bool> onPlane;       // for each corner in the result
-        private NativeList<int2> planeEdges;    // kept face edges lying on the plane
-
-        public ConvexClipper(Allocator allocator)
+        /// <summary>Working space for one cut.</summary>
+        private ref struct Work
         {
-            distances = new NativeList<double>(32, allocator);
-            newIndex = new NativeList<int>(32, allocator);
-            cutEdges = new NativeList<int3>(32, allocator);
-            onPlane = new NativeList<bool>(32, allocator);
-            planeEdges = new NativeList<int2>(32, allocator);
-        }
+            public ReadOnlySpan<double3> Source;
+            public Span<double> Distances;   // each source corner's distance past the plane
+            public Span<int> NewIndex;       // source corner -> corner in the result, or -1
+            public Span<int3> CutEdges;      // (from, to, corner in the result) for each edge cut
+            public Span<bool> OnPlane;       // for each corner in the result
+            public Span<int2> PlaneEdges;    // kept face edges lying on the plane
+            public int CutEdgeCount, PlaneEdgeCount;
 
-        public void Dispose()
-        {
-            distances.Dispose();
-            newIndex.Dispose();
-            cutEdges.Dispose();
-            onPlane.Dispose();
-            planeEdges.Dispose();
+            public Span<double3> Corners;
+            public Span<int> Loops;
+            public Span<ConvexFace> Faces;
+            public int CornerCount, LoopCount, FaceCount;
         }
 
         /// <summary>True when some of the shape lies past the plane, so <see cref="Clip"/> would change it.</summary>
-        public static bool Cuts(in ConvexShape source, double3 normal, double offset)
+        public static bool Cuts(in ConvexShape source, double3 normal, double offset) =>
+            Cuts(source.Corners.AsArray().AsReadOnlySpan(), normal, offset);
+
+        internal static bool Cuts(ReadOnlySpan<double3> corners, double3 normal, double offset)
         {
-            for (int i = 0; i < source.Corners.Length; i++)
-                if (math.dot(normal, source.Corners[i]) - offset > OnPlaneTolerance) return true;
+            for (int i = 0; i < corners.Length; i++)
+                if (math.dot(normal, corners[i]) - offset > OnPlaneTolerance) return true;
             return false;
         }
 
@@ -143,22 +139,17 @@ namespace Unascended.Destruction
         /// by the cut is closed with a new interior face. Returns false, with an empty result, when
         /// nothing is left. <paramref name="normal"/> must have length 1.
         /// </summary>
-        public bool Clip(in ConvexShape source, double3 normal, double offset, ref ConvexShape result)
+        public static bool Clip(in ConvexShape source, double3 normal, double offset, ref ConvexShape result)
         {
             result.Clear();
-            distances.Clear();
-            newIndex.Clear();
-            cutEdges.Clear();
-            onPlane.Clear();
-            planeEdges.Clear();
-
+            ReadOnlySpan<double3> corners = source.Corners.AsArray().AsReadOnlySpan();
+            Span<double> distances = stackalloc double[corners.Length];
             bool anyInside = false, anyOutside = false;
-            for (int i = 0; i < source.Corners.Length; i++)
+            for (int i = 0; i < corners.Length; i++)
             {
-                double d = math.dot(normal, source.Corners[i]) - offset;
+                double d = math.dot(normal, corners[i]) - offset;
                 if (math.abs(d) <= OnPlaneTolerance) d = 0.0;
-                distances.Add(d);
-                newIndex.Add(-1);
+                distances[i] = d;
                 anyInside |= d < 0.0;
                 anyOutside |= d > 0.0;
             }
@@ -169,69 +160,92 @@ namespace Unascended.Destruction
                 return true;
             }
 
-            for (int f = 0; f < source.Faces.Length; f++) ClipFace(source, source.Faces[f], ref result);
-            AddCap(normal, ref result);
+            ReadOnlySpan<int> loops = source.Loops.AsArray().AsReadOnlySpan();
+            ReadOnlySpan<ConvexFace> faces = source.Faces.AsArray().AsReadOnlySpan();
+            // Upper limits: an edge gives at most one new corner, and a face at most two extra loop entries.
+            int mostCorners = corners.Length + loops.Length, mostLoops = 2 * loops.Length + 2 * faces.Length;
+            result.Corners.ResizeUninitialized(mostCorners);
+            result.Loops.ResizeUninitialized(mostLoops);
+            result.Faces.ResizeUninitialized(faces.Length + 1);
+            Span<int> newIndex = stackalloc int[corners.Length];
+            newIndex.Fill(-1);
+            Span<int3> cutEdges = stackalloc int3[loops.Length];
+            Span<bool> onPlane = stackalloc bool[mostCorners];
+            Span<int2> planeEdges = stackalloc int2[loops.Length + 2 * faces.Length];
+            var work = new Work
+            {
+                Source = corners, Distances = distances, NewIndex = newIndex, CutEdges = cutEdges, OnPlane = onPlane,
+                PlaneEdges = planeEdges, Corners = result.Corners.AsArray().AsSpan(), Loops = result.Loops.AsArray().AsSpan(),
+                Faces = result.Faces.AsArray().AsSpan(),
+            };
+            for (int f = 0; f < faces.Length; f++) ClipFace(ref work, loops, faces[f]);
+            AddCap(ref work, normal);
+            result.Corners.ResizeUninitialized(work.CornerCount);
+            result.Loops.ResizeUninitialized(work.LoopCount);
+            result.Faces.ResizeUninitialized(work.FaceCount);
             return true;
         }
 
         /// <summary>Copies the kept part of one face, adding a new corner wherever an edge crosses the plane.</summary>
-        private void ClipFace(in ConvexShape source, ConvexFace face, ref ConvexShape result)
+        private static void ClipFace(ref Work work, ReadOnlySpan<int> loops, ConvexFace face)
         {
             // A face with no corner strictly on the kept side adds nothing: the new face covers it.
+            ReadOnlySpan<int> loop = loops.Slice(face.LoopStart, face.LoopCount);
             bool keep = false;
-            for (int k = 0; k < face.LoopCount; k++) keep |= distances[source.Loops[face.LoopStart + k]] < 0.0;
+            for (int k = 0; k < loop.Length; k++) keep |= work.Distances[loop[k]] < 0.0;
             if (!keep) return;
 
-            int start = result.Loops.Length;
-            for (int k = 0; k < face.LoopCount; k++)
+            int start = work.LoopCount;
+            for (int k = 0; k < loop.Length; k++)
             {
-                int a = source.Loops[face.LoopStart + k];
-                int b = source.Loops[face.LoopStart + (k + 1) % face.LoopCount];
-                double da = distances[a], db = distances[b];
+                int a = loop[k];
+                int b = loop[k + 1 < loop.Length ? k + 1 : 0];
+                double da = work.Distances[a], db = work.Distances[b];
 
-                if (da <= 0.0) result.Loops.Add(KeepCorner(source, a, ref result));
-                if (da < 0.0 && db > 0.0) result.Loops.Add(CutEdge(source, a, b, ref result));
-                else if (da > 0.0 && db < 0.0) result.Loops.Add(CutEdge(source, b, a, ref result));
+                if (da <= 0.0) work.Loops[work.LoopCount++] = KeepCorner(ref work, a);
+                if (da < 0.0 && db > 0.0) work.Loops[work.LoopCount++] = CutEdge(ref work, a, b);
+                else if (da > 0.0 && db < 0.0) work.Loops[work.LoopCount++] = CutEdge(ref work, b, a);
             }
 
-            int count = result.Loops.Length - start;
+            int count = work.LoopCount - start;
             for (int k = 0; k < count; k++)
             {
-                int a = result.Loops[start + k];
-                int b = result.Loops[start + (k + 1) % count];
-                if (onPlane[a] && onPlane[b]) planeEdges.Add(new int2(a, b));
+                int a = work.Loops[start + k];
+                int b = work.Loops[start + (k + 1 < count ? k + 1 : 0)];
+                if (work.OnPlane[a] && work.OnPlane[b]) work.PlaneEdges[work.PlaneEdgeCount++] = new int2(a, b);
             }
             face.LoopStart = start;
             face.LoopCount = count;
-            result.Faces.Add(face);
+            work.Faces[work.FaceCount++] = face;
         }
 
-        private int KeepCorner(in ConvexShape source, int corner, ref ConvexShape result)
+        private static int KeepCorner(ref Work work, int corner)
         {
-            if (newIndex[corner] < 0)
+            if (work.NewIndex[corner] < 0)
             {
-                newIndex[corner] = result.Corners.Length;
-                result.Corners.Add(source.Corners[corner]);
-                onPlane.Add(distances[corner] == 0.0);
+                work.NewIndex[corner] = work.CornerCount;
+                work.Corners[work.CornerCount] = work.Source[corner];
+                work.OnPlane[work.CornerCount++] = work.Distances[corner] == 0.0;
             }
-            return newIndex[corner];
+            return work.NewIndex[corner];
         }
 
         /// <summary>
         /// The corner where an edge crosses the plane. The two faces beside the edge must share one
         /// corner, so it is made once and looked up the second time.
         /// </summary>
-        private int CutEdge(in ConvexShape source, int inside, int outside, ref ConvexShape result)
+        private static int CutEdge(ref Work work, int inside, int outside)
         {
-            for (int i = 0; i < cutEdges.Length; i++)
+            for (int i = 0; i < work.CutEdgeCount; i++)
             {
-                if (cutEdges[i].x == inside && cutEdges[i].y == outside) return cutEdges[i].z;
+                int3 cut = work.CutEdges[i];
+                if (cut.x == inside && cut.y == outside) return cut.z;
             }
-            double t = distances[inside] / (distances[inside] - distances[outside]);
-            int index = result.Corners.Length;
-            result.Corners.Add(math.lerp(source.Corners[inside], source.Corners[outside], t));
-            onPlane.Add(true);
-            cutEdges.Add(new int3(inside, outside, index));
+            double t = work.Distances[inside] / (work.Distances[inside] - work.Distances[outside]);
+            int index = work.CornerCount++;
+            work.Corners[index] = math.lerp(work.Source[inside], work.Source[outside], t);
+            work.OnPlane[index] = true;
+            work.CutEdges[work.CutEdgeCount++] = new int3(inside, outside, index);
             return index;
         }
 
@@ -240,59 +254,56 @@ namespace Unascended.Destruction
         /// direction. Edges on the plane used only once are the rim of the opening, and walking
         /// them backwards gives the new face. No angles or sorting, so rounding cannot reorder it.
         /// </summary>
-        private void AddCap(double3 normal, ref ConvexShape result)
+        private static void AddCap(ref Work work, double3 normal)
         {
             // Drop edges used in both directions: those are already closed. A twin is always later in
             // the list, because an earlier one would have removed them both already.
+            Span<int2> edges = work.PlaneEdges.Slice(0, work.PlaneEdgeCount);
             int at = 0;
-            while (at < planeEdges.Length)
+            while (at < edges.Length)
             {
-                int twin = FindPlaneEdge(planeEdges[at].yx);
+                int twin = -1;
+                for (int i = 0; i < edges.Length && twin < 0; i++)
+                    if (edges[i].x == edges[at].y && edges[i].y == edges[at].x) twin = i;
                 if (twin < 0)
                 {
                     at++;
                     continue;
                 }
-                planeEdges.RemoveAt(twin);
-                planeEdges.RemoveAt(at);
+                edges = Remove(edges, twin);
+                edges = Remove(edges, at);
             }
-            if (planeEdges.Length == 0) return;
+            if (edges.Length == 0) return;
 
-            int start = result.Loops.Length;
-            int first = planeEdges[0].y;
+            int start = work.LoopCount;
+            int first = edges[0].y;
             int current = first;
             do
             {
                 int edge = -1;
-                for (int i = 0; i < planeEdges.Length; i++)
-                {
-                    if (planeEdges[i].y == current) { edge = i; break; }
-                }
-                if (edge < 0 || result.Loops.Length - start >= planeEdges.Length)
+                for (int i = 0; i < edges.Length && edge < 0; i++) if (edges[i].y == current) edge = i;
+                if (edge < 0 || work.LoopCount - start >= edges.Length)
                     throw new InvalidOperationException("Cut left an opening that is not one closed loop.");
-                result.Loops.Add(current);
-                current = planeEdges[edge].x;
+                work.Loops[work.LoopCount++] = current;
+                current = edges[edge].x;
             }
             while (current != first);
 
-            if (result.Loops.Length - start != planeEdges.Length)
+            if (work.LoopCount - start != edges.Length)
                 throw new InvalidOperationException("Cut left more than one opening.");
-            result.Faces.Add(new ConvexFace
+            work.Faces[work.FaceCount++] = new ConvexFace
             {
                 LoopStart = start,
-                LoopCount = planeEdges.Length,
+                LoopCount = edges.Length,
                 Normal = (float3)normal,
                 Interior = true,
-            });
+            };
         }
 
-        private int FindPlaneEdge(int2 edge)
+        private static Span<int2> Remove(Span<int2> edges, int index)
         {
-            for (int i = 0; i < planeEdges.Length; i++)
-            {
-                if (planeEdges[i].x == edge.x && planeEdges[i].y == edge.y) return i;
-            }
-            return -1;
+            edges.Slice(index + 1).CopyTo(edges.Slice(index));
+            return edges.Slice(0, edges.Length - 1);
         }
     }
 }

@@ -81,6 +81,31 @@ namespace Unascended.Destruction
             return outside;
         }
 
+        /// <summary>A face's plane: its direction and one corner on it.</summary>
+        internal struct FacePlane
+        {
+            public double3 Normal, OnFace;
+        }
+
+        /// <summary>Copies the planes of a shape's faces, for asking <see cref="Outside(ReadOnlySpan{FacePlane}, double3)"/> often.</summary>
+        internal static void LoadPlanes(in ConvexPieces shapes, int shape, Span<FacePlane> planes)
+        {
+            ConvexPiece info = shapes.Pieces[shape];
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = shapes.Faces[info.FaceStart + f];
+                planes[f] = new FacePlane { Normal = face.Normal, OnFace = Corner(shapes, info, face, 0) };
+            }
+        }
+
+        internal static double Outside(ReadOnlySpan<FacePlane> planes, double3 point)
+        {
+            double outside = double.MinValue;
+            for (int f = 0; f < planes.Length; f++)
+                outside = math.max(outside, math.dot(planes[f].Normal, point - planes[f].OnFace));
+            return outside;
+        }
+
         // ---- Points ----
 
         /// <summary>
@@ -332,11 +357,12 @@ namespace Unascended.Destruction
             var shape = new ConvexShape(Allocator.Temp);
             var current = new ConvexShape(Allocator.Temp);
             var next = new ConvexShape(Allocator.Temp);
-            var clipper = new ConvexClipper(Allocator.Temp);
+            NativeArray<CrackPlane> planes = AllPlanes(points);
             var inside = new NativeList<double3>(points.Length, Allocator.Temp);
             var insideIndex = new NativeList<int>(points.Length, Allocator.Temp);
             try
             {
+                int likely = 0;
                 for (int s = 0; s < shapes.Count; s++)
                 {
                     shapes.CopyTo(s, ref shape);
@@ -358,7 +384,7 @@ namespace Unascended.Destruction
                         }
                         else for (int i = 0; i < inside.Length; i++)
                         {
-                            if (!VoronoiFracture.CutCell(shape, inside.AsArray(), i, ref current, ref next, ref clipper)) continue;
+                            if (!VoronoiFracture.CutCell(shape, inside.AsArray(), i, ref current, ref next)) continue;
                             pieces.Add(current);
                             piecePoints.Add(insideIndex[i]);
                         }
@@ -368,8 +394,8 @@ namespace Unascended.Destruction
                     for (int i = 0; i < points.Length; i++)
                     {
                         // Most points own nothing of most shapes. Finding that out first saves all their cuts.
-                        if (OwnsNothing(shape, points, i)) continue;
-                        if (!VoronoiFracture.CutCell(shape, points, i, ref current, ref next, ref clipper)) continue;
+                        if (OwnsNothing(shape, points, i, ref likely)) continue;
+                        if (!VoronoiFracture.CutCell(shape, PlanesOf(planes, points.Length, i), points[i], ref current, ref next)) continue;
                         pieces.Add(current);
                         piecePoints.Add(i);
                     }
@@ -381,7 +407,7 @@ namespace Unascended.Destruction
                 shape.Dispose();
                 current.Dispose();
                 next.Dispose();
-                clipper.Dispose();
+                planes.Dispose();
                 inside.Dispose();
                 insideIndex.Dispose();
             }
@@ -403,10 +429,11 @@ namespace Unascended.Destruction
             var shape = new ConvexShape(Allocator.Temp);
             var current = new ConvexShape(Allocator.Temp);
             var next = new ConvexShape(Allocator.Temp);
-            var clipper = new ConvexClipper(Allocator.Temp);
+            NativeArray<CrackPlane> planes = AllPlanes(points);
             try
             {
                 int part = 0;
+                int likely = 0;
                 for (int s = 0; s < shapes.Count; s++)
                 {
                     shapes.CopyTo(s, ref shape);
@@ -415,14 +442,14 @@ namespace Unascended.Destruction
                     {
                         int point = oldPiecePoints[part];
                         if (loose[s] || !AnyNewCloser(oldPieces, part, points, oldPoints, point)) oldPieces.CopyTo(part, ref current);
-                        else if (!VoronoiFracture.CutCell(shape, points, point, ref current, ref next, ref clipper)) continue;
+                        else if (!VoronoiFracture.CutCell(shape, PlanesOf(planes, points.Length, point), points[point], ref current, ref next)) continue;
                         pieces.Add(current);
                         piecePoints.Add(point);
                     }
                     for (int i = oldPoints; i < points.Length && !loose[s]; i++)
                     {
-                        if (OwnsNothing(shape, points, i)) continue;
-                        if (!VoronoiFracture.CutCell(shape, points, i, ref current, ref next, ref clipper)) continue;
+                        if (OwnsNothing(shape, points, i, ref likely)) continue;
+                        if (!VoronoiFracture.CutCell(shape, PlanesOf(planes, points.Length, i), points[i], ref current, ref next)) continue;
                         pieces.Add(current);
                         piecePoints.Add(i);
                     }
@@ -434,7 +461,7 @@ namespace Unascended.Destruction
                 shape.Dispose();
                 current.Dispose();
                 next.Dispose();
-                clipper.Dispose();
+                planes.Dispose();
             }
         }
 
@@ -442,27 +469,52 @@ namespace Unascended.Destruction
         private static bool AnyNewCloser(in ConvexPieces parts, int part, NativeArray<double3> points, int oldPoints, int own)
         {
             ConvexPiece info = parts.Pieces[part];
-            for (int c = 0; c < info.CornerCount; c++)
+            ReadOnlySpan<float3> corners = parts.Corners.AsArray().AsReadOnlySpan().Slice(info.CornerStart, info.CornerCount);
+            ReadOnlySpan<double3> all = points.AsReadOnlySpan();
+            for (int c = 0; c < corners.Length; c++)
             {
-                double3 corner = parts.Corners[info.CornerStart + c];
-                double limit = math.distancesq(corner, points[own]) + 1e-4;
-                for (int i = oldPoints; i < points.Length; i++) if (math.distancesq(corner, points[i]) < limit) return true;
+                double3 corner = corners[c];
+                double limit = math.distancesq(corner, all[own]) + 1e-4;
+                for (int i = oldPoints; i < all.Length; i++) if (math.distancesq(corner, all[i]) < limit) return true;
             }
             return false;
         }
 
-        /// <summary>True when one other point is closer to every corner, and so to the whole convex shape.</summary>
-        private static bool OwnsNothing(in ConvexShape shape, NativeArray<double3> points, int i)
+        /// <summary>The planes between every two points, worked out once per cut instead of again for every shape.</summary>
+        private static NativeArray<CrackPlane> AllPlanes(NativeArray<double3> points)
         {
-            for (int j = 0; j < points.Length; j++)
+            var planes = new NativeArray<CrackPlane>(points.Length * points.Length, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+            for (int i = 0; i < points.Length; i++)
+                CrackPlane.Fill(points.AsReadOnlySpan(), i, planes.AsSpan().Slice(i * points.Length, points.Length));
+            return planes;
+        }
+
+        private static ReadOnlySpan<CrackPlane> PlanesOf(NativeArray<CrackPlane> planes, int count, int i) =>
+            planes.AsReadOnlySpan().Slice(i * count, count);
+
+        /// <summary>
+        /// True when one other point is closer to every corner, and so to the whole convex shape.
+        /// <paramref name="likely"/> remembers the last such point: it is often the one for the next question too.
+        /// </summary>
+        private static bool OwnsNothing(in ConvexShape shape, NativeArray<double3> points, int i, ref int likely)
+        {
+            ReadOnlySpan<double3> corners = shape.Corners.AsArray().AsReadOnlySpan(), all = points.AsReadOnlySpan();
+            Span<double> own = stackalloc double[corners.Length];
+            for (int c = 0; c < corners.Length; c++) own[c] = math.distancesq(corners[c], all[i]);
+            if (likely != i && AllCloser(corners, all[likely], own)) return true;
+            for (int j = 0; j < all.Length; j++)
             {
-                if (j == i) continue;
-                bool allCloser = true;
-                for (int c = 0; c < shape.Corners.Length && allCloser; c++)
-                    allCloser = math.distancesq(shape.Corners[c], points[j]) < math.distancesq(shape.Corners[c], points[i]);
-                if (allCloser) return true;
+                if (j == i || !AllCloser(corners, all[j], own)) continue;
+                likely = j;
+                return true;
             }
             return false;
+        }
+
+        private static bool AllCloser(ReadOnlySpan<double3> corners, double3 point, ReadOnlySpan<double> than)
+        {
+            for (int c = 0; c < corners.Length; c++) if (!(math.distancesq(corners[c], point) < than[c])) return false;
+            return true;
         }
     }
 }

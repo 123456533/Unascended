@@ -1,3 +1,4 @@
+using System;
 using Unity.Collections;
 using Unity.Mathematics;
 
@@ -46,6 +47,7 @@ namespace Unascended.Destruction
             var next = new NativeList<double3>(16, Allocator.Temp);
             // For each spot on the slab's faces: the squared distance to the crack point of the small piece there, or 0.
             var touched = new NativeArray<double>(SpotsPerFace * SlabGeometry.FaceCount, Allocator.Temp);
+            var spots = new NativeArray<double3>(SpotsPerFace * SlabGeometry.FaceCount, Allocator.Temp);
             for (int s = 0; s < chunks.Length; s++)
             {
                 if (taken[s] || chunks[s].Level != ChunkLevel.Slab) continue;
@@ -54,22 +56,32 @@ namespace Unascended.Destruction
                 for (int p = 0; p < parts.Count; p++)
                 {
                     if (partPoints[p] < 0 || partPoints[p] >= smallPoints || !Meet(box, boxes[p])) continue;
-                    if (!any) for (int i = 0; i < touched.Length; i++) touched[i] = 0.0;
+                    if (!any)
+                    {
+                        touched.AsSpan().Clear();
+                        FillSpots(all, s, spots.AsSpan());
+                    }
                     any = true;
-                    MarkTouching(parts, p, boxes[p], all, s, leastTouch, points[partPoints[p]], touched, ref polygon, ref next);
+                    MarkTouching(parts, p, boxes[p], all, s, leastTouch, points[partPoints[p]], touched, spots, ref polygon, ref next);
                 }
-                if (any && TryBestPoint(all, s, touched, points, HitSeed.For(seed, chunks[s].Id), out double3 best)) points.Add(best);
+                if (any && TryBestPoint(all, s, touched, spots, points, HitSeed.For(seed, chunks[s].Id), out double3 best)) points.Add(best);
             }
             boxes.Dispose();
             polygon.Dispose();
             next.Dispose();
             touched.Dispose();
+            spots.Dispose();
             return points.Length - before;
         }
 
         private static void MarkTouching(in ConvexPieces parts, int part, in double3x2 partBox, in ConvexPieces all, int slab,
-            double leastTouch, double3 point, NativeArray<double> touched, ref NativeList<double3> polygon, ref NativeList<double3> next)
+            double leastTouch, double3 point, NativeArray<double> touchedSpots, NativeArray<double3> allSpots, ref NativeList<double3> polygon,
+            ref NativeList<double3> next)
         {
+            Span<double> touched = touchedSpots.AsSpan();
+            ReadOnlySpan<double3> spots = allSpots.AsReadOnlySpan();
+            Span<SpreadFracture.FacePlane> partPlanes = stackalloc SpreadFracture.FacePlane[parts.Pieces[part].FaceCount];
+            SpreadFracture.LoadPlanes(parts, part, partPlanes);
             ConvexPiece a = parts.Pieces[part], b = all.Pieces[slab];
             for (int f = 0; f < a.FaceCount; f++)
             {
@@ -91,21 +103,31 @@ namespace Unascended.Destruction
 
                     for (int i = 0; i < SpotsPerFace; i++)
                     {
-                        double3 spot = SpotOn(all, b, other, i);
+                        double3 spot = spots[g * SpotsPerFace + i];
                         if (math.any(spot < partBox.c0) || math.any(spot > partBox.c1)) continue;
-                        if (SpreadFracture.Outside(parts, part, spot) <= TouchTolerance)
+                        if (SpreadFracture.Outside(partPlanes, spot) <= TouchTolerance)
                             touched[g * SpotsPerFace + i] = math.distancesq(spot, point);
                     }
                 }
             }
         }
 
-        /// <summary>Spot number i on a slab's four-cornered face. The outer rows lie almost on its edges.</summary>
-        private static double3 SpotOn(in ConvexPieces all, ConvexPiece slab, ConvexFace face, int i)
+        /// <summary>
+        /// All spots of a slab, side by side. The outer rows lie almost on the edges of its four-cornered faces.
+        /// </summary>
+        private static void FillSpots(in ConvexPieces all, int slab, Span<double3> spots)
         {
-            double u = 0.005 + 0.99 * (i % SpotsAcross) / (SpotsAcross - 1), v = 0.005 + 0.99 * (i / SpotsAcross) / (SpotsAcross - 1);
-            return math.lerp(math.lerp(Corner(all, slab, face, 0), Corner(all, slab, face, 1), u),
-                math.lerp(Corner(all, slab, face, 3), Corner(all, slab, face, 2), u), v);
+            ConvexPiece info = all.Pieces[slab];
+            for (int g = 0; g < info.FaceCount; g++)
+            {
+                ConvexFace face = all.Faces[info.FaceStart + g];
+                double3 a = Corner(all, info, face, 0), b = Corner(all, info, face, 1), c = Corner(all, info, face, 2), d = Corner(all, info, face, 3);
+                for (int i = 0; i < SpotsPerFace; i++)
+                {
+                    double u = 0.005 + 0.99 * (i % SpotsAcross) / (SpotsAcross - 1), v = 0.005 + 0.99 * (i / SpotsAcross) / (SpotsAcross - 1);
+                    spots[g * SpotsPerFace + i] = math.lerp(math.lerp(a, b, u), math.lerp(d, c, u), v);
+                }
+            }
         }
 
         /// <summary>Cuts off the part of a flat outline that is in front of a face.</summary>
@@ -141,9 +163,10 @@ namespace Unascended.Destruction
         /// Takes the side of the slab that small pieces touch most. Behind every touched spot there is one possible place, at
         /// a depth from the seed. The best one takes the most spots away from the small pieces. False when no spot is touched.
         /// </summary>
-        private static bool TryBestPoint(in ConvexPieces all, int slab, NativeArray<double> touched, NativeList<double3> points,
-            uint seed, out double3 best)
+        private static bool TryBestPoint(in ConvexPieces all, int slab, NativeArray<double> touchedSpots, NativeArray<double3> allSpots,
+            NativeList<double3> points, uint seed, out double3 best)
         {
+            ReadOnlySpan<double> touched = touchedSpots.AsReadOnlySpan();
             best = default;
             ConvexPiece info = all.Pieces[slab];
             int side = -1, most = 0;
@@ -158,8 +181,10 @@ namespace Unascended.Destruction
             if (side < 0) return false;
 
             ConvexFace face = all.Faces[info.FaceStart + side];
-            var spots = new NativeArray<double3>(SpotsPerFace, Allocator.Temp);
-            for (int i = 0; i < SpotsPerFace; i++) spots[i] = SpotOn(all, info, face, i);
+            ReadOnlySpan<double3> spots = allSpots.AsReadOnlySpan().Slice(side * SpotsPerFace, SpotsPerFace);
+            touched = touched.Slice(side * SpotsPerFace, SpotsPerFace);
+            Span<SpreadFracture.FacePlane> planes = stackalloc SpreadFracture.FacePlane[info.FaceCount];
+            SpreadFracture.LoadPlanes(all, slab, planes);
             var random = new HitRandom(seed);
             int mostTaken = 0;
             double bestGap = 0.0;
@@ -167,12 +192,12 @@ namespace Unascended.Destruction
             {
                 // Drawn for every spot, touched or not, so one spot never changes the depth of another.
                 double behind = math.lerp(LeastBehind, MostBehind, random.NextDouble());
-                if (touched[side * SpotsPerFace + c] <= 0.0) continue;
+                if (touched[c] <= 0.0) continue;
                 double3 p = spots[c] - (double3)face.Normal * behind;
-                if (SpreadFracture.Outside(all, slab, p) > 0.0) continue;   // a slab gets narrower toward the inside
+                if (SpreadFracture.Outside(planes, p) > 0.0) continue;   // a slab gets narrower toward the inside
                 int takes = 0;
                 for (int i = 0; i < SpotsPerFace; i++)
-                    if (math.distancesq(p, spots[i]) < touched[side * SpotsPerFace + i]) takes++;
+                    if (math.distancesq(p, spots[i]) < touched[i]) takes++;
                 if (takes < mostTaken || takes == 0) continue;
                 double gap = double.MaxValue;
                 for (int i = 0; i < points.Length; i++) gap = math.min(gap, math.distancesq(p, points[i]));
@@ -181,7 +206,6 @@ namespace Unascended.Destruction
                 mostTaken = takes;
                 bestGap = gap;
             }
-            spots.Dispose();
             return mostTaken > 0;
         }
 

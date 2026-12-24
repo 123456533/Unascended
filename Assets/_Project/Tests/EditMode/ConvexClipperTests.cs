@@ -10,7 +10,6 @@ namespace Unascended.Tests
     {
         private ConvexShape cube;
         private ConvexShape result;
-        private ConvexClipper clipper;
         private ConvexPieces pieces;
 
         [SetUp]
@@ -18,7 +17,6 @@ namespace Unascended.Tests
         {
             cube = new ConvexShape(Allocator.Persistent);
             result = new ConvexShape(Allocator.Persistent);
-            clipper = new ConvexClipper(Allocator.Persistent);
             pieces = new ConvexPieces(Allocator.Persistent);
             NativeArray<float3> box = PieceChecks.Box(0f, 1f);
             cube.SetFromSlab(box, 0);
@@ -30,14 +28,13 @@ namespace Unascended.Tests
         {
             cube.Dispose();
             result.Dispose();
-            clipper.Dispose();
             pieces.Dispose();
         }
 
         private bool Cut(double3 normal, double3 through)
         {
             normal = math.normalize(normal);
-            return clipper.Clip(cube, normal, math.dot(normal, through), ref result);
+            return ConvexClipper.Clip(cube, normal, math.dot(normal, through), ref result);
         }
 
         /// <summary>Checks the result is a closed convex solid and returns its volume.</summary>
@@ -153,9 +150,9 @@ namespace Unascended.Tests
                         normal = math.normalize(normal);
                         double offset = math.dot(normal, a);
 
-                        double kept = clipper.Clip(rest, normal, offset, ref result) ? CheckedVolume() : 0.0;
+                        double kept = ConvexClipper.Clip(rest, normal, offset, ref result) ? CheckedVolume() : 0.0;
                         other.CopyFrom(result);
-                        double lost = clipper.Clip(rest, -normal, -offset, ref result) ? CheckedVolume() : 0.0;
+                        double lost = ConvexClipper.Clip(rest, -normal, -offset, ref result) ? CheckedVolume() : 0.0;
                         Assert.AreEqual(volume, kept + lost, 1e-5, $"Run {run}, cut {i}");
 
                         rest.CopyFrom(kept > lost ? other : result);

@@ -49,6 +49,7 @@ namespace Unascended.Destruction
             var a = new ConvexShape(Allocator.Temp);
             var b = new ConvexShape(Allocator.Temp);
             var builder = new Builder(Allocator.Temp);
+            Span<CrackPlane> cracks = stackalloc CrackPlane[points.Length];   // of the point being worked on
             try
             {
                 for (int i = 0; i < parts.Count; i++)
@@ -67,6 +68,7 @@ namespace Unascended.Destruction
                     // Joining two parts can make a third one fit (two half slabs on top of a whole one), so
                     // start again after each join, until no two fit.
                     bool again = groups.Length > 1;
+                    if (again) CrackPlane.Fill(points.AsReadOnlySpan(), p, cracks);
                     while (again)
                     {
                         again = false;
@@ -80,7 +82,7 @@ namespace Unascended.Destruction
                                 if (!OnePlaneBetween(a, b) || !OnePlaneBetween(b, a)) continue;
 
                                 double volume = volumeOf[first] + volumeOf[second];
-                                if (!builder.TryBuild(a, b, points, p)) continue;
+                                if (!builder.TryBuild(a, b, cracks, points[p])) continue;
                                 if (math.abs(Volume(builder.Result) - volume) > volume * VolumeShare + VolumeFixed) continue;
 
                                 madeOf[first] = made.Count;
@@ -132,11 +134,14 @@ namespace Unascended.Destruction
         /// </summary>
         private static bool OnePlaneBetween(in ConvexShape shape, in ConvexShape other)
         {
+            ReadOnlySpan<double3> corners = shape.Corners.AsArray().AsReadOnlySpan(), others = other.Corners.AsArray().AsReadOnlySpan();
+            ReadOnlySpan<int> loops = shape.Loops.AsArray().AsReadOnlySpan();
+            ReadOnlySpan<ConvexFace> faces = shape.Faces.AsArray().AsReadOnlySpan();
             int between = 0;
-            for (int f = 0; f < shape.Faces.Length; f++)
+            for (int f = 0; f < faces.Length; f++)
             {
-                ConvexFace face = shape.Faces[f];
-                Range(shape, face, other, out double lowest, out double highest);
+                ConvexFace face = faces[f];
+                Range(face.Normal, corners[loops[face.LoopStart]], others, out double lowest, out double highest);
                 if (highest <= PlaneTolerance) continue;
                 if (face.Interior) return false;              // an old crack between them
                 if (lowest < -PlaneTolerance) return false;   // sticks out on both sides: a dent
@@ -145,15 +150,14 @@ namespace Unascended.Destruction
             return between == 1;
         }
 
-        /// <summary>How far the corners of a shape lie past a face's plane: the least and the most.</summary>
-        private static void Range(in ConvexShape shape, ConvexFace face, in ConvexShape other, out double lowest, out double highest)
+        /// <summary>How far the corners of a shape lie past a plane: the least and the most.</summary>
+        private static void Range(double3 normal, double3 onPlane, ReadOnlySpan<double3> corners, out double lowest, out double highest)
         {
-            double3 normal = face.Normal, onPlane = shape.Corners[shape.Loops[face.LoopStart]];
             lowest = double.MaxValue;
             highest = double.MinValue;
-            for (int c = 0; c < other.Corners.Length; c++)
+            for (int c = 0; c < corners.Length; c++)
             {
-                double past = math.dot(normal, other.Corners[c] - onPlane);
+                double past = math.dot(normal, corners[c] - onPlane);
                 lowest = math.min(lowest, past);
                 highest = math.max(highest, past);
             }
@@ -162,16 +166,19 @@ namespace Unascended.Destruction
         /// <summary>Volume in cubic metres, adding up four-cornered solids from the first corner.</summary>
         internal static double Volume(in ConvexShape shape)
         {
-            double3 origin = shape.Corners[0];
+            ReadOnlySpan<double3> corners = shape.Corners.AsArray().AsReadOnlySpan();
+            ReadOnlySpan<int> loops = shape.Loops.AsArray().AsReadOnlySpan();
+            ReadOnlySpan<ConvexFace> faces = shape.Faces.AsArray().AsReadOnlySpan();
+            double3 origin = corners[0];
             double sum = 0.0;
-            for (int f = 0; f < shape.Faces.Length; f++)
+            for (int f = 0; f < faces.Length; f++)
             {
-                ConvexFace face = shape.Faces[f];
-                double3 first = shape.Corners[shape.Loops[face.LoopStart]] - origin;
+                ConvexFace face = faces[f];
+                double3 first = corners[loops[face.LoopStart]] - origin;
                 for (int k = 1; k + 1 < face.LoopCount; k++)
                 {
-                    sum += math.dot(first, math.cross(shape.Corners[shape.Loops[face.LoopStart + k]] - origin,
-                        shape.Corners[shape.Loops[face.LoopStart + k + 1]] - origin)) / 6.0;
+                    sum += math.dot(first, math.cross(corners[loops[face.LoopStart + k]] - origin,
+                        corners[loops[face.LoopStart + k + 1]] - origin)) / 6.0;
                 }
             }
             return sum;
@@ -185,7 +192,6 @@ namespace Unascended.Destruction
         {
             public ConvexShape Result;
             private ConvexShape outline, next;
-            private ConvexClipper clipper;
             private NativeList<double4> planes;   // direction and offset of the planes used so far
 
             public Builder(Allocator allocator)
@@ -193,7 +199,6 @@ namespace Unascended.Destruction
                 Result = new ConvexShape(allocator);
                 outline = new ConvexShape(allocator);
                 next = new ConvexShape(allocator);
-                clipper = new ConvexClipper(allocator);
                 planes = new NativeList<double4>(16, allocator);
             }
 
@@ -202,40 +207,40 @@ namespace Unascended.Destruction
                 Result.Dispose();
                 outline.Dispose();
                 next.Dispose();
-                clipper.Dispose();
                 planes.Dispose();
             }
 
-            public bool TryBuild(in ConvexShape a, in ConvexShape b, NativeArray<double3> points, int point)
+            public bool TryBuild(in ConvexShape a, in ConvexShape b, ReadOnlySpan<CrackPlane> cracks, double3 point)
             {
                 SetToBoxAround(a, b);
                 planes.Clear();
                 // If any side of the box is left at the end, the volume is far too big and the shape is thrown away.
-                if (!CutByOldPlanes(a, b, points, point) || !CutByOldPlanes(b, a, points, point)) return false;
-                return VoronoiFracture.CutCell(outline, points, point, ref Result, ref next, ref clipper);
+                if (!CutByOldPlanes(a, b, cracks) || !CutByOldPlanes(b, a, cracks)) return false;
+                return VoronoiFracture.CutCell(outline, cracks, point, ref Result, ref next);
             }
 
-            private bool CutByOldPlanes(in ConvexShape shape, in ConvexShape other, NativeArray<double3> points, int point)
+            private bool CutByOldPlanes(in ConvexShape shape, in ConvexShape other, ReadOnlySpan<CrackPlane> cracks)
             {
+                ReadOnlySpan<double3> others = other.Corners.AsArray().AsReadOnlySpan();
                 for (int f = 0; f < shape.Faces.Length; f++)
                 {
                     ConvexFace face = shape.Faces[f];
-                    Range(shape, face, other, out _, out double highest);
+                    double3 onPlane = shape.Corners[shape.Loops[face.LoopStart]];
+                    Range(face.Normal, onPlane, others, out _, out double highest);
                     if (highest > PlaneTolerance) continue;   // the seam between the two
 
                     double3 normal = math.normalize((double3)face.Normal);
-                    double3 onPlane = shape.Corners[shape.Loops[face.LoopStart]];
                     // Both slabs can have the same plane, a rounding error apart. Cutting twice would leave a sliver.
                     bool known = false;
                     for (int i = 0; i < planes.Length && !known; i++)
                         known = math.dot(planes[i].xyz, normal) > 1.0 - 1e-9 &&
                                 math.abs(math.dot(planes[i].xyz, onPlane) - planes[i].w) < PlaneTolerance;
-                    if (known || (face.Interior && IsNewCrack(normal, onPlane, points, point))) continue;
+                    if (known || (face.Interior && IsNewCrack(normal, onPlane, cracks))) continue;
 
                     double offset = math.dot(normal, onPlane);
                     planes.Add(new double4(normal, offset));
                     if (!ConvexClipper.Cuts(outline, normal, offset)) continue;
-                    if (!clipper.Clip(outline, normal, offset, ref next)) return false;
+                    if (!ConvexClipper.Clip(outline, normal, offset, ref next)) return false;
                     // The cutter puts the new face last and marks it as a crack. Keep what it really is.
                     ConvexFace cut = next.Faces[next.Faces.Length - 1];
                     cut.Interior = face.Interior;
@@ -246,14 +251,13 @@ namespace Unascended.Destruction
             }
 
             /// <summary>True for a crack plane of this hit. The piece is cut by those exactly, at the end.</summary>
-            private static bool IsNewCrack(double3 normal, double3 onPlane, NativeArray<double3> points, int point)
+            private static bool IsNewCrack(double3 normal, double3 onPlane, ReadOnlySpan<CrackPlane> cracks)
             {
-                for (int j = 0; j < points.Length; j++)
+                // The point's own entry has direction 0, so it never matches.
+                for (int j = 0; j < cracks.Length; j++)
                 {
-                    if (j == point) continue;
-                    double3 direction = math.normalize(points[j] - points[point]);
-                    if (math.dot(direction, normal) > 1.0 - 1e-9 &&
-                        math.abs(math.dot(direction, onPlane - (points[j] + points[point]) * 0.5)) < PlaneTolerance) return true;
+                    if (math.dot(cracks[j].Normal, normal) > 1.0 - 1e-9 &&
+                        math.abs(math.dot(cracks[j].Normal, onPlane - cracks[j].Middle)) < PlaneTolerance) return true;
                 }
                 return false;
             }
