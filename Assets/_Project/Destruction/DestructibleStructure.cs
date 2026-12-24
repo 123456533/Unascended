@@ -215,6 +215,7 @@ namespace Unascended.Destruction
             slipperyPieces.Clear();
             landings.Clear();
             anyLanding = false;
+            wide = default;
             DestroySafely(slippery);
             slippery = null;
             if (fallenRoot != null)
@@ -364,30 +365,30 @@ namespace Unascended.Destruction
             EnsureObject(chunkId);
             int count = list.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
                 budgets.SmallestToBreak, seed, brokenIds);
-            int brokenCount = brokenIds.Length;
-            AddWaiting(brokenIds, chunkId);
+            // Large cracks and what they split follow in the next steps, and with them the objects.
+            bool crackWide = body != null && landingParts > 1;
+            AddWaiting(brokenIds, crackWide ? Chunk.NoParent : chunkId);
             double evaporatedVolume = Evaporate(list, body, hit, count, evaporation);
-            if (body != null && landingParts > 1)
-            {
-                // The large cracks also go through pieces that this break just made.
-                count += list.SplitWide(body.Number, landingParts, fracture.GrazeDepth, budgets.SmallestToBreak, seed, splitIds);
-                brokenCount += splitIds.Length;
-                AddWaiting(splitIds, chunkId);
-            }
-            if (count == 0) return false;
+            if (count == 0 && !crackWide) return false;
             int largest = 0, fell = 0, bodiesNow = 0;
-            if (body != null) bodiesNow = Split(body);
+            if (crackWide)
+            {
+                StopLandings(body);
+                wide = new WideCracks { Body = body, Parts = landingParts, Seed = seed };
+                bodiesNow = 1;
+            }
+            else if (body != null) bodiesNow = Split(body);
             else
             {
                 largest = TakeOutWhatFalls();
                 fell = fallIds.Length;
             }
             // The chunk that was hit goes first and right away, so a hit shows at once.
-            if (list.WasBroken(chunkId)) SwapForPieces(chunkId);
+            if (!crackWide && list.WasBroken(chunkId)) SwapForPieces(chunkId);
             Physics.SyncTransforms();
             lastBreak = new BreakResult
             {
-                PieceCount = count, BrokenCount = brokenCount, ChunksNow = Live.Count,
+                PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
                 FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
                 EvaporatedCount = evaporated.Count, EvaporatedVolume = evaporatedVolume,
             };
@@ -412,6 +413,7 @@ namespace Unascended.Destruction
         /// </summary>
         private double Evaporate(LiveChunks list, FallenBody body, float3 hit, int made, Evaporation evaporation)
         {
+            using var timing = BreakMarkers.Evaporate.Auto();
             list.FindEvaporating(hit, made, evaporation, pieceIds);
             if (pieceIds.Length == 0) return 0.0;
             FallenBody carrier = Carrier(body);
@@ -460,7 +462,7 @@ namespace Unascended.Destruction
         public int WaitingCount => waiting.Count;
 
         /// <summary>True while a break still has objects to make or bodies to let go.</summary>
-        public bool IsBuilding => waiting.Count > 0 || falling.Count > 0 || splitting.Count > 0 || blows.Count > 0;
+        public bool IsBuilding => wide.Body != null || waiting.Count > 0 || falling.Count > 0 || splitting.Count > 0 || blows.Count > 0;
 
         private void Update()
         {
@@ -470,6 +472,7 @@ namespace Unascended.Destruction
 
         private void FixedUpdate()
         {
+            using var timing = BreakMarkers.Tend.Auto();
             TendLoosePieces(Time.fixedDeltaTime);
             RemoveLostBody();
             RememberMotion(Time.fixedDeltaTime);
@@ -595,11 +598,14 @@ namespace Unascended.Destruction
         /// <summary>
         /// Swaps waiting chunks for their pieces until this frame's time is used up, counting what hits already
         /// used in the same frame, then lets go what falls. A new frame always does at least one step, so it finishes
-        /// even on a slow computer.
+        /// even on a slow computer. Letting go is one step that cannot be cut up and can take as long as all others in a
+        /// frame together, so letting go many bodies waits for a frame of its own.
         /// </summary>
         public void ContinueBuilding(int frame)
         {
-            while (IsBuilding && (frame != workFrame || workMilliseconds < fracture.BuildMillisecondsPerFrame))
+            while (IsBuilding && (frame != workFrame ||
+                                  workMilliseconds < fracture.BuildMillisecondsPerFrame &&
+                                  (wide.Body != null || waiting.Count > 0 || falling.Count <= fracture.MostBodiesInBusyFrame)))
                 DoNextStep(frame);
         }
 
@@ -612,7 +618,8 @@ namespace Unascended.Destruction
         private void DoNextStep(int frame)
         {
             long start = Stopwatch.GetTimestamp();
-            if (waiting.Count > 0) SwapForPieces(waiting[0]);
+            if (wide.Body != null) ContinueWideCracks();
+            else if (waiting.Count > 0) SwapForPieces(waiting[0]);
             else LetGo();
             // So raycasts made before the next physics step already see the new colliders.
             Physics.SyncTransforms();
@@ -849,6 +856,7 @@ namespace Unascended.Destruction
         private void ApplyBlows()
         {
             if (blows.Count == 0) return;
+            using var timing = BreakMarkers.Shove.Auto();
             Physics.SyncTransforms();
             foreach (Blow blow in blows)
             {

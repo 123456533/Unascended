@@ -20,7 +20,8 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Unascended.Tests
 {
     /// <summary>
-    /// Measures tier 4 breaks in real Play mode (Step 3 slice 3f). Not a test: it passes and fails nothing.
+    /// Measures tier 4 breaks (Step 3 slice 3f) and whole collapses (Step 4 slice 4f) in real Play mode.
+    /// Not a test: it passes and fails nothing.
     /// Started by tools/measure-breaks.ps1, which opens the Editor in a normal window so the scene is drawn.
     /// It plays the baseline scene with a pretend mouse and keyboard, through the same controls as the player,
     /// and reads the same counters the Profiler window shows. The game code knows nothing about it.
@@ -33,9 +34,19 @@ namespace Unascended.Tests
         /// <summary>Only the 7 single shots (measure-breaks.ps1 -Quick).</summary>
         private static bool Quick => Environment.GetCommandLineArgs().Contains("-measureQuick");
 
-        private const int Sessions = 1;
+        /// <summary>Only the collapses (measure-breaks.ps1 -Collapse).</summary>
+        private static bool OnlyCollapse => Environment.GetCommandLineArgs().Contains("-measureCollapse");
+
+        /// <summary>Only the 50 rapid shots (measure-breaks.ps1 -Rapid).</summary>
+        private static bool OnlyRapid => Environment.GetCommandLineArgs().Contains("-measureRapid");
+
+        /// <summary>Unity's physics is not exactly repeatable, so every collapse is measured this often.</summary>
+        private const int Collapses = 2;
+
+        /// <summary>From when the top comes off. It lands after about 5 s and is done breaking about 2 s later.</summary>
+        private const float CollapseSeconds = 9f;
         private const int FrameCapacity = 30000;
-        private const double TimeLimitSeconds = 150.0;
+        private const double TimeLimitSeconds = 300.0;
 
         // Name of each counter or marker, and what to divide by for a readable unit.
         private static readonly (string name, double divide)[] Wanted =
@@ -45,11 +56,20 @@ namespace Unascended.Tests
             ("Total Used Memory", 1048576), ("Mesh Memory", 1048576), ("GC Used Memory", 1048576),
             ("Break.1 Reach", 1e6), ("Break.2 Scatter", 1e6), ("Break.3 Cut", 1e6), ("Break.4 Turn", 1e6),
             ("Break.5 CutAgain", 1e6), ("Break.6 Join", 1e6), ("Break.7 List", 1e6), ("Break.8 Objects", 1e6),
-            ("Break.9 Fall", 1e6), ("Break.10 LetGo", 1e6),
+            ("Break.9 Fall", 1e6), ("Break.10 LetGo", 1e6), ("Break.11 Evaporate", 1e6), ("Break.12 Wide cracks", 1e6),
+            ("Break.13 Shove", 1e6), ("Break.14 Tend", 1e6), ("Break.15 Particles", 1e6),
+            ("FixedUpdate.PhysicsFixedUpdate", 1e6), ("Physics.Simulate", 1e6), ("Update.ScriptRunBehaviourUpdate", 1e6),
         };
 
         private static readonly StringBuilder report = new StringBuilder();
         private static readonly List<BreakResult> breaks = new List<BreakResult>();
+
+        // What happened during a collapse, and how much there was, by row in the recordings.
+        private static readonly List<(int row, string text)> events = new List<(int, string)>();
+        private static readonly List<(int row, int bodies, int moving, int particles)> counts = new List<(int, int, int, int)>();
+        private static HitLog hitLog;
+        private static ParticleSystem dissolving;
+        private static int hitsSeen, landingsSeen;
         private static ProfilerRecorder[] recorders;
         private static Stack<IEnumerator> work;
         private static int lastFrame;
@@ -63,6 +83,7 @@ namespace Unascended.Tests
         private static int clickSeen, castsSeen, cursorSent;
         private static Vector2 aimSeen;
         private static bool wasCasting;
+        private static float stillFps;   // of the latest stretch with nothing happening
 
         public static void Run()
         {
@@ -86,6 +107,7 @@ namespace Unascended.Tests
                     if (Time.frameCount == lastFrame) return;
                     lastFrame = Time.frameCount;
                     WatchBreaks();
+                    WatchCollapse();
                     if (watched != null) RemoveRealDevices();
                 }
                 IEnumerator top = work.Peek();
@@ -116,16 +138,17 @@ namespace Unascended.Tests
         private static IEnumerator Everything()
         {
             PrepareGameView();
-            for (int s = 1; s <= Sessions; s++)
+            if (!OnlyCollapse && !OnlyRapid) yield return Session("single1", Singles);
+            if (!OnlyCollapse && !Quick) yield return Session("rapid1", RapidShots);
+            for (int s = 1; s <= Collapses && !Quick && !OnlyRapid; s++)
             {
-                yield return Session(s, rapid: false);
-                if (!Quick) yield return Session(s, rapid: true);
+                yield return Session("collapse" + s, _ => Collapse(0));
+                yield return Session("burst" + s, _ => Collapse(12));
             }
         }
 
-        private static IEnumerator Session(int number, bool rapid)
+        private static IEnumerator Session(string name, Func<BaselineCaster, IEnumerator> play)
         {
-            string name = (rapid ? "rapid" : "single") + number;
             EditorApplication.EnterPlaymode();
             while (!EditorApplication.isPlaying) yield return null;
             Application.runInBackground = true;
@@ -138,13 +161,17 @@ namespace Unascended.Tests
             const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
             watched = (BaselineCasterState)typeof(BaselineCaster).GetField("state", hidden).GetValue(caster);
             watchedAim = (InputAction)typeof(BaselineCaster).GetField("aimAction", hidden).GetValue(caster);
-            castsSeen = 0;
+            hitLog = (HitLog)typeof(BaselineCaster).GetField("hits", hidden).GetValue(caster);
+            dissolving = GameObject.Find("Dissolving stone").GetComponent<ParticleSystem>();
+            events.Clear();
+            counts.Clear();
+            castsSeen = hitsSeen = landingsSeen = 0;
             InputSystem.onAfterUpdate += WatchInput;
             breaks.Clear();
             StartRecorders();
             Line($"\n=== {name}   Game view {Screen.width} x {Screen.height}, vSyncCount {QualitySettings.vSyncCount}, " +
                  $"target frame rate {Application.targetFrameRate}");
-            yield return Still("untouched tower");
+            if (!name.StartsWith("collapse") && !name.StartsWith("burst")) yield return Still("untouched tower");
 
             AimAt(0f, 10f);
             SendMouse(scroll: 40f);
@@ -153,40 +180,121 @@ namespace Unascended.Tests
             yield return Frames(3);
             if (caster.Tier != 4) throw new InvalidOperationException($"Tier is {caster.Tier}, not 4.");
 
-            if (rapid)
-            {
-                yield return Rapid(15, 0);
-                yield return Still("after 15 rapid shots");
-                yield return Rapid(35, 15);
-                yield return Still("after 50 rapid shots");
-            }
-            else
-            {
-                float[] heights = { 2.5f, 7.5f, 12.5f, 17.5f, 7.5f, 12.5f, 10f };
-                for (int i = 0; i < heights.Length; i++)
-                {
-                    int from = Recorded, before = breaks.Count;
-                    AimAt(0f, heights[i]);
-                    yield return Shoot();
-                    yield return Seconds(1.7f);
-                    if (i < 4 && breaks.Count == before) throw new InvalidOperationException($"Shot {i + 1} broke nothing. {Explain(caster)}");
-                    Line($"shot {i + 1} ({(i < 4 ? "undamaged" : "broken")} wall, height {heights[i]}): " +
-                         (breaks.Count > before ? Describe(breaks[breaks.Count - 1]) : "no break"));
-                    DescribeFrames(from, Recorded);
-                    DescribeParts(from, Recorded);
-                }
-                yield return Still("after 7 single shots");
-            }
+            yield return play(caster);
 
             WriteFrames(name);
             StopRecorders();
             InputSystem.onAfterUpdate -= WatchInput;
             watched = null;
             tower = null;
+            hitLog = null;
+            dissolving = null;
             InputSystem.RemoveDevice(mouse);
             InputSystem.RemoveDevice(keyboard);
             EditorApplication.ExitPlaymode();
             while (EditorApplication.isPlayingOrWillChangePlaymode) yield return null;
+        }
+
+        private static IEnumerator Singles(BaselineCaster caster)
+        {
+            float[] heights = { 2.5f, 7.5f, 12.5f, 17.5f, 7.5f, 12.5f, 10f };
+            for (int i = 0; i < heights.Length; i++)
+            {
+                int from = Recorded, before = breaks.Count;
+                AimAt(0f, heights[i]);
+                yield return Shoot();
+                yield return Seconds(1.7f);
+                if (i < 4 && !breaks.Skip(before).Any(b => b.LandingDepth == 0)) throw new InvalidOperationException($"Shot {i + 1} broke nothing. {Explain(caster)}");
+                Line($"shot {i + 1} ({(i < 4 ? "undamaged" : "broken")} wall, height {heights[i]}): " +
+                     (breaks.Skip(before).Any(b => b.LandingDepth == 0) ? Describe(breaks.Skip(before).First(b => b.LandingDepth == 0)) : "no break") +
+                     $"; now {tower.Bodies.Count} bodies, {tower.Landings.Count} landings so far");
+                DescribeFrames(from, Recorded);
+                DescribeParts(from, Recorded);
+            }
+            yield return Still("after 7 single shots");
+        }
+
+        private static IEnumerator RapidShots(BaselineCaster caster)
+        {
+            yield return Rapid(15, 0);
+            yield return Still("after 15 rapid shots");
+            if (stillFps < 30f)
+            {
+                Line("already below 30 frames per second, so the other 35 shots are skipped (they take minutes)");
+                yield break;
+            }
+            yield return Rapid(35, 15);
+            yield return Still("after 50 rapid shots");
+        }
+
+        /// <summary>
+        /// Key B cuts the base, the top falls, lands and breaks (Step 4 slice 4f). Then a burst of shots, if asked, at the
+        /// heaviest thing that fell, from the moment the top comes off, so some hit it falling and some landed.
+        /// </summary>
+        private static IEnumerator Collapse(int shots)
+        {
+            int start = Recorded;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.B));
+            yield return Frames(2);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            float limit = Time.realtimeSinceStartup + 20f;
+            while (!tower.Bodies.Any(b => b != null && b.mass > 300000f))
+            {
+                if (Time.realtimeSinceStartup > limit) throw new InvalidOperationException("The top did not come off.");
+                yield return null;
+            }
+            int off = Recorded;
+            float time = Time.realtimeSinceStartup;
+            Line($"the top came off: {hitLog.Hits.Count} cutting hits");
+            for (int i = 0; i < shots; i++)
+            {
+                AimAt(tower.Bodies.Where(b => b != null).OrderByDescending(b => b.mass).First().worldCenterOfMass);
+                yield return Shoot();
+                yield return Seconds(0.52f);
+            }
+            while (Time.realtimeSinceStartup < time + CollapseSeconds) yield return null;
+
+            Line("cutting:");
+            DescribeCollapse(start, off);
+            Line($"falling and landing, {CollapseSeconds} s{(shots > 0 ? $", with {shots} shots" : "")}: {tower.Landings.Count} landings broke something, " +
+                 $"large splits: {string.Join(", ", tower.Landings.Where(l => l.Parts > 1).Select(l => $"{l.Mass / 1000f:0} t in {l.Parts}"))}");
+            DescribeCollapse(off, Recorded);
+            Line($"   bodies at the end {tower.Bodies.Count}, fallen chunks {tower.Fallen.Count}, standing chunks {tower.Live.Count}");
+            yield return Still("after the collapse");
+        }
+
+        /// <summary>Notes hits and landings when they happen, and counts bodies and particles.</summary>
+        private static void WatchCollapse()
+        {
+            if (tower == null || hitLog == null || recorders == null) return;
+            if (hitLog.Hits.Count > hitsSeen) events.Add((Recorded, $"hit {hitLog.Hits.Count - 1}"));
+            hitsSeen = hitLog.Hits.Count;
+            for (; landingsSeen < tower.Landings.Count; landingsSeen++)
+            {
+                LandingRecord l = tower.Landings[landingsSeen];
+                events.Add((Recorded, $"landing of {l.Mass / 1000f:0.0} t, depth {l.Depth}, {l.Parts} parts"));
+            }
+            int moving = 0;
+            foreach (Rigidbody b in tower.Bodies) if (b != null && !b.IsSleeping()) moving++;
+            counts.Add((Recorded, tower.Bodies.Count, moving, dissolving.particleCount));
+        }
+
+        /// <summary>The frames of a stretch of a collapse, what made the slowest ones slow, and how much there was.</summary>
+        private static void DescribeCollapse(int from, int to)
+        {
+            DescribeFrames(from, to);
+            Line($"   frames over 16.7 ms: {Column(0, from, to).Count(v => v > 16.7)}");
+            var mine = counts.Where(c => c.row >= from && c.row < to).ToArray();
+            if (mine.Length > 0)
+                Line($"   most bodies {mine.Max(c => c.bodies)}, most moving at once {mine.Max(c => c.moving)}, most particles {mine.Max(c => c.particles)}");
+            foreach (int row in Enumerable.Range(from, to - from).OrderByDescending(r => Value(0, r)).Take(6).OrderBy(r => r))
+            {
+                string near = string.Join("; ", events.Where(e => e.row >= row - 1 && e.row <= row + 1).Select(e => $"{e.text} ({e.row - row:+0;-0;0})").Take(4));
+                Line($"   frame {row}: {F(Value(0, row))} ms [{near}]");
+                Line("      " + string.Join(", ", Enumerable.Range(1, Wanted.Length - 1)
+                    .Where(r => Wanted[r].divide == 1e6 && Wanted[r].name != "Main Thread" && Value(r, row) >= 0.5)
+                    .Select(r => $"{Wanted[r].name} {F(Value(r, row))}")));
+            }
         }
 
         private static IEnumerator Rapid(int shots, int first)
@@ -195,6 +303,7 @@ namespace Unascended.Tests
             float time = Time.realtimeSinceStartup;
             for (int i = first; i < first + shots; i++)
             {
+                if (i % 5 == 0) Line($"   before shot {i + 1}: {tower.Bodies.Count} bodies");
                 // Up and down the side facing the camera, and from side to side.
                 AimAt(Mathf.Sin(i * 2.4f) * 1.8f, 10f + 8f * Mathf.Sin(i * 0.7f));
                 yield return Shoot();
@@ -202,7 +311,7 @@ namespace Unascended.Tests
             }
             yield return Seconds(1.5f);
             float seconds = Time.realtimeSinceStartup - time;
-            List<BreakResult> mine = breaks.Skip(before).ToList();
+            List<BreakResult> mine = breaks.Skip(before).Where(b => b.LandingDepth == 0).ToList();
             if (mine.Count == 0) throw new InvalidOperationException("The rapid shots broke nothing.");
             Line($"{shots} rapid shots in {F(seconds)} s: {mine.Count} breaks, average {F((Time.frameCount - frame) / seconds)} fps");
             foreach (BreakResult b in mine) Line("   " + Describe(b));
@@ -227,7 +336,8 @@ namespace Unascended.Tests
             float time = Time.realtimeSinceStartup;
             yield return Seconds(1.7f);
             float seconds = Time.realtimeSinceStartup - time;
-            Line($"{label}: average {F((Time.frameCount - frame) / seconds)} fps, {tower.Live.Count} chunks");
+            stillFps = (Time.frameCount - frame) / seconds;
+            Line($"{label}: average {F(stillFps)} fps, {tower.Live.Count} standing chunks, {tower.Bodies.Count} bodies, {tower.Landings.Count} landings so far");
             DescribeFrames(from, Recorded);
             for (int r = 3; r < Wanted.Length; r++)
                 if (recorders[r].Valid && !Wanted[r].name.StartsWith(BreakMarkers.Prefix))
@@ -251,13 +361,16 @@ namespace Unascended.Tests
             if (tower == null || tower.LastBreak.PieceCount == 0) return;
             BreakResult now = tower.LastBreak;
             if (breaks.Count > 0 && breaks[breaks.Count - 1].ChunksNow == now.ChunksNow &&
+                breaks[breaks.Count - 1].LandingDepth == now.LandingDepth &&
                 breaks[breaks.Count - 1].Milliseconds <= now.Milliseconds) breaks[breaks.Count - 1] = now;
             else breaks.Add(now);
         }
 
-        private static void AimAt(float x, float height)
+        private static void AimAt(float x, float height) => AimAt(new Vector3(x, height, -3f));
+
+        private static void AimAt(Vector3 point)
         {
-            cursor = Camera.main.WorldToScreenPoint(new Vector3(x, height, -3f));
+            cursor = Camera.main.WorldToScreenPoint(point);
             SendMouse();
         }
 

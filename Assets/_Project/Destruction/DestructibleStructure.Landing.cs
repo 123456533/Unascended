@@ -39,6 +39,9 @@ namespace Unascended.Destruction
     ///
     /// Touches are noted during the physics step and carried out in Update, the hardest first, within the same time
     /// per frame as other breaking. The spot is kept among the shapes, so waiting a few frames does not move it.
+    /// A landing with large cracks takes three steps, because together they are too much for one frame (slice 4f): the
+    /// break where it touches, the large cracks, and working out what still holds together. Until the last step it
+    /// moves on as one body.
     ///
     /// Landings depend on Unity's physics, which is not exactly repeatable. So they have their own numbers and seeds
     /// and are not in the hit log: otherwise they would change the seeds of later hits, and with them the standing tower.
@@ -51,6 +54,48 @@ namespace Unascended.Destruction
         private readonly List<LandingRecord> landings = new List<LandingRecord>();
         private bool anyLanding;       // some sensor has one waiting
         private int landingParts;      // while a landing breaks something: parts for the large cracks, 1 for none. Else 0
+
+        // Large cracks that still have to be made, or are made and still have to split the body. Body is null for none.
+        private struct WideCracks
+        {
+            public FallenBody Body;
+            public int Parts;
+            public uint Seed;
+            public bool Cut;
+        }
+
+        private WideCracks wide;
+
+        /// <summary>
+        /// One of the two later steps of a landing with large cracks. A hit may have come in between: then the cracks go
+        /// through what is left of the body.
+        /// </summary>
+        private void ContinueWideCracks()
+        {
+            WideCracks now = wide;
+            if (now.Body.Gone)
+            {
+                wide = default;
+                return;
+            }
+            bool sameBreak = lastBreak.LargeParts > 1;   // else a hit came in between, and the readout shows that one
+            if (!now.Cut)
+            {
+                // The large cracks also go through pieces that this break just made.
+                int made = Fallen.SplitWide(now.Body.Number, now.Parts, fracture.GrazeDepth, budgets.SmallestToBreak, now.Seed, splitIds);
+                AddWaiting(splitIds, Chunk.NoParent);
+                wide.Cut = true;
+                if (!sameBreak) return;
+                lastBreak.PieceCount += made;
+                lastBreak.BrokenCount += splitIds.Length;
+                return;
+            }
+            wide = default;
+            landingParts = now.Parts;
+            int bodiesNow = Split(now.Body);
+            landingParts = 0;
+            if (sameBreak) lastBreak.BodiesNow = bodiesNow;
+        }
 
         /// <summary>Every break by landing so far, in order.</summary>
         public IReadOnlyList<LandingRecord> Landings => landings;

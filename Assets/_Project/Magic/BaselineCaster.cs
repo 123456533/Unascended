@@ -126,6 +126,7 @@ namespace Unascended.Magic
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
             markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
             dissolving = new DissolveEffect(spell, transform);
+            dissolving.WarmUp();
             hits = new HitLog(save.SaveSeed);
             RefreshReadout();
         }

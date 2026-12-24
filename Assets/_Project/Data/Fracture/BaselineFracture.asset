@@ -28,6 +28,7 @@ MonoBehaviour:
   pieceDrawnScale: 0.98
   grazeDepth: 0.05
   buildMillisecondsPerFrame: 8
+  mostBodiesInBusyFrame: 20
   looseFriction: 0.05
   gripAfterDistance: 0.5
   gripAfterSeconds: 0.5

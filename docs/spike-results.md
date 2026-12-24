@@ -134,3 +134,66 @@ Where the time goes in the frame of the hit (milliseconds, shots 1 to 4 on undam
 | Scene objects for the slab that was hit | 2.8 to 3.6 | 2.9 to 3.4 |
 
 Times vary by several milliseconds from run to run. A built game was not measured.
+
+## Step 4: collapse (slice 4f, 2026-12-24)
+
+Measured by `tools/measure-breaks.ps1 -Collapse`, `-Quick` and `-Rapid` in a real Unity window with a pretend mouse and keyboard, on power 1.00 (tier 4), VSync off. The Game view was 1707 x 768 this time (3840 x 2160 in Step 3), so frame rates cannot be compared with Step 3 directly. "Frame" is the game's own part of a frame (`PlayerLoop`). Evaporation is on in all of it (the Icicle's value). Unity's physics differs a little every time, so numbers vary from run to run.
+
+| Limit | Result | |
+|---|---|---|
+| No frame over 33 ms: base cut, fall, landing | longest 23.3 ms | passed |
+| No frame over 33 ms: the same with 12 quick shots at the top | longest 26.4 ms | passed |
+| Average 60 fps or better after a collapse | lowest average 126 fps | passed |
+| Same hits, same standing chunks at any frame rate | identical after each of 24 hits | passed |
+| Many quick shots at the standing tower | see "Too many bodies" below | **failed** |
+
+### A collapse, before and after smoothing
+
+Two plain collapses and two with 12 shots, before and after. Longest frame in milliseconds:
+
+| Moment | Before | After |
+|---|---|---|
+| First cutting hit after starting Unity | 33.9 | 23.3 |
+| Other cutting hits | 18.8 | 18.7 |
+| The top lands (671 t), no shots | 32.2 and 31.3 | 16.9 and 13.1 |
+| The top lands (about 500 to 580 t), with shots | 42.9 and 34.5 | 19.1 and 25.7 |
+| Its parts are let go, with shots | 23.0 and 30.9 | 19.5 and 23.4 |
+| Shots at the falling top | 25.0 | 26.4 |
+
+After smoothing:
+
+| | Plain | Plain | 12 shots | 12 shots |
+|---|---|---|---|---|
+| Landings that broke something | 23 | 20 | 137 | 164 |
+| The top split in | 5 | 2 | 2 | 5 |
+| Most bodies | 347 | 293 | 1,346 | 1,475 |
+| Most bodies moving at once | 282 | 242 | 1,169 | 1,393 |
+| Most dissolve particles at once | 2,310 | 2,310 | 2,310 | 2,310 |
+| Fallen chunks at the end | 599 | 511 | 1,590 | 1,676 |
+| Average fps afterwards | 320 | 285 | 147 | 126 |
+| Draw calls afterwards (untouched tower: 776) | 4,115 | 3,732 | 9,704 | 9,821 |
+| Triangles drawn | 39,692 | 39,544 | 103,396 | 103,150 |
+| Mesh memory (MB) | 3.2 | 2.8 | 8.8 | 9.0 |
+| C# memory (MB) | 37 | 39 | 35 | 38 |
+| All Unity memory, Editor included (MB) | 1,083 | 1,390 | 1,416 | 1,338 |
+
+Evaporation costs 2 to 4.5 ms in the frame of a tier 4 hit, nearly all of it for making the particles. Choosing the pieces takes about 0.5 ms.
+
+### Too many bodies (not solved, needs the cap of Step 5)
+
+Rubble from high up breaks again when it lands, into about 8 pieces each time. Nothing limits that yet. The old code did the same (2,101 bodies after the 7 single shots).
+
+| Shots at the standing tower | Bodies | Average fps, standing still | Longest frame | Draw calls |
+|---|---|---|---|---|
+| 7 single shots | about 2,000 (judged by draw calls) | 86 | 32.1 ms | 16,907 |
+| 15 quick shots, two runs | 4,292 and 3,886 | 14 and 29 | 77 and 56 ms | 30,542 and 28,666 |
+| 50 quick shots, two runs | 7,176 and 5,752 | 3 and 11 | 427 and 149 ms | 51,765 and 41,920 |
+
+- The first frame just over 33 ms (33.9) came at 9,299 draw calls, about 1,300 bodies judged by draw calls. Above roughly 2,000 bodies it happens often. The cap is meant to be about 300.
+- Half or more of the slowest frames is Unity's own physics (for example 316 of 415 ms). Spreading the breaking work over more frames does not help that.
+- Step 3's numbers after 50 shots (108 fps, 13,262 draw calls) were measured before anything could fall and are out of date.
+
+### Notes
+
+- Once or twice per start of Unity, the whole main thread has one frame of 62 to 125 ms while the game's own part is mostly short (2 to 32 ms). It also happens with the untouched tower and with the old code, so it is probably the Editor. Not proven, and a built game was not measured.
+- Not measured: a built game, tiers 1 to 3, a full-size (3840 x 2160) view.

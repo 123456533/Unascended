@@ -160,6 +160,8 @@ namespace Unascended.Tests
                     CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
                     if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
                     CheckAbove(fracture.SplitLeastVolume, 0f, "split least volume", label, problems);
+                    if (fracture.MostBodiesInBusyFrame < 0)
+                        problems.Add($"{label}: most bodies in a busy frame is {fracture.MostBodiesInBusyFrame}, it must not be negative.");
                     if (fracture.MostSplitParts < 1) problems.Add($"{label}: most split parts is {fracture.MostSplitParts}, it must be at least 1.");
                     CheckAtLeast(fracture.LyingStillSpeed, "lying still speed", label, problems);
                     if (float.IsInfinity(fracture.LyingStillSpeed)) problems.Add($"{label}: lying still speed must be a finite number.");

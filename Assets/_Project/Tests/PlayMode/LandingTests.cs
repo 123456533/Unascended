@@ -182,6 +182,8 @@ namespace Unascended.Tests
                 yield return null;
             }
             Rigidbody top = tower.Bodies.OrderByDescending(b => b.mass).First();
+            // Left alone it sometimes settles softly on the rubble (about 4 in 10), so drop it beside the rubble.
+            Hold(top, 12f, 12f, 10f);
             float whole = top.mass, worst = 0f;
             double volume = FallenVolume();
             float3[] standing = Standing();

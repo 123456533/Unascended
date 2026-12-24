@@ -68,11 +68,35 @@ namespace Unascended.Magic
         /// <summary>Particles drawn now.</summary>
         public int Count => particles != null ? particles.particleCount : 0;
 
+        /// <summary>
+        /// Practises once, so the first real hit does not wait for the code to be compiled (Step 4 slice 4f). Leaves nothing.
+        /// </summary>
+        public void WarmUp()
+        {
+            if (particles == null) return;
+            var box = new ConvexShape(Allocator.Temp);
+            var corners = new NativeArray<float3>(SlabGeometry.CornerCount, Allocator.Temp);
+            for (int i = 0; i < 4; i++)
+            {
+                corners[i] = new float3(i == 1 || i == 2 ? 1f : 0f, 0f, i > 1 ? 1f : 0f);
+                corners[i + 4] = corners[i] + math.up();
+            }
+            box.SetFromSlab(corners, 0);
+            var one = new ConvexPieces(Allocator.Temp);
+            one.Add(box);
+            Show(one, Pose.identity);
+            one.Dispose();
+            corners.Dispose();
+            box.Dispose();
+            particles.Clear();
+        }
+
         /// <summary>Breaks these pieces into particles.</summary>
         /// <param name="pose">Where the pieces' coordinates are in the world.</param>
         public void Show(in ConvexPieces pieces, Pose pose)
         {
             if (particles == null) return;
+            using var timing = BreakMarkers.Particles.Auto();
             var shape = new ConvexShape(Allocator.Temp);
             var points = new NativeList<double3>(spell.DissolveParticles, Allocator.Temp);
             for (int i = 0; i < pieces.Count; i++)

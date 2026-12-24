@@ -129,6 +129,15 @@ namespace Unascended.Destruction
                 if (Structure.TryBreak(id, Structure.Fallen.Shapes.Corners[Structure.Fallen.Shapes.Pieces[i].CornerStart], strongest, 3u, out _)) break;
             }
             Structure.FinishBuilding();
+            // And a whole hit, with its shove (slice 4f). The list of hits is only for this.
+            int last = live[live.Count - 1].Id;
+            Transform chunk = Structure.ObjectFor(last).transform;
+            DestructibleStructure.ApplyHit(new HitLog(1u), chunk.GetComponent<ImpactTarget>(), 1f, strongest, chunk.position,
+                Vector3.forward, out _, out _, 1f, 1f, new Evaporation(1f, 0.5f));
+            Structure.FinishBuilding();
+            // And large cracks, through everything that stands.
+            using (var cracked = new NativeList<int>(Allocator.Temp))
+                Structure.Live.SplitWide(0, fracture.MostSplitParts, fracture.GrazeDepth, budgets.SmallestToBreak, 4u, cracked);
             Spawn();
         }
 

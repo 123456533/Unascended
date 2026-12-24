@@ -1,18 +1,20 @@
 <#
 .SYNOPSIS
-    Measures tier 4 breaks in real Play mode and prints the numbers (frame times, break times, memory, draw calls).
+    Measures tier 4 breaks and whole collapses in real Play mode and prints the numbers (frame times, break times, memory, draw calls).
 
 .DESCRIPTION
     Opens the Unity Editor in a normal window (not batch mode, which draws nothing), plays the baseline scene
-    with a pretend mouse and keyboard, and closes the Editor again. Takes about a minute after Unity has opened. Leave the window alone.
+    with a pretend mouse and keyboard, and closes the Editor again. Takes about two and a half minutes after Unity has opened, with a switch a minute or less. Leave the window alone.
     Writes Logs/measure/summary.txt, a *-frames.csv per session, and editor.log (Logs/ is ignored by git).
     Refuses to start if a Unity Editor is running. Exit codes: 0 done, 1 failed, 6 Editor open, 14 timeout.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Quick   (only the 7 single shots, with the time per part)
+    powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Rapid   (only 50 shots in quick succession)
+    powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Collapse   (only base cuts: landing, evaporation, a burst of shots)
 #>
-param([switch]$Quick, [int]$TimeoutSeconds = 240)
+param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [int]$TimeoutSeconds = 420)
 
 $projectPath = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $projectPath "Logs\measure"
@@ -32,6 +34,8 @@ if (Test-Path $logFile) { Remove-Item $logFile -Force }
 $editorArgs = @("-projectPath", "`"$projectPath`"",
     "-executeMethod", "Unascended.Tests.BreakMeasurement.Run", "-logFile", "`"$logFile`"")
 if ($Quick) { $editorArgs += "-measureQuick" }
+if ($Rapid) { $editorArgs += "-measureRapid" }
+if ($Collapse) { $editorArgs += "-measureCollapse" }
 $process = Start-Process $editor -PassThru -ArgumentList $editorArgs
 $null = $process.Handle   # needed for ExitCode later
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)

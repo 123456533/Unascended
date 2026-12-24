@@ -20,5 +20,12 @@ namespace Unascended.Destruction
         public static readonly ProfilerMarker Objects = new ProfilerMarker(Prefix + "8 Objects");
         public static readonly ProfilerMarker Fall = new ProfilerMarker(Prefix + "9 Fall");
         public static readonly ProfilerMarker LetGo = new ProfilerMarker(Prefix + "10 LetGo");
+
+        // Step 4 slice 4f. Shove is also part of LetGo.
+        public static readonly ProfilerMarker Evaporate = new ProfilerMarker(Prefix + "11 Evaporate");
+        public static readonly ProfilerMarker Wide = new ProfilerMarker(Prefix + "12 Wide cracks");
+        public static readonly ProfilerMarker Shove = new ProfilerMarker(Prefix + "13 Shove");
+        public static readonly ProfilerMarker Tend = new ProfilerMarker(Prefix + "14 Tend");
+        public static readonly ProfilerMarker Particles = new ProfilerMarker(Prefix + "15 Particles");
     }
 }

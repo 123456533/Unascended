@@ -181,6 +181,7 @@ namespace Unascended.Tests
         [TestCase("depths.Array.data[1].largePieces", -1, "depth 2 makes 8 near and -1 large")]
         [TestCase("depths.Array.size", 3, "amounts for 3 depths, but there are 4 power tiers")]
         [TestCase("mostSplitParts", 0, "most split parts is 0")]
+        [TestCase("mostBodiesInBusyFrame", -1, "most bodies in a busy frame is -1")]
         public void BadFractureCountIsCaught(string field, int value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.intValue = value);

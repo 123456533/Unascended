@@ -52,6 +52,10 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float buildMillisecondsPerFrame = 8f;
 
+        [Tooltip("When a break frees more bodies than this, they wait for a frame without other breaking work, so no frame gets too long.")]
+        [Min(0)]
+        [SerializeField] private int mostBodiesInBusyFrame = 20;
+
         [Header("Loose pieces")]
         [Tooltip("Friction of small loose pieces. Close to 0 is slippery, so they slide out of the wall and out from under what falls. Unity's normal value is 0.6.")]
         [Range(0f, 1f)]
@@ -106,6 +110,7 @@ namespace Unascended.Destruction
         public float PieceDrawnScale => pieceDrawnScale;
         public float GrazeDepth => grazeDepth;
         public float BuildMillisecondsPerFrame => buildMillisecondsPerFrame;
+        public int MostBodiesInBusyFrame => mostBodiesInBusyFrame;
         public float LooseFriction => looseFriction;
         public float BlockedWithin => blockedWithin;
         public float FastestShove => fastestShove;

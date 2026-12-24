@@ -109,6 +109,7 @@ namespace Unascended.Tests
             Assert.AreEqual(0.98f, data.PieceDrawnScale);
             Assert.AreEqual(0.05f, data.GrazeDepth);
             Assert.AreEqual(8f, data.BuildMillisecondsPerFrame);
+            Assert.AreEqual(20, data.MostBodiesInBusyFrame);
         }
 
         // ---- Points ----

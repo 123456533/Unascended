@@ -386,6 +386,7 @@ namespace Unascended.Destruction
         /// </summary>
         public int SplitWide(int body, int parts, float grazeDepth, float smallestToBreak, uint seed, NativeList<int> brokenIds)
         {
+            using var timing = BreakMarkers.Wide.Auto();
             brokenIds.Clear();
             inReach.Clear();
             inReachIds.Clear();
