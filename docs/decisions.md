@@ -562,7 +562,7 @@ Newest at the bottom. Add the date, the decision and the reason.
     - 5f: measure, warm-up for removal, smooth, close Step 5. Only if a frame passes 33 ms: clear a few still pieces early.
 
 
-- Slice 5a built (2026-12-24), waiting for the owner's Play check: the debris counter. Code choices (not game rules):
+- Slice 5a built and closed (2026-12-24, the owner did the Play check and reported that it seems good): the debris counter. Code choices (not game rules):
   - The readout has a line like "Debris 128 / 300 bodies   (40 moving, 210 chunks)", counted again four times per second. "Moving" means Unity has not put the body to rest. The limit comes from the budgets file (`maxLivePhysicsChunks`; the name says chunks, but it counts bodies). Nothing is limited yet, so the number passes 300.
   - `DestructibleStructure.CountDebris`, `MostBodies`, and `BodiesFromLandings` (for measuring).
   - `tools/measure-breaks.ps1 -Rapid` also prints most bodies, and how many came from landings.
@@ -582,9 +582,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5a waiting for the Play check)
+## Work stopped here (2026-12-24, slice 5a closed, slice 5b next)
 
-Slice 5a (debris counter) is built and committed in two parts: EditMode 616 of 616 and PlayMode 9 of 9 passed. Next: the owner's Play check, then close 5a, then slice 5b (the cap with the simplest rule), nothing of which is built. Plan: entry above the Revisit list. After Step 5 comes the draw-call plan, before Step 7.
+Slice 5a (debris counter) is built and committed in two parts: EditMode 616 of 616 and PlayMode 9 of 9 passed. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 5b (the cap with the simplest rule), nothing of it is built. Plan: entry above the Revisit list. After Step 5 comes the draw-call plan, before Step 7.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
