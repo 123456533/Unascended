@@ -48,6 +48,7 @@ Reasons for not replaying an event log:
 Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
 - A thin pillar never snaps under the weight above it.
 - Falling debris does not damage structures that are still standing.
+- A landing breaks only the spot that touches (stone survives a drop of about 2 m). Large cracks through the whole body come with Step 4 slice 4d.
 
 ## Open
 - The exact hardness tier list, and the power tier list.
