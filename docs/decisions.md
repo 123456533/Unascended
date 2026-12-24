@@ -320,8 +320,10 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Numbers: `docs/spike-results.md`. 50 hits on one side at tier 4 leave 1,155 chunks (1,116 before).
   - Tests: EditMode 482 to 490.
 
-## Work stopped here (2026-12-23, Step 3 slice 3e2 built)
-Slice 3e2 is built and committed in two parts: EditMode 490 of 490 passed. Not checked: nothing run in Play mode; nobody has seen the new outline. No scene or data file changed. Next: the owner's Play check, then close 3e2, then 3f (measure) in a fresh session. Still missing: the owner's tier 4 "Last break" lines from the 3e Play check.
+- Step 3 slice 3e2 closed (2026-12-23): after the Play check the owner reported that it seems good. No break times were given.
+
+## Work stopped here (2026-12-23, Step 3 slice 3e2 closed)
+Slice 3e2 is done, committed and checked by the owner in Play mode: EditMode 490 of 490 passed. Next, in a fresh session: slice 3f (measure), the last slice of Step 3. It must measure tier 4 break times in Play mode on undamaged and broken wall, because the owner's Play checks gave no numbers.
 
 Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
 
