@@ -144,6 +144,14 @@ namespace Unascended.Tests
             StringAssert.Contains("minimum chunk size is 0", problems[0]);
         }
 
+        [Test]
+        public void RemovingAtTheFloorItselfIsCaught()
+        {
+            var problems = ValidateEdited<DestructionBudgets>("removeBelowDepth", p => p.floatValue = 0f);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("remove below depth is 0", problems[0]);
+        }
+
         [TestCase("depths.Array.data[1].reach", 0.4f, "depth 2 reach is 0.4")]   // does not rise
         [TestCase("depths.Array.data[0].reach", 0f, "depth 1 reach is 0")]
         [TestCase("depths.Array.data[3].reach", float.PositiveInfinity, "depth 4 reach")]

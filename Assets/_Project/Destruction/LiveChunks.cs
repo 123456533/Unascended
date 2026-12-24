@@ -90,10 +90,6 @@ namespace Unascended.Destruction
         private NativeHashMap<int, int2> childrenOf;
         private NativeList<int> childIds;
 
-        // Chunks that came off and still wait for their physics body (slice 4a2), with their shapes.
-        private NativeList<LiveChunk> fallen;
-        private ConvexPieces fallenShapes;
-
         /// <summary>A list for the chunks that fell off a structure. See <see cref="TakeFrom"/>.</summary>
         public static LiveChunks ForFallen()
         {
@@ -122,8 +118,6 @@ namespace Unascended.Destruction
             pieceOfPart = new NativeList<int>(256, Allocator.Persistent);
             childrenOf = new NativeHashMap<int, int2>(256, Allocator.Persistent);
             childIds = new NativeList<int>(256, Allocator.Persistent);
-            fallen = new NativeList<LiveChunk>(256, Allocator.Persistent);
-            fallenShapes = new ConvexPieces(Allocator.Persistent);
         }
 
         public void Dispose()
@@ -146,8 +140,6 @@ namespace Unascended.Destruction
             pieceOfPart.Dispose();
             childrenOf.Dispose();
             childIds.Dispose();
-            fallen.Dispose();
-            fallenShapes.Dispose();
             if (arrivalOf.IsCreated) arrivalOf.Dispose();
             if (arrivals.IsCreated) arrivals.Dispose();
         }
@@ -407,34 +399,15 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Takes chunks out of the structure, because they fell (Step 4). Their numbers are never reused. They stay in
-        /// <see cref="Fallen"/> until <see cref="ForgetFallen"/>, so their bodies can still be made.
+        /// Takes chunks out for good. Their numbers are never reused. What falls is moved to the list of fallen chunks
+        /// instead (<see cref="TakeFrom"/>).
         /// </summary>
         public void Remove(NativeArray<int> ids)
         {
             // Check first, so a wrong number changes nothing.
             foreach (int id in ids)
                 if (IndexOf(id) < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
-            foreach (int id in ids)
-            {
-                int index = IndexOf(id);
-                shapes.CopyTo(index, ref shape);
-                fallenShapes.Add(shape);
-                fallen.Add(RemoveAt(index));
-            }
-        }
-
-        /// <summary>Chunks that fell since the last <see cref="ForgetFallen"/>. Not part of the structure any more. Read only.</summary>
-        public NativeArray<LiveChunk> Fallen => fallen.AsArray();
-
-        /// <summary>Shapes in the same order as <see cref="Fallen"/>. Read only.</summary>
-        public ConvexPieces FallenShapes => fallenShapes;
-
-        /// <summary>Place of a chunk in <see cref="Fallen"/>, or -1.</summary>
-        public int FallenIndexOf(int id)
-        {
-            for (int i = 0; i < fallen.Length; i++) if (fallen[i].Id == id) return i;
-            return -1;
+            foreach (int id in ids) RemoveAt(IndexOf(id));
         }
 
         /// <summary>Volume of a chunk that exists in cubic metres.</summary>
@@ -442,20 +415,6 @@ namespace Unascended.Destruction
         {
             shapes.CopyTo(index, ref shape);
             return SeamJoiner.Volume(shape);
-        }
-
-        /// <summary>Volume of a fallen chunk in cubic metres.</summary>
-        public double FallenVolume(int index)
-        {
-            fallenShapes.CopyTo(index, ref shape);
-            return SeamJoiner.Volume(shape);
-        }
-
-        /// <summary>Empties <see cref="Fallen"/>: their bodies are made.</summary>
-        public void ForgetFallen()
-        {
-            fallen.Clear();
-            fallenShapes.Clear();
         }
 
         /// <summary>True when a chunk was broken into pieces. False when it is whole, also if it fell.</summary>
@@ -522,8 +481,8 @@ namespace Unascended.Destruction
         /// number order. Pieces of its pieces count too. A piece joined across a seam is in the list of each
         /// slab it comes from.
         /// </summary>
-        /// <param name="withFallen">Also list pieces that are in <see cref="Fallen"/>.</param>
-        public void PiecesOf(int brokenId, NativeList<int> ids, bool withFallen = false)
+        /// <param name="fallen">The list of fallen chunks, to list pieces in there too, also of chunks that broke there.</param>
+        public void PiecesOf(int brokenId, NativeList<int> ids, LiveChunks fallen = null)
         {
             ids.Clear();
             var seen = new NativeHashSet<int>(64, Allocator.Temp);
@@ -533,15 +492,20 @@ namespace Unascended.Destruction
             {
                 int id = open[open.Length - 1];
                 open.Length--;
+                NativeList<int> pieces = childIds;
                 if (!childrenOf.TryGetValue(id, out int2 children))
                 {
-                    // Never broken, so it is gone only if it fell.
-                    if (id != brokenId && (IndexOf(id) >= 0 || withFallen && FallenIndexOf(id) >= 0)) ids.Add(id);
-                    continue;
+                    if (fallen == null || !fallen.childrenOf.TryGetValue(id, out children))
+                    {
+                        // Never broken, so it is gone only if it fell.
+                        if (id != brokenId && (IndexOf(id) >= 0 || fallen != null && fallen.IndexOf(id) >= 0)) ids.Add(id);
+                        continue;
+                    }
+                    pieces = fallen.childIds;
                 }
                 for (int i = 0; i < children.y; i++)
                 {
-                    int child = childIds[children.x + i];
+                    int child = pieces[children.x + i];
                     if (seen.Add(child)) open.Add(child);
                 }
             }
@@ -552,22 +516,23 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// The piece of a broken chunk that holds a point (or is nearest to it), or -1 if that chunk has
-        /// no pieces. Pieces in <see cref="Fallen"/> count, because they have not moved yet.
+        /// no pieces. The point is where the spot was before anything fell.
         /// </summary>
-        public int PieceAt(int parentId, float3 point)
+        /// <param name="fallen">The list of fallen chunks, to look at pieces in there too.</param>
+        public int PieceAt(int parentId, float3 point, LiveChunks fallen = null)
         {
             int best = -1;
             float bestOutside = float.MaxValue;
             var pieces = new NativeList<int>(64, Allocator.Temp);
-            PiecesOf(parentId, pieces, withFallen: true);
+            PiecesOf(parentId, pieces, fallen);
             for (int o = 0; o < pieces.Length; o++)
             {
                 int i = IndexOf(pieces[o]);
                 ConvexPieces from = shapes;
                 if (i < 0)
                 {
-                    i = FallenIndexOf(pieces[o]);
-                    from = fallenShapes;
+                    i = fallen.IndexOf(pieces[o]);
+                    from = fallen.shapes;
                 }
 
                 // How far the point is in front of the face it is most in front of. 0 or less: inside.

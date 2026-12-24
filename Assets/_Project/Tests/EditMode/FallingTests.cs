@@ -14,7 +14,7 @@ namespace Unascended.Tests
     /// that cutting the base takes the top off. Runs Unity's physics step by step, without Play mode.
     /// How it looks is checked by eye in Play mode.
     /// </summary>
-    public class FallingTests
+    public partial class FallingTests
     {
         private const string Data = "Assets/_Project/Data/";
         private static readonly Vector3 Front = new Vector3(10f, 9f, 0.25f);
@@ -97,16 +97,16 @@ namespace Unascended.Tests
             Assert.AreEqual(0, tower.Bodies.Count, "Not before every piece has its object");
             var volume = new Dictionary<int, double>();
             var loose = new HashSet<int>();
-            for (int i = 0; i < tower.Live.Fallen.Length; i++)
+            for (int i = 0; i < tower.Fallen.Count; i++)
             {
-                volume.Add(tower.Live.Fallen[i].Id, tower.Live.FallenVolume(i));
-                if (tower.Live.Fallen[i].Loose) loose.Add(tower.Live.Fallen[i].Id);
+                volume.Add(tower.Fallen[i].Id, tower.Fallen.VolumeOf(i));
+                if (tower.Fallen[i].Loose) loose.Add(tower.Fallen[i].Id);
             }
             Assert.AreEqual(result.FallenCount, volume.Count);
             Assert.Greater(loose.Count, 10);
 
             tower.FinishBuilding();
-            Assert.AreEqual(0, tower.Live.Fallen.Length);
+            AssertBodiesMatchTheList();
             Vector3 shot = host.transform.TransformDirection(Vector3.left);
             int seen = 0;
             double momentum = 0.0;
@@ -145,7 +145,8 @@ namespace Unascended.Tests
             Hit(Front, Vector3.left, 4);
             tower.FinishBuilding();
             Rigidbody piece = tower.Bodies.First(b => ChunksIn(b).Length == 1 && b.GetComponent<Collider>().sharedMaterial != null);
-            void Shove(Vector3 direction) => DestructibleStructure.ApplyHit(log, ChunksIn(piece)[0], 0f, 1, piece.worldCenterOfMass,
+            // Tier 0 is too weak to break it.
+            void Shove(Vector3 direction) => DestructibleStructure.ApplyHit(log, ChunksIn(piece)[0], 0f, 0, piece.worldCenterOfMass,
                 direction, out _, out _, Icicle.MassForPower(0.2f), Icicle.FlightSpeed);
 
             // Just above the floor, far from everything else.
@@ -233,30 +234,6 @@ namespace Unascended.Tests
             Physics.SyncTransforms();
             for (int i = 0; i < 10; i++) tower.TendLoosePieces(0.6f);
             Assert.Less(piece.linearVelocity.magnitude, 0.1f);
-        }
-
-        [Test]
-        public void HitsOnFallenPiecesAreRecordedAndBreakNothing()
-        {
-            Hit(Front, Vector3.left, 4);
-            tower.FinishBuilding();
-            for (int i = 0; i < 10; i++) StepPhysics();
-            int stand = tower.Live.Count, bodies = tower.Bodies.Count, recorded = log.Hits.Count;
-            float before = (float)tower.LastBreak.Milliseconds;
-            foreach (Rigidbody body in tower.Bodies)
-            {
-                ImpactTarget chunk = ChunksIn(body)[0];
-                Vector3 speed = body.linearVelocity;
-                Assert.IsTrue(DestructibleStructure.ApplyHit(log, chunk, 1f, 4, body.worldCenterOfMass, Vector3.left,
-                    out HitRecord record, out BreakResult result));
-                Assert.AreEqual(chunk.SlabId, record.SlabId);
-                Assert.AreEqual(0, result.PieceCount);
-                Assert.AreEqual(speed, body.linearVelocity);
-            }
-            Assert.AreEqual(recorded + bodies, log.Hits.Count);
-            Assert.AreEqual(stand, tower.Live.Count);
-            Assert.AreEqual(bodies, tower.Bodies.Count);
-            Assert.AreEqual(before, (float)tower.LastBreak.Milliseconds, "The readout still shows the real break");
         }
 
         /// <summary>Cuts the base while physics runs, at a number of frames per second. Returns the heaviest body.</summary>

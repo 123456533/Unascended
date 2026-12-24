@@ -122,6 +122,13 @@ namespace Unascended.Destruction
                 if (Structure.TryBreak(live[i].Id, spot, strongest, 2u, out _)) break;
             }
             Structure.FinishBuilding();
+            // And one on something that fell (Step 4 slice 4b).
+            for (int i = 0; i < Structure.Fallen.Count; i++)
+            {
+                int id = Structure.Fallen[i].Id;
+                if (Structure.TryBreak(id, Structure.Fallen.Shapes.Corners[Structure.Fallen.Shapes.Pieces[i].CornerStart], strongest, 3u, out _)) break;
+            }
+            Structure.FinishBuilding();
             Spawn();
         }
 

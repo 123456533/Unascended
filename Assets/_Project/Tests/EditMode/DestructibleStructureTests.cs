@@ -176,7 +176,7 @@ namespace Unascended.Tests
         public void EveryPieceHasItsNumberMaterialsAndExactCollider([Values(1, 2, 3, 4)] int tier)
         {
             // Hits slab after slab at one of its corners, from the top down so the rest stays up. The shapes of what falls
-            // are kept here, because the tower forgets them. Nothing moves: physics does not run in Edit mode.
+            // are still in the lists where they were. Nothing moves: physics does not run in Edit mode.
             LiveChunks live = tower.Live;
             using var all = new ConvexPieces(Allocator.Persistent);
             var shape = new ConvexShape(Allocator.Persistent);
@@ -189,12 +189,6 @@ namespace Unascended.Tests
                 if (index < 0) continue;   // broken by a hit beside it, or fallen
                 float3 hit = live.Shapes.Corners[live.Shapes.Pieces[index].CornerStart];
                 Assert.IsTrue(tower.TryBreak(s, hit, tier, HitSeed.For(12345u, s), out _));
-                for (int i = 0; i < live.Fallen.Length; i++)
-                {
-                    live.FallenShapes.CopyTo(i, ref shape);
-                    all.Add(shape);
-                    chunks.Add(live.Fallen[i]);
-                }
                 tower.FinishBuilding();
                 BreakResult broke = tower.LastBreak;
                 breaks++;
@@ -206,7 +200,13 @@ namespace Unascended.Tests
                                   $"{milliseconds / perPiece:0.000} ms per piece, slowest {slowest:0.00} ms for {slowestPieces} pieces");
             float worstCorner = 0f, worstFace = 0f, worstGap = 0f;
             int trimmed = 0, fullSize = 0, slivers = 0;
-            int fell = chunks.Count;
+            int fell = tower.Fallen.Count;
+            for (int i = 0; i < fell; i++)
+            {
+                tower.Fallen.Shapes.CopyTo(i, ref shape);
+                all.Add(shape);
+                chunks.Add(tower.Fallen[i]);
+            }
             for (int i = 0; i < live.Count; i++)
             {
                 live.Shapes.CopyTo(i, ref shape);
@@ -409,7 +409,7 @@ namespace Unascended.Tests
                 RaycastHit hit = Shoot(new Vector3(10f, 2f + i / 16 * 0.12f, -0.75f + i % 16 * 0.1f), Vector3.left);
                 int slab = hit.collider.GetComponent<ImpactTarget>().SlabId;
                 if (!tower.Live.WasBroken(slab)) continue;
-                int piece = tower.Live.IndexOf(tower.Live.PieceAt(slab, hit.point));
+                int piece = tower.Live.IndexOf(tower.Live.PieceAt(slab, hit.point, tower.Fallen));
                 if (piece >= 0 && tower.ObjectFor(tower.Live[piece].Id) == null && tower.Live.SizeOf(piece) > 0.6f) return hit;
             }
             Assert.Fail("No waiting leftover found");

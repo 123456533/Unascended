@@ -109,18 +109,13 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void FallenChunksKeepTheirShapesUntilForgotten()
+        public void RemovedNumbersAreNeverReused()
         {
             AddBox(0f, 1f, anchored: true);
             AddBox(new float3(0f, 5f, 0f), new float3(2f, 6f, 3f));
             Remove(1);
             Assert.AreEqual(-1, live.IndexOf(1));
-            Assert.AreEqual(0, live.FallenIndexOf(1));
-            Assert.AreEqual(-1, live.FallenIndexOf(0));
-            Assert.AreEqual(6.0, live.FallenVolume(0), 1e-6);
-            live.ForgetFallen();
-            Assert.AreEqual(-1, live.FallenIndexOf(1));
-            Assert.AreEqual(2, live.NextId, "Numbers are never reused");
+            Assert.AreEqual(2, live.NextId);
         }
 
         [Test]
@@ -135,15 +130,16 @@ namespace Unascended.Tests
             live.PiecesOf(50, all);
             int atHit = live.PieceAt(50, hit);
             Falling();
-            live.Remove(ids.AsArray());
+            using LiveChunks fallen = LiveChunks.ForFallen();
+            foreach (int id in ids.AsArray()) fallen.TakeFrom(live, id, 1);
 
             live.PiecesOf(50, some);
             Assert.Less(some.Length, all.Length);
             foreach (int id in some) Assert.GreaterOrEqual(live.IndexOf(id), 0);
-            live.PiecesOf(50, some, withFallen: true);
+            live.PiecesOf(50, some, fallen);
             CollectionAssert.AreEqual(all.AsArray().ToArray(), some.AsArray().ToArray());
-            Assert.AreEqual(atHit, live.PieceAt(50, hit), "Nothing has moved yet");
-            Assert.GreaterOrEqual(live.FallenIndexOf(atHit), 0);
+            Assert.AreEqual(atHit, live.PieceAt(50, hit, fallen));
+            Assert.GreaterOrEqual(fallen.IndexOf(atHit), 0);
             Assert.IsFalse(live.WasBroken(atHit));
         }
 

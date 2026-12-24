@@ -17,6 +17,11 @@ namespace Unascended.Destruction
         [Min(0.01f)]
         [SerializeField] private float minChunkSize = 0.25f;
 
+        [Tooltip("What fell is removed once it is this far below the foot of its structure, in metres: it went over the edge of the floor.")]
+        [Min(0.01f)]
+        [SerializeField] private float removeBelowDepth = 20f;
+
+        public float RemoveBelowDepth => removeBelowDepth;
         public int MaxLivePhysicsChunks => maxLivePhysicsChunks;
         public float MinChunkSize => minChunkSize;
 

@@ -20,6 +20,9 @@ namespace Unascended.Destruction
         /// <summary>Number of chunks that fell, and how many of them are in the biggest group.</summary>
         public int FallenCount, LargestFall;
 
+        /// <summary>When something that fell was hit: how many bodies it is now. 0 for a hit on the structure.</summary>
+        public int BodiesNow;
+
         /// <summary>Time for the whole break so far: cutting, meshes, colliders and scene objects.</summary>
         public double Milliseconds;
 
@@ -39,7 +42,13 @@ namespace Unascended.Destruction
     /// they would stay wedged and big groups would jam on them. A hit also shoves the loose pieces around it, with the
     /// momentum (weight times speed) of the projectile.
     /// The bodies are let go only when every piece has its object: before that, new pieces would overlap
-    /// old objects and be thrown apart. Landing breaks nothing yet, and hits on fallen chunks only shove them.
+    /// old objects and be thrown apart. Landing breaks nothing yet.
+    ///
+    /// What fell breaks by the same rules (Step 4 slice 4b). It is kept in a second chunk list, <see cref="Fallen"/>, with
+    /// the shapes where they were before they fell. A hit on a moved and turned body is turned back to there, so all the
+    /// breaking code is shared and a hit record says exactly which spot was hit. Pieces ride along on their body until all have
+    /// their objects. Then what no longer holds together goes on as separate bodies, each with the speed it had as
+    /// part of the whole. Bodies that went over the edge of the floor are removed.
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
@@ -60,11 +69,20 @@ namespace Unascended.Destruction
         private NativeList<int> brokenIds;
         private NativeList<int> pieceIds;   // working space
 
-        // What fell and still waits for its body: chunk numbers, group after group.
-        private struct FallingGroup
+        // One thing that fell: chunks that hold on to each other, or one loose piece.
+        private sealed class FallenBody
         {
-            public int Start, Count;
-            public bool Loose;     // one small piece knocked loose by a hit
+            public int Number;             // LiveChunk.Body of its chunks
+            public bool Loose;             // one small piece knocked loose by a hit
+            public bool Slippery;          // for a loose piece: whether it starts slippery
+            public Rigidbody Rb;           // null until it is let go
+            public FallenBody Source;      // until then: the body it splits off from, or null for the structure
+            public Vector3 Centre;         // where the Rigidbody's origin is among the shapes in the chunk list
+            public bool Gone;              // everything it was made of is in other bodies now
+            public readonly List<int> Chunks = new List<int>();
+
+            // How it moved just before it split, in world coordinates.
+            public Vector3 Velocity, Turning, BalancePoint;
         }
 
         // The shove of one hit, in world coordinates. Waits until the pieces it knocked loose have bodies.
@@ -72,14 +90,19 @@ namespace Unascended.Destruction
         {
             public Vector3 Point, Direction;
             public float Mass, Speed, Reach;
-            public Rigidbody Hit;   // the falling or fallen body that was hit, or null
+            public FallenBody Carrier;    // when set, Point is among the shapes in the chunk list and moves along with this body
+            public FallenBody[] Targets;  // what is left of the falling or fallen body that was hit, or null for the structure
         }
 
         private Attachments holds;
         private NativeList<int> fallIds;   // working space
         private NativeList<int2> fallGroups;   // working space
-        private readonly List<int> fallingIds = new List<int>();
-        private readonly List<FallingGroup> falling = new List<FallingGroup>();
+        private Attachments fallenHolds;
+        private readonly Dictionary<int, FallenBody> fallenBodies = new Dictionary<int, FallenBody>();
+        private readonly List<FallenBody> falling = new List<FallenBody>();     // wait for their Rigidbody
+        private readonly List<FallenBody> splitting = new List<FallenBody>();   // have one, and lost or swapped chunks
+        private readonly List<FallenBody> remains = new List<FallenBody>();     // of the body hit last, without loose pieces
+        private int nextBody = 1;
         private readonly List<Rigidbody> bodies = new List<Rigidbody>();
         private readonly List<Rigidbody> looseBodies = new List<Rigidbody>();
         private readonly List<Blow> blows = new List<Blow>();
@@ -111,12 +134,18 @@ namespace Unascended.Destruction
         /// <summary>The chunks that exist now, or null before Init and after Release.</summary>
         public LiveChunks Live { get; private set; }
 
+        /// <summary>
+        /// Everything that fell and still exists, with the shapes where they were before they fell. Null like <see cref="Live"/>.
+        /// </summary>
+        public LiveChunks Fallen { get; private set; }
+
         /// <summary>Without a material, fracture data or budgets the structure stands, but hits break nothing.</summary>
         public void Init(Material outside, Material interior, DestructibleMaterial material, FractureData fracture,
             DestructionBudgets budgets)
         {
             Release();
             Live = new LiveChunks();
+            Fallen = LiveChunks.ForFallen();
             brokenIds = new NativeList<int>(32, Allocator.Persistent);
             pieceIds = new NativeList<int>(32, Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
@@ -126,7 +155,11 @@ namespace Unascended.Destruction
             this.budgets = budgets;
             fallIds = new NativeList<int>(256, Allocator.Persistent);
             fallGroups = new NativeList<int2>(64, Allocator.Persistent);
-            if (material != null) holds = new Attachments(material.LeastHoldingArea);
+            if (material != null)
+            {
+                holds = new Attachments(material.LeastHoldingArea);
+                fallenHolds = new Attachments(material.LeastHoldingArea);
+            }
             if (fracture != null)
                 slippery = new PhysicsMaterial("Loose pieces")
                 {
@@ -142,14 +175,21 @@ namespace Unascended.Destruction
         {
             Live?.Dispose();
             Live = null;
+            Fallen?.Dispose();
+            Fallen = null;
             if (brokenIds.IsCreated) brokenIds.Dispose();
             if (pieceIds.IsCreated) pieceIds.Dispose();
             holds?.Dispose();
             holds = null;
+            fallenHolds?.Dispose();
+            fallenHolds = null;
             if (fallIds.IsCreated) fallIds.Dispose();
             if (fallGroups.IsCreated) fallGroups.Dispose();
-            fallingIds.Clear();
+            fallenBodies.Clear();
             falling.Clear();
+            splitting.Clear();
+            remains.Clear();
+            nextBody = 1;
             bodies.Clear();
             looseBodies.Clear();
             blows.Clear();
@@ -182,7 +222,7 @@ namespace Unascended.Destruction
         /// <summary>Everything that fell, one body per group. Chunk objects are its children, or the body itself.</summary>
         public IReadOnlyList<Rigidbody> Bodies => bodies;
 
-        /// <summary>The scene object of a chunk, or null if the chunk does not exist or has fallen.</summary>
+        /// <summary>The scene object of a chunk, standing or fallen, or null if it does not exist or has none yet.</summary>
         public GameObject ObjectFor(int chunkId) => objects.TryGetValue(chunkId, out GameObject go) ? go : null;
 
         /// <summary>
@@ -196,14 +236,38 @@ namespace Unascended.Destruction
         {
             result = default;
             target = CurrentTarget(target, worldPoint);
-            if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record)) return false;
-            if (target.Structure.TryGetComponent(out DestructibleStructure structure))
-            {
-                Rigidbody body = target.GetComponentInParent<Rigidbody>();
-                structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result);
-                structure.Shove(worldPoint, worldDirection.normalized, tier, mass, speed, body);
-            }
+            DestructibleStructure structure = null;
+            FallenBody body = null;
+            if (target != null && target.Structure != null && target.Structure.TryGetComponent(out structure))
+                body = structure.BodyOf(target.SlabId);
+            FallenBody carrier = Carrier(body);
+            Pose? pose = carrier != null ? PoseOf(carrier) : null;
+            if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record, pose)) return false;
+            if (structure == null) return true;
+            bool broke = structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result);
+            FallenBody[] targets = body == null ? null : broke ? structure.remains.ToArray() : new[] { body };
+            structure.Shove(worldPoint, worldDirection.normalized, tier, mass, speed, targets, carrier, record.LocalPosition);
             return true;
+        }
+
+        /// <summary>The fallen body a chunk is in, or null if it stands or does not exist.</summary>
+        private FallenBody BodyOf(int chunkId)
+        {
+            int index = Fallen.IndexOf(chunkId);
+            return index < 0 ? null : fallenBodies[Fallen[index].Body];
+        }
+
+        /// <summary>The body whose Rigidbody moves this one's chunks now, or null if they are still in place on the structure.</summary>
+        private static FallenBody Carrier(FallenBody body) => body == null || body.Rb != null ? body : body.Source;
+
+        /// <summary>
+        /// Where the structure would be now if it had moved along with this body, which must have its Rigidbody. Uses the
+        /// position in the physics, which raycasts meet too, not the smoothed one that is drawn.
+        /// </summary>
+        private static Pose PoseOf(FallenBody body)
+        {
+            Quaternion turn = body.Rb.rotation;
+            return new Pose(body.Rb.position - turn * body.Centre, turn);
         }
 
         /// <summary>
@@ -236,9 +300,20 @@ namespace Unascended.Destruction
             // but its number can still be read.
             if (target is null || target.IsFloor || target.Structure == null) return target;
             if (!target.Structure.TryGetComponent(out DestructibleStructure structure)) return target;
-            if (!structure.Live.WasBroken(target.SlabId)) return target;   // it stands, or it fell
+            int id = target.SlabId;
+            if (!structure.Live.WasBroken(id) && !structure.Fallen.WasBroken(id)) return target;
 
-            int piece = structure.Live.PieceAt(target.SlabId, target.Structure.InverseTransformPoint(worldPoint));
+            // All its pieces are still where it was, so any of them tells where that is.
+            structure.Live.PiecesOf(id, structure.pieceIds, structure.Fallen);
+            if (structure.pieceIds.Length == 0) return target;
+            FallenBody carrier = Carrier(structure.BodyOf(structure.pieceIds[0]));
+            Vector3 point = target.Structure.InverseTransformPoint(worldPoint);
+            if (carrier != null)
+            {
+                Pose pose = PoseOf(carrier);
+                point = Quaternion.Inverse(pose.rotation) * (worldPoint - pose.position);
+            }
+            int piece = structure.Live.PieceAt(id, point, structure.Fallen);
             structure.EnsureObject(piece);
             GameObject go = structure.ObjectFor(piece);
             return go != null ? go.GetComponent<ImpactTarget>() : null;
@@ -246,8 +321,9 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// Breaks a chunk and others within reach (hit in the structure's own coordinates), and lets
-        /// everything fall that has lost its support. Returns false, changing nothing, for missing and fallen chunks,
-        /// hits too weak for the material, and when everything in reach is too small to break.
+        /// everything fall that has lost its support. For a fallen chunk only its own body breaks, and splits where nothing
+        /// holds it together any more; the hit is where that spot was before it fell. Returns false, changing nothing,
+        /// for missing chunks, hits too weak for the material, and when everything in reach is too small to break.
         /// </summary>
         public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
         {
@@ -255,24 +331,32 @@ namespace Unascended.Destruction
             if (material == null || fracture == null || budgets == null) return false;
             int depth = FractureData.DepthFor(powerTier, material.HardnessTier, material.Indestructible);
             if (depth < 1) return false;
-            if (Live.IndexOf(chunkId) < 0) return false;
+            FallenBody body = BodyOf(chunkId);
+            LiveChunks list = body != null ? Fallen : Live;
+            if (list.IndexOf(chunkId) < 0) return false;
 
             long start = Stopwatch.GetTimestamp();
             EnsureObject(chunkId);
-            int count = Live.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
+            int count = list.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
                 budgets.SmallestToBreak, seed, brokenIds);
             if (count == 0) return false;
             // One without an object comes from a chunk that is still waiting, and is covered by that one's turn.
             for (int i = 0; i < brokenIds.Length; i++)
                 if (brokenIds[i] != chunkId && objects.ContainsKey(brokenIds[i])) waiting.Add(brokenIds[i]);
-            int largest = TakeOutWhatFalls();
+            int largest = 0, fell = 0, bodiesNow = 0;
+            if (body != null) bodiesNow = Split(body);
+            else
+            {
+                largest = TakeOutWhatFalls();
+                fell = fallIds.Length;
+            }
             // The chunk that was hit goes first and right away, so a hit shows at once.
-            if (Live.WasBroken(chunkId)) SwapForPieces(chunkId);
+            if (list.WasBroken(chunkId)) SwapForPieces(chunkId);
             Physics.SyncTransforms();
             lastBreak = new BreakResult
             {
                 PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
-                FallenCount = fallIds.Length, LargestFall = largest,
+                FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
             };
             AddWork(start);
 
@@ -287,11 +371,55 @@ namespace Unascended.Destruction
         public int WaitingCount => waiting.Count;
 
         /// <summary>True while a break still has objects to make or bodies to let go.</summary>
-        public bool IsBuilding => waiting.Count > 0 || falling.Count > 0 || blows.Count > 0;
+        public bool IsBuilding => waiting.Count > 0 || falling.Count > 0 || splitting.Count > 0 || blows.Count > 0;
 
         private void Update() => ContinueBuilding(Time.frameCount);
 
-        private void FixedUpdate() => TendLoosePieces(Time.fixedDeltaTime);
+        private void FixedUpdate()
+        {
+            TendLoosePieces(Time.fixedDeltaTime);
+            RemoveLostBody();
+        }
+
+        /// <summary>
+        /// Removes one body that went over the edge of the floor and is far below it by now, with everything that belongs to
+        /// it. One at a time, so many falling together cost little each. Call once per physics step.
+        /// </summary>
+        public void RemoveLostBody()
+        {
+            if (IsBuilding || budgets == null) return;
+            FallenBody lost = null;
+            foreach (KeyValuePair<int, FallenBody> b in fallenBodies)
+            {
+                if (transform.InverseTransformPoint(b.Value.Rb.worldCenterOfMass).y > -budgets.RemoveBelowDepth) continue;
+                lost = b.Value;
+                break;
+            }
+            if (lost == null) return;
+            foreach (int id in lost.Chunks) RemoveObject(id);
+            var ids = new NativeArray<int>(lost.Chunks.Count, Allocator.Temp);
+            for (int i = 0; i < ids.Length; i++) ids[i] = lost.Chunks[i];
+            Fallen.Remove(ids);
+            ids.Dispose();
+            fallenBodies.Remove(lost.Number);
+            ForgetLoose(lost.Rb);
+            RemoveRigidbody(lost);
+        }
+
+        /// <summary>Stops treating a body as a loose piece, because it broke or is removed.</summary>
+        private void ForgetLoose(Rigidbody body)
+        {
+            looseBodies.Remove(body);
+            for (int i = slipperyPieces.Count - 1; i >= 0; i--) if (slipperyPieces[i].Body == body) slipperyPieces.RemoveAt(i);
+        }
+
+        private void RemoveRigidbody(FallenBody body)
+        {
+            bodies.Remove(body.Rb);
+            body.Rb.gameObject.SetActive(false);   // Destroy waits until the end of the frame
+            DestroySafely(body.Rb.gameObject);
+            body.Rb = null;
+        }
 
         /// <summary>
         /// Gives loose pieces normal friction again a moment after they got away from where they broke off, so they do not
@@ -411,7 +539,7 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Takes everything out of the chunk list that the floor no longer holds up, and notes it for <see cref="LetGo"/>.
+        /// Moves everything that the floor no longer holds up to the fallen chunks, and notes it for <see cref="LetGo"/>.
         /// Returns the number of chunks in the biggest group.
         /// </summary>
         private int TakeOutWhatFalls()
@@ -423,18 +551,81 @@ namespace Unascended.Destruction
             foreach (int2 g in fallGroups)
             {
                 bool loose = Live[Live.IndexOf(fallIds[g.x])].Loose;   // a loose piece is always a group of its own
-                falling.Add(new FallingGroup
+                FallenBody body = AddBody(null, loose, slippery: loose);
+                for (int i = 0; i < g.y; i++)
                 {
-                    Start = fallingIds.Count, Count = g.y, Loose = loose,
-                });
-                for (int i = 0; i < g.y; i++) fallingIds.Add(fallIds[g.x + i]);
+                    Fallen.TakeFrom(Live, fallIds[g.x + i], body.Number);
+                    body.Chunks.Add(fallIds[g.x + i]);
+                }
                 largest = math.max(largest, g.y);
             }
-            Live.Remove(fallIds.AsArray());
+            fallenHolds.TakeFrom(holds, Fallen);
             return largest;
         }
 
-        /// <summary>Turns every group that fell into a rigid body. From here on Unity's physics moves it.</summary>
+        private FallenBody AddBody(FallenBody source, bool loose, bool slippery)
+        {
+            var body = new FallenBody { Number = nextBody++, Source = source, Loose = loose, Slippery = slippery };
+            fallenBodies.Add(body.Number, body);
+            falling.Add(body);
+            return body;
+        }
+
+        /// <summary>
+        /// Works out what a fallen body is after a hit broke some of its chunks: every loose piece and every group that still
+        /// holds together is a body of its own. The heaviest group stays the old body. The Rigidbodies follow in
+        /// <see cref="LetGo"/>. Returns the number of bodies.
+        /// </summary>
+        private int Split(FallenBody body)
+        {
+            using var timing = BreakMarkers.Fall.Auto();
+            fallenHolds.Update(Fallen);
+            fallenHolds.FindFalling(Fallen, fallIds, fallGroups, body.Number);
+            int keep = -1;
+            double heaviest = 0.0;
+            for (int g = 0; g < fallGroups.Length; g++)
+            {
+                if (Fallen[Fallen.IndexOf(fallIds[fallGroups[g].x])].Loose) continue;
+                double volume = 0.0;
+                for (int i = 0; i < fallGroups[g].y; i++) volume += Fallen.VolumeOf(Fallen.IndexOf(fallIds[fallGroups[g].x + i]));
+                if (volume <= heaviest) continue;
+                heaviest = volume;
+                keep = g;
+            }
+
+            // Pieces of a loose piece that lies about already have nothing to slide out of.
+            bool slip = !body.Loose || (body.Rb == null ? body.Slippery : body.Rb.GetComponent<Collider>().sharedMaterial != null);
+            FallenBody source = body.Rb != null ? body : body.Source;
+            body.Chunks.Clear();
+            remains.Clear();
+            for (int g = 0; g < fallGroups.Length; g++)
+            {
+                int2 group = fallGroups[g];
+                bool loose = Fallen[Fallen.IndexOf(fallIds[group.x])].Loose;
+                FallenBody part = g == keep ? body : AddBody(source, loose, loose && slip);
+                for (int i = 0; i < group.y; i++)
+                {
+                    int id = fallIds[group.x + i];
+                    if (part != body) Fallen.SetBody(id, part.Number);
+                    part.Chunks.Add(id);
+                }
+                if (!loose) remains.Add(part);
+            }
+            if (body.Rb != null && !splitting.Contains(body)) splitting.Add(body);
+            if (keep < 0)
+            {
+                body.Gone = true;
+                fallenBodies.Remove(body.Number);
+                falling.Remove(body);
+                if (body.Loose && body.Rb != null) ForgetLoose(body.Rb);
+            }
+            return fallGroups.Length;
+        }
+
+        /// <summary>
+        /// Turns every group that fell or split off into a rigid body. From here on Unity's physics moves it. What splits off a
+        /// moving body goes on with the speed that part of it had, so nothing speeds up or slows down by splitting.
+        /// </summary>
         private void LetGo()
         {
             using var timing = BreakMarkers.LetGo.Auto();
@@ -444,53 +635,108 @@ namespace Unascended.Destruction
                 fallenRoot.SetParent(transform.parent, false);
                 fallenRoot.SetLocalPositionAndRotation(transform.localPosition, transform.localRotation);
             }
-            foreach (FallingGroup group in falling)
+            // A moving body went on moving since it was hit, and the spot that was hit with it.
+            for (int i = 0; i < blows.Count; i++)
             {
-                double volume = 0.0;
-                Vector3 centre = Vector3.zero;
-                for (int i = group.Start; i < group.Start + group.Count; i++)
-                {
-                    volume += Live.FallenVolume(Live.FallenIndexOf(fallingIds[i]));
-                    centre += objects[fallingIds[i]].transform.localPosition / group.Count;
-                }
+                Blow blow = blows[i];
+                if (blow.Carrier == null) continue;
+                Pose pose = PoseOf(blow.Carrier);
+                blow.Point = pose.position + pose.rotation * blow.Point;
+                blow.Carrier = null;
+                blows[i] = blow;
+            }
+            Physics.SyncTransforms();
+            foreach (FallenBody body in splitting)
+            {
+                body.Velocity = body.Rb.linearVelocity;
+                body.Turning = body.Rb.angularVelocity;
+                body.BalancePoint = body.Rb.worldCenterOfMass;
+            }
 
-                GameObject go = objects[fallingIds[group.Start]];
-                if (group.Count > 1) go = new GameObject($"Fallen group of {group.Count}");
+            foreach (FallenBody body in falling)
+            {
+                // Chunk objects sit relative to the origin of what they are on now.
+                Vector3 origin = body.Source != null ? body.Source.Centre : Vector3.zero, centre = Vector3.zero;
+                foreach (int id in body.Chunks) centre += (objects[id].transform.localPosition + origin) / body.Chunks.Count;
+
+                GameObject go = objects[body.Chunks[0]];
+                if (body.Chunks.Count > 1) go = new GameObject($"Fallen group of {body.Chunks.Count}");
                 go.transform.SetParent(fallenRoot, false);
-                go.transform.localPosition = centre;
-                for (int i = group.Start; i < group.Start + group.Count; i++)
+                if (body.Source == null) go.transform.localPosition = centre;
+                else
                 {
-                    Transform chunk = objects[fallingIds[i]].transform;
-                    objects.Remove(fallingIds[i]);
-                    if (group.Count == 1) break;
-                    Vector3 at = chunk.localPosition - centre;
+                    Pose pose = PoseOf(body.Source);
+                    go.transform.SetPositionAndRotation(pose.position + pose.rotation * centre, pose.rotation);
+                }
+                for (int i = 0; i < body.Chunks.Count && body.Chunks.Count > 1; i++)
+                {
+                    Transform chunk = objects[body.Chunks[i]].transform;
+                    Vector3 at = chunk.localPosition + origin - centre;
                     chunk.SetParent(go.transform, false);
                     chunk.localPosition = at;
                 }
 
                 // Unity works out the balance point from the colliders.
-                var body = go.AddComponent<Rigidbody>();
-                body.mass = (float)(volume * material.Density);
-                body.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
-                bodies.Add(body);
-                if (!group.Loose) continue;
-                looseBodies.Add(body);
+                body.Centre = centre;
+                body.Rb = go.AddComponent<Rigidbody>();
+                body.Rb.mass = MassOf(body);
+                body.Rb.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
+                bodies.Add(body.Rb);
+                if (!body.Loose) continue;
+                looseBodies.Add(body.Rb);
+                if (!body.Slippery) continue;
                 go.GetComponent<Collider>().sharedMaterial = slippery;
-                slipperyPieces.Add(new SlipperyPiece { Body = body, Start = go.transform.position });
+                slipperyPieces.Add(new SlipperyPiece { Body = body.Rb, Start = go.transform.position });
+            }
+
+            Physics.SyncTransforms();
+            foreach (FallenBody body in falling)
+            {
+                if (body.Source != null) MoveOn(body, body.Source);
+                body.Source = null;
+            }
+            foreach (FallenBody body in splitting)
+            {
+                if (body.Gone)
+                {
+                    RemoveRigidbody(body);
+                    continue;
+                }
+                body.Rb.mass = MassOf(body);
+                MoveOn(body, body);
+                body.Rb.WakeUp();
             }
             falling.Clear();
-            fallingIds.Clear();
-            Live.ForgetFallen();
+            splitting.Clear();
             ApplyBlows();
         }
 
-        private void Shove(Vector3 point, Vector3 direction, int tier, float mass, float speed, Rigidbody hit)
+        private float MassOf(FallenBody body)
+        {
+            double volume = 0.0;
+            foreach (int id in body.Chunks) volume += Fallen.VolumeOf(Fallen.IndexOf(id));
+            return (float)(volume * material.Density);
+        }
+
+        /// <summary>Gives a body the speed that this part of the whole had: parts further from its balance point swing faster.</summary>
+        private static void MoveOn(FallenBody part, FallenBody whole)
+        {
+            part.Rb.linearVelocity = whole.Velocity + Vector3.Cross(whole.Turning, part.Rb.worldCenterOfMass - whole.BalancePoint);
+            part.Rb.angularVelocity = whole.Turning;
+        }
+
+        /// <param name="targets">What is left of the fallen body that was hit, or null for a hit on the structure.</param>
+        /// <param name="carrier">The body the point moves along with until the shove, or null.</param>
+        /// <param name="shapePoint">The point among the shapes in the chunk list.</param>
+        private void Shove(Vector3 point, Vector3 direction, int tier, float mass, float speed, FallenBody[] targets,
+            FallenBody carrier, Vector3 shapePoint)
         {
             if (!(mass > 0f) || !(speed > 0f) || fracture == null) return;
             bool wait = IsBuilding;
             blows.Add(new Blow
             {
-                Point = point, Direction = direction, Mass = mass, Speed = speed, Hit = hit,
+                Point = wait && carrier != null ? shapePoint : point, Carrier = wait ? carrier : null,
+                Direction = direction, Mass = mass, Speed = speed, Targets = targets,
                 Reach = fracture.AmountsFor(math.max(1, tier)).reach,
             });
             if (!wait) ApplyBlows();
@@ -513,16 +759,17 @@ namespace Unascended.Destruction
                 foreach (Rigidbody piece in looseBodies)
                 {
                     float distance = Vector3.Distance(piece.worldCenterOfMass, blow.Point);
-                    if (distance > blow.Reach && piece != blow.Hit) continue;
+                    if (distance > blow.Reach) continue;
                     shoved.Add(piece);
                     sum += piece.mass * Share(distance);
                 }
-                if (blow.Hit != null && !shoved.Contains(blow.Hit))
+                if (blow.Targets == null) sum += WallWithin(blow);
+                else foreach (FallenBody target in blow.Targets)
                 {
-                    shoved.Add(blow.Hit);
-                    sum += blow.Hit.mass * Share(Vector3.Distance(blow.Hit.worldCenterOfMass, blow.Point));
+                    if (target.Rb == null || shoved.Contains(target.Rb)) continue;
+                    shoved.Add(target.Rb);
+                    sum += target.Rb.mass * Share(Vector3.Distance(target.Rb.worldCenterOfMass, blow.Point));
                 }
-                if (blow.Hit == null) sum += WallWithin(blow);
                 for (int i = 0; i < slipperyPieces.Count; i++)
                 {
                     SlipperyPiece piece = slipperyPieces[i];
@@ -582,7 +829,7 @@ namespace Unascended.Destruction
             if (objects.ContainsKey(chunkId)) return;
             for (int i = 0; i < waiting.Count; i++)
             {
-                Live.PiecesOf(waiting[i], pieceIds, withFallen: true);
+                Live.PiecesOf(waiting[i], pieceIds, Fallen);
                 if (!pieceIds.AsArray().Contains(chunkId)) continue;
                 SwapForPieces(waiting[i]);
                 Physics.SyncTransforms();
@@ -595,7 +842,7 @@ namespace Unascended.Destruction
             using var timing = BreakMarkers.Objects.Auto();
             waiting.Remove(brokenId);
             RemoveObject(brokenId);
-            Live.PiecesOf(brokenId, pieceIds, withFallen: true);
+            Live.PiecesOf(brokenId, pieceIds, Fallen);
             AddPieceObjects(pieceIds);
         }
 
@@ -603,10 +850,22 @@ namespace Unascended.Destruction
         {
             GameObject go = objects[chunkId];
             objects.Remove(chunkId);
-            // Destroy waits until the end of the frame. Switching it off removes its collider now.
-            go.SetActive(false);
             // A slab uses one mesh for both. A piece has two.
             Mesh drawn = go.GetComponent<MeshFilter>().sharedMesh, exact = go.GetComponent<MeshCollider>().sharedMesh;
+            // Destroy waits until the end of the frame. Switching it off removes its collider now.
+            if (!go.TryGetComponent(out Rigidbody _)) go.SetActive(false);
+            else
+            {
+                // A chunk that is a body by itself. The body goes on without it and carries its pieces until they are let go.
+                go.name = "Broken body";
+                go.GetComponent<MeshCollider>().enabled = false;
+                go.GetComponent<MeshRenderer>().enabled = false;
+                DestroySafely(go.GetComponent<MeshRenderer>());
+                DestroySafely(go.GetComponent<MeshFilter>());
+                DestroySafely(go.GetComponent<MeshCollider>());
+                DestroySafely(go.GetComponent<ImpactTarget>());
+                go = null;
+            }
             pieceMeshes.Remove(drawn);
             pieceMeshes.Remove(exact);
             DestroySafely(drawn);
@@ -626,17 +885,17 @@ namespace Unascended.Destruction
                 foreach (int id in ids)
                 {
                     if (objects.ContainsKey(id)) continue;   // made with another slab it comes from
-                    int i = Live.IndexOf(id);
-                    bool fell = i < 0;
-                    if (fell) i = Live.FallenIndexOf(id);
-                    ConvexPieces shapes = fell ? Live.FallenShapes : Live.Shapes;
-                    bool fullSize = fell ? Live.Fallen[i].PartOfWall : Live[i].PartOfWall;
+                    LiveChunks list = Live.IndexOf(id) >= 0 ? Live : Fallen;
+                    int i = list.IndexOf(id);
+                    ConvexPieces shapes = list.Shapes;
+                    bool fullSize = list[i].PartOfWall;
+                    FallenBody carrier = Carrier(BodyOf(id));
                     vertices.Clear();
                     normals.Clear();
                     outside.Clear();
                     interior.Clear();
                     ConvexMesher.Append(shapes, i, vertices, normals, outside, interior);
-                    AddPieceObject(id, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
+                    AddPieceObject(id, carrier, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
                 }
             }
             finally
@@ -648,7 +907,7 @@ namespace Unascended.Destruction
             }
         }
 
-        private void AddPieceObject(int id, float3 centre, float drawnScale, NativeList<float3> vertices,
+        private void AddPieceObject(int id, FallenBody carrier, float3 centre, float drawnScale, NativeList<float3> vertices,
             NativeList<float3> normals, NativeList<int> outside, NativeList<int> interior)
         {
             string pieceName = $"Piece {id:000}";
@@ -675,8 +934,8 @@ namespace Unascended.Destruction
             pieceMeshes.Add(drawn);
 
             var go = new GameObject(pieceName);
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = centre;
+            go.transform.SetParent(carrier != null ? carrier.Rb.transform : transform, false);
+            go.transform.localPosition = carrier != null ? (Vector3)centre - carrier.Centre : centre;
             go.AddComponent<MeshFilter>().sharedMesh = drawn;
             go.AddComponent<MeshRenderer>().sharedMaterials = hasOutside ? outsideAndInterior : interiorOnly;
             var pieceCollider = go.AddComponent<MeshCollider>();

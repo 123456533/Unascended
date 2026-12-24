@@ -310,10 +310,15 @@ namespace Unascended.Magic
 
         /// <summary>
         /// The readout's two break lines: "Last break: 14 pieces from 2 chunks   (192 in tower)", then the time
-        /// it took. "Last break: none yet" and a blank line before the first.
+        /// it took. For something that fell: "(now 9 bodies)". "Last break: none yet" and a blank line before the first.
         /// </summary>
         public static string DescribeLastBreak(BreakResult b)
         {
+            if (b.BodiesNow > 0)
+                return string.Format(CultureInfo.InvariantCulture,
+                    "Last break: {0} pieces from {1} chunk{2}   (now {3} bod{4})\n   {5:0.0} ms over {6} frame{7}, longest {8:0.0} ms",
+                    b.PieceCount, b.BrokenCount, b.BrokenCount == 1 ? "" : "s", b.BodiesNow, b.BodiesNow == 1 ? "y" : "ies",
+                    b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame);
             return b.PieceCount == 0
                 ? "Last break: none yet\n"
                 : string.Format(CultureInfo.InvariantCulture,
