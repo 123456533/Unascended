@@ -488,7 +488,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Evaporation, a new design requirement (owner, 2026-12-24): most spells evaporate some of the matter they destroy (pieces crumble and dissolve). The amount varies per spell and is stored in each spell's data. For the Icicle test spell, the pieces it hits directly dissolve. Nothing is built yet.
   - It becomes Step 4 slice 4e, after 4d. The old 4e (measure, smooth, close Step 4) is now 4f, so the final numbers include evaporation. Older entries that said "for slice 4e" about measuring now say 4f.
-- Slice 4e plan, PROPOSED (2026-12-24). The requirement and the slice are the owner's; the details below wait for the owner's answers. Two parts as before: logic and tests, then the scene.
+- Slice 4e plan, proposed (2026-12-24) and since answered and built, see the two entries below. Two parts as before: logic and tests, then the scene.
   - Data: `evaporation` in the Icicle file, from 0 (nothing dissolves) to 1 (everything hit directly dissolves). Icicle: 1. In between, the pieces nearest the impact go first, until that share of the directly hit volume is reached. The dissolve time is a look value for all spells, so it goes in the fracture file.
   - Validator: `evaporation` must be a real number from 0 to 1, and the dissolve time above 0 and finite. Each check gets a test with a wrong value.
   - Hit directly: the small loose pieces made by this hit that come within half the icicle's width of the impact point (0.6 m at power 1, about 1 cm at power 0), and always the piece at the impact point itself. Worked out from the shapes in the chunk list, not from physics, so the same hit always dissolves the same pieces. The hit record also stores the width and the evaporation value, so records still give the same chunks.
@@ -500,18 +500,35 @@ Newest at the bottom. Add the date, the decision and the reason.
   - More tests: the right pieces dissolve on a moved and turned body; a bridge held by one chunk falls when that chunk dissolves; the same records give the same chunks; no objects or meshes are left behind.
   - Landing damage (4c, 4d) has no spell, so it evaporates nothing. Key `B` uses the Icicle's value. Limiting debris stays in Step 5.
   - Play check: shoot the wall, the falling top and the landed top. The pieces at the hit dissolve, the ones around them fly off as before.
-- Decisions needed from the owner before 4e is built:
+- Questions to the owner before 4e was built (answered below):
   1. "Hit directly": everything within half the icicle's width of the impact (recommended: a bigger icicle dissolves more), or only the one piece at the impact point?
   2. Large leftovers and small attached chunks that are hit directly but don't break: stay (recommended, so a hit never removes a big block at once), or dissolve too? If they stay, dissolving never makes anything lose its support with the Icicle, but the rule above is still built and tested for other spells.
   3. Same `evaporation` at every power (recommended for the test spell), or changing with power?
   4. Look: shrink and fade in place for about 0.4 s (recommended), or fall while dissolving?
+
+- Evaporation answers from the owner (2026-12-24), all as temporary placeholders, because every spell will be different:
+  - Hit directly = within half the icicle's width of the impact. Large chunks that are hit but don't become small pieces stay. The same share at every power.
+  - Look: the dissolving pieces break into many smaller particles, and those shrink and fade in 0.4 s. Other spells will look different later: bright beams, for example, will just remove the stone.
+- Slice 4e built (2026-12-24, waiting for the owner's Play check). Differences from the proposed plan, and code choices:
+  - The whole look is in the spell's file, not the fracture file, because it differs per spell: `evaporation` 1, `dissolveMaterial`, `dissolveParticles` 30 per piece, `dissolveSeconds` 0.4, `dissolveDrift` 0.5 m/s. Without a dissolve material the pieces are simply gone, which is what a bright beam needs.
+  - `DestructibleStructure` only takes the stone away and lists the pieces (`Evaporated`). The spell's side draws them (`DissolveEffect`, one particle system). The hit record stores the share and the radius, so records still give the same chunks.
+  - Dissolved pieces take their share of the icicle's force with them. Bodies that rested on something dissolved are woken, so they fall.
+  - On a moving body the particles stay where the hit was, they do not fly along.
+  - The planned test with a bridge held by one dissolving chunk was not written: with these rules only loose pieces dissolve, and they hold nothing up.
+  - Measured: a tier 4 hit with radius 0.6 m on undamaged wall dissolved 19 of 84 pieces (3.0 m³). After a base cut in Play mode 657 bodies in one run; longest frame 28 and 29 ms, without a window.
+  - Checked in pictures taken by a temporary script (not kept): particles, shrinking, fading, and the hole that is left.
+  - Tests: EditMode 600 to 613, PlayMode 5 to 7.
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4d built, before the owner's Play check)
+## Work stopped here (2026-12-24, slices 4d and 4e built, before the owner's Play check of both)
+
+Slice 4e (evaporation) is built and committed in two parts: EditMode 613 of 613 and PlayMode 7 of 7 passed. The owner answered the 4e questions but has not reported on 4d yet, so both wait for a Play check. Next: close 4d and 4e, then slice 4f (measure a base cut and landing in a real window, smooth it if a frame passes 33 ms, close Step 4, and ask again about load-bearing failure).
+
+Earlier note (slice 4d built), kept for the record:
 
 Slice 4d (large cracks) is built and committed in two parts: EditMode 600 of 600 and PlayMode 5 of 5 passed. Nobody has seen it in a window yet. Next: the owner's Play check (the top splits into large parts; are the cracks too flat?), then close 4d, then slice 4e (evaporation), which first needs the owner's answers to the four questions under "Evaporation".
 

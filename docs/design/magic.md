@@ -23,8 +23,8 @@ Source: the owner's game idea document (2026-12-20). This file records what the 
 - More power can bring drawbacks, such as a longer casting time.
 - Spell mastery increases by using the spell.
 
-## Evaporation (owner decision 2026-12-24, not built)
-- Most spells evaporate some of the matter they destroy: those pieces crumble and dissolve.
+## Evaporation (owner decision 2026-12-24, built for the Icicle)
+- Most spells evaporate some of the matter they destroy: those pieces crumble and dissolve. How it looks differs per spell too (owner, 2026-12-24): the Icicle's pieces break into particles that shrink and fade, bright beams will just remove the matter.
 - The amount varies per spell and is stored in each spell's data.
 - Icicle (test spell): the pieces it hits directly dissolve.
 - What happens to the structure is in `destruction.md`. How it will be built is in `docs/decisions.md` (Step 4 slice 4e).
