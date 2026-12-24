@@ -29,3 +29,6 @@ MonoBehaviour:
   grazeDepth: 0.05
   buildMillisecondsPerFrame: 8
   loosePushSpeed: 2
+  collapseLeastVolume: 20
+  collapseKickSpeed: 12
+  collapseKickDepth: 5

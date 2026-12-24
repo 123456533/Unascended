@@ -26,6 +26,7 @@ namespace Unascended.Magic
     /// seed and place, and the readout shows the last one. Floor hits are not recorded.
     /// Step 3 slice 3b: a slab hit also breaks the slab into pieces (DestructibleStructure), and the
     /// readout shows the last break: how many pieces, how long it took, and the tower's chunk count.
+    /// Step 4 slice 4a2: debug key B cuts the tower's base with real tier 4 hits, without icicles (BaseCut).
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -37,6 +38,7 @@ namespace Unascended.Magic
         public const string MasteryUpActionName = "MasteryUp";
         public const string RefillFluxActionName = "RefillFlux";
         public const string AimActionName = "Aim";
+        public const string CutBaseActionName = "CutBase";
 
         [Tooltip("The baseline controls file (Assets/_Project/Core/BaselineControls.inputactions).")]
         [SerializeField] private InputActionAsset controls;
@@ -76,6 +78,8 @@ namespace Unascended.Magic
         private InputAction masteryDownAction;
         private InputAction masteryUpAction;
         private InputAction refillAction;
+        private InputAction cutBaseAction;
+        private BaseCut baseCut;
 
         private string readout = "";
         private int shownCastPercent = -1;
@@ -115,6 +119,8 @@ namespace Unascended.Magic
             masteryUpAction = actionMap.FindAction(MasteryUpActionName, throwIfNotFound: true);
             refillAction = actionMap.FindAction(RefillFluxActionName, throwIfNotFound: true);
             aimAction = actionMap.FindAction(AimActionName, throwIfNotFound: true);
+            cutBaseAction = actionMap.FindAction(CutBaseActionName, throwIfNotFound: true);
+            baseCut = new BaseCut(caster);
             state = new BaselineCasterState(caster, spell);
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
             markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
@@ -144,11 +150,15 @@ namespace Unascended.Magic
             for (int i = 0; i < icicles.Impacts.Count; i++)
             {
                 IcicleImpact impact = icicles.Impacts[i];
-                markers.Show(impact.Point);
                 if (impact.IsFloor) Debug.Log(FloorHitMessage, this);
-                changed |= DestructibleStructure.ApplyHit(hits, impact.Target, impact.Power,
-                    tiers.TierForPower(impact.Power), impact.Point, impact.Direction, out _, out BreakResult broke);
-                if (broke.PieceCount > 0) lastBroken = impact.Target.Structure.GetComponent<DestructibleStructure>();
+                changed |= ApplyHit(impact.Target, impact.Power, impact.Point, impact.Direction, out _);
+            }
+
+            if (cutBaseAction.WasPressedThisFrame()) baseCut.Start(FindAnyObjectByType<DestructibleStructure>());
+            if (baseCut.TryNextShot(Time.deltaTime, out RaycastHit cut, out Vector3 cutDirection))
+            {
+                changed |= ApplyHit(cut.collider.GetComponent<ImpactTarget>(), BaseCut.Power, cut.point, cutDirection, out BreakResult broke);
+                baseCut.Report(broke);
             }
 
             // The break times grow for a few frames, while pieces are still being made.
@@ -183,6 +193,16 @@ namespace Unascended.Magic
             if (CastPercent(state) != shownCastPercent) changed = true;
 
             if (changed) RefreshReadout();
+        }
+
+        /// <summary>Marks, records and applies one hit. Returns true if it was recorded.</summary>
+        private bool ApplyHit(ImpactTarget target, float power, Vector3 point, Vector3 direction, out BreakResult broke)
+        {
+            markers.Show(point);
+            bool recorded = DestructibleStructure.ApplyHit(hits, target, power, tiers.TierForPower(power), point, direction,
+                out _, out broke);
+            if (broke.PieceCount > 0) lastBroken = target.Structure.GetComponent<DestructibleStructure>();
+            return recorded;
         }
 
         private void OnGUI()
@@ -242,7 +262,7 @@ namespace Unascended.Magic
                       DescribeCast(shownCastPercent) + "\n" +
                       DescribeLastHit(hits.Hits) + "\n" +
                       DescribeLastBreak(lastBreak) +
-                      "\nScroll: power   [ ]: mastery   R: refill";
+                      "\nScroll: power   [ ]: mastery   R: refill   B: cut base";
         }
 
         /// <summary>The readout's first line, e.g. "Power 0.25 (tier 2 of 4)". Decimal point is always '.'.</summary>

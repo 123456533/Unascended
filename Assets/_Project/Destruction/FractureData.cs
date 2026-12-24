@@ -56,11 +56,27 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float loosePushSpeed = 2f;
 
+        [Header("Collapse")]
+        [Tooltip("A falling group of at least this volume, in cubic metres, kicks the small loose pieces under it outward, so it does not jam on them.")]
+        [Min(0.001f)]
+        [SerializeField] private float collapseLeastVolume = 20f;
+
+        [Tooltip("Speed of that kick, in metres per second. 0 turns it off.")]
+        [Min(0f)]
+        [SerializeField] private float collapseKickSpeed = 12f;
+
+        [Tooltip("How far below the group's lowest point pieces are still kicked, in metres.")]
+        [Min(0f)]
+        [SerializeField] private float collapseKickDepth = 5f;
+
         public int DepthCount => depths.Length;
         public float PieceDrawnScale => pieceDrawnScale;
         public float GrazeDepth => grazeDepth;
         public float BuildMillisecondsPerFrame => buildMillisecondsPerFrame;
         public float LoosePushSpeed => loosePushSpeed;
+        public float CollapseLeastVolume => collapseLeastVolume;
+        public float CollapseKickSpeed => collapseKickSpeed;
+        public float CollapseKickDepth => collapseKickDepth;
 
         /// <summary>Amounts for a depth, counting from 1. Deeper than the list goes means the last entry.</summary>
         public FractureAmounts AmountsFor(int depth)

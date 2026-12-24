@@ -142,6 +142,10 @@ namespace Unascended.Tests
                     if (!(fracture.BuildMillisecondsPerFrame > 0f) || float.IsInfinity(fracture.BuildMillisecondsPerFrame))
                         problems.Add($"{label}: build time per frame is {fracture.BuildMillisecondsPerFrame}, it must be above 0 and finite.");
                     CheckAtLeast(fracture.LoosePushSpeed, "loose push speed", label, problems);
+                    CheckAbove(fracture.CollapseLeastVolume, 0f, "collapse least volume", label, problems);
+                    CheckAtLeast(fracture.CollapseKickSpeed, "collapse kick speed", label, problems);
+                    CheckAtLeast(fracture.CollapseKickDepth, "collapse kick depth", label, problems);
+                    if (float.IsInfinity(fracture.CollapseKickSpeed)) problems.Add($"{label}: collapse kick speed must be a finite number.");
                     if (float.IsInfinity(fracture.LoosePushSpeed)) problems.Add($"{label}: loose push speed must be a finite number.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");

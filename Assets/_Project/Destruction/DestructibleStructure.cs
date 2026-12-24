@@ -36,7 +36,8 @@ namespace Unascended.Destruction
     ///
     /// After a break, everything the floor no longer holds up falls (Step 4 slice 4a2): each connected group as one
     /// rigid body, each small loose piece on its own with a push in the direction of the shot. It leaves the chunk list at
-    /// the hit, but the bodies are let go only when every piece has its object. Before that, new pieces would overlap
+    /// the hit. A big group kicks the loose pieces under it outward, or it would jam on them.
+    /// The bodies are let go only when every piece has its object: before that, new pieces would overlap
     /// old objects and be thrown apart. Landing breaks nothing yet, and hits on fallen chunks are recorded but do nothing.
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
@@ -62,6 +63,7 @@ namespace Unascended.Destruction
         private struct FallingGroup
         {
             public int Start, Count;
+            public bool Loose;     // one small piece knocked loose by a hit
             public Vector3 Push;   // in the structure's own coordinates, metres per second
         }
 
@@ -71,6 +73,8 @@ namespace Unascended.Destruction
         private readonly List<int> fallingIds = new List<int>();
         private readonly List<FallingGroup> falling = new List<FallingGroup>();
         private readonly List<Rigidbody> bodies = new List<Rigidbody>();
+        private readonly List<Rigidbody> looseBodies = new List<Rigidbody>();
+        private readonly List<Rigidbody> bigBodies = new List<Rigidbody>();   // working space
         private Transform fallenRoot;
         private int workFrame = -1;
         private double workMilliseconds;   // spent in frame workFrame
@@ -118,6 +122,7 @@ namespace Unascended.Destruction
             fallingIds.Clear();
             falling.Clear();
             bodies.Clear();
+            looseBodies.Clear();
             if (fallenRoot != null)
             {
                 fallenRoot.gameObject.SetActive(false);   // Destroy waits until the end of the frame
@@ -302,7 +307,7 @@ namespace Unascended.Destruction
                 bool loose = Live[Live.IndexOf(fallIds[g.x])].Loose;   // a loose piece is always a group of its own
                 falling.Add(new FallingGroup
                 {
-                    Start = fallingIds.Count, Count = g.y, Push = loose ? direction * fracture.LoosePushSpeed : float3.zero,
+                    Start = fallingIds.Count, Count = g.y, Loose = loose, Push = loose ? direction * fracture.LoosePushSpeed : float3.zero,
                 });
                 for (int i = 0; i < g.y; i++) fallingIds.Add(fallIds[g.x + i]);
                 largest = math.max(largest, g.y);
@@ -351,10 +356,43 @@ namespace Unascended.Destruction
                 body.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
                 body.linearVelocity = transform.TransformDirection(group.Push);
                 bodies.Add(body);
+                if (group.Loose) looseBodies.Add(body);
+                if (volume >= fracture.CollapseLeastVolume) bigBodies.Add(body);
+            }
+            if (bigBodies.Count > 0)
+            {
+                Physics.SyncTransforms();
+                foreach (Rigidbody big in bigBodies) KickRubbleFromUnder(big);
+                bigBodies.Clear();
             }
             falling.Clear();
             fallingIds.Clear();
             Live.ForgetFallen();
+        }
+
+        /// <summary>
+        /// Sends the small loose pieces under a big falling group outward, away from its middle. Without this the group
+        /// sits on them for seconds, or for good (measured, docs/decisions.md).
+        /// </summary>
+        private void KickRubbleFromUnder(Rigidbody big)
+        {
+            bool any = false;
+            Bounds box = default;
+            foreach (Collider part in big.GetComponentsInChildren<Collider>())
+            {
+                if (any) box.Encapsulate(part.bounds);
+                else box = part.bounds;
+                any = true;
+            }
+            Vector3 middle = big.worldCenterOfMass;
+            foreach (Rigidbody piece in looseBodies)
+            {
+                Vector3 at = piece.worldCenterOfMass, outward = at - middle;
+                if (outward.y > 0f || at.y < box.min.y - fracture.CollapseKickDepth) continue;
+                if (at.x < box.min.x || at.x > box.max.x || at.z < box.min.z || at.z > box.max.z) continue;
+                outward.y = 0f;
+                piece.linearVelocity = outward.normalized * fracture.CollapseKickSpeed;
+            }
         }
 
         /// <summary>Makes sure a chunk that exists has its object now, by swapping the old one it comes from.</summary>

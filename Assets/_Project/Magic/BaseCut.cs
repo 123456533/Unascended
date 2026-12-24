@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Unascended.Magic
 {
     /// <summary>
-    /// Debug tool (for key B, Step 4 slice 4a2, not connected to the key yet): cuts the tower's base with real hits, one at a time around the tower, until
+    /// Debug tool (key B, Step 4 slice 4a2): cuts the tower's base with real hits, one at a time around the tower, until
     /// the top comes off. It only picks the shots. The caster applies them like icicle hits, so they are recorded and
     /// break by the same rules.
     ///

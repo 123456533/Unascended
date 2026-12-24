@@ -105,6 +105,7 @@ namespace Unascended.Tests
                 double kilograms = chunks.Sum(c => volume[c.SlabId]) * 2500.0;
                 Assert.AreEqual(kilograms, body.mass, kilograms * 1e-4 + 1e-6, body.name);
                 bool isLoose = loose.Contains(chunks[0].SlabId);
+                Assert.Less(body.mass, 20f * 2500f, "One hit makes no big group, so nothing is kicked");
                 Assert.Less(Vector3.Distance(isLoose ? 2f * shot : Vector3.zero, body.linearVelocity), 1e-4f, body.name);
                 Assert.IsFalse(body.isKinematic);
                 Assert.IsTrue(body.useGravity);
@@ -163,7 +164,6 @@ namespace Unascended.Tests
         [Test]
         public void CuttingTheBaseTakesTheTopOffAsOnePieceTheSameAtAnyFrameRate([Values(1u, 2u, 3u, 4u)] uint save)
         {
-            // Only that it comes off in one piece. Whether it then drops or sits on the rubble is not checked here.
             List<int> Run(int fps, out Rigidbody top, out int shots)
             {
                 Respawn(save);
@@ -178,6 +178,23 @@ namespace Unascended.Tests
             Assert.AreEqual(slowShots, shots);
             Assert.AreEqual(shots, log.Hits.Count, "Every shot is a recorded hit");
             Assert.Greater(top.mass, 0.6f * 322f * 2500f, "More than 60% of the tower in one body");
+        }
+
+        [Test]
+        public void TheTopDropsInsteadOfJammingOnTheRubble([Values(1u, 2u, 3u, 4u)] uint save)
+        {
+            Respawn(save);
+            Rigidbody top = Cut(60, out _);
+            int chunks = ChunksIn(top).Length;
+            float start = top.worldCenterOfMass.y, seconds = 0f;
+            while (start - top.worldCenterOfMass.y < 1f && seconds < 6f)
+            {
+                Physics.Simulate(Step);
+                seconds += Step;
+            }
+            TestContext.WriteLine($"Save {save}: dropped 1 m after {seconds:0.0} s");
+            Assert.Less(seconds, 6f, "Jammed");   // measured: 0.5 to 2.9 s
+            Assert.AreEqual(chunks, ChunksIn(top).Length, "Still one piece");
         }
     }
 }

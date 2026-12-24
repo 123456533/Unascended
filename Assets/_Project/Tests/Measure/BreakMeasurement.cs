@@ -45,6 +45,7 @@ namespace Unascended.Tests
             ("Total Used Memory", 1048576), ("Mesh Memory", 1048576), ("GC Used Memory", 1048576),
             ("Break.1 Reach", 1e6), ("Break.2 Scatter", 1e6), ("Break.3 Cut", 1e6), ("Break.4 Turn", 1e6),
             ("Break.5 CutAgain", 1e6), ("Break.6 Join", 1e6), ("Break.7 List", 1e6), ("Break.8 Objects", 1e6),
+            ("Break.9 Fall", 1e6), ("Break.10 LetGo", 1e6),
         };
 
         private static readonly StringBuilder report = new StringBuilder();
@@ -249,7 +250,8 @@ namespace Unascended.Tests
         {
             if (tower == null || tower.LastBreak.PieceCount == 0) return;
             BreakResult now = tower.LastBreak;
-            if (breaks.Count > 0 && breaks[breaks.Count - 1].ChunksNow == now.ChunksNow) breaks[breaks.Count - 1] = now;
+            if (breaks.Count > 0 && breaks[breaks.Count - 1].ChunksNow == now.ChunksNow &&
+                breaks[breaks.Count - 1].Milliseconds <= now.Milliseconds) breaks[breaks.Count - 1] = now;
             else breaks.Add(now);
         }
 

@@ -152,6 +152,10 @@ namespace Unascended.Tests
         [TestCase("grazeDepth", 0.4f, "graze depth is 0.4")]   // nothing beside the hit slab could break at depth 1
         [TestCase("buildMillisecondsPerFrame", 0f, "build time per frame is 0")]
         [TestCase("loosePushSpeed", -1f, "loose push speed is -1")]
+        [TestCase("collapseLeastVolume", 0f, "collapse least volume is 0")]
+        [TestCase("collapseKickSpeed", -1f, "collapse kick speed is -1")]
+        [TestCase("collapseKickSpeed", float.PositiveInfinity, "collapse kick speed must be a finite")]
+        [TestCase("collapseKickDepth", -1f, "collapse kick depth is -1")]
         [TestCase("loosePushSpeed", float.PositiveInfinity, "loose push speed must be a finite")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {

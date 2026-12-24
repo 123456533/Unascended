@@ -40,6 +40,7 @@ namespace Unascended.Tests
         [TestCase(BaselineCaster.MasteryDownActionName, "<Keyboard>/leftBracket")]
         [TestCase(BaselineCaster.MasteryUpActionName, "<Keyboard>/rightBracket")]
         [TestCase(BaselineCaster.RefillFluxActionName, "<Keyboard>/r")]
+        [TestCase(BaselineCaster.CutBaseActionName, "<Keyboard>/b")]
         public void DebugKeysAreBound(string actionName, string path)
         {
             InputAction action = LoadControls().FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true)
@@ -102,6 +103,9 @@ namespace Unascended.Tests
 
                 Press(keyboard.rKey);
                 Assert.IsTrue(map.FindAction(BaselineCaster.RefillFluxActionName).WasPressedThisFrame(), "R -> RefillFlux");
+
+                Press(keyboard.bKey);
+                Assert.IsTrue(map.FindAction(BaselineCaster.CutBaseActionName).WasPressedThisFrame(), "B -> CutBase");
 
                 Press(mouse.leftButton);
                 Assert.IsTrue(map.FindAction(BaselineCaster.CastActionName).WasPressedThisFrame(), "Left click -> Cast");
