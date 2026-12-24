@@ -600,7 +600,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Larger chunks that split up to 3 times before dissolving: part 3, see the next entry.
   - Tests: EditMode 633 to 636, PlayMode 11 to 13. The Icicle's look is pinned to numbers taken from the code before the move. Six older tests now count dissolved pieces too.
 
-- Slice 5d part 3 built (2026-12-24), waiting for the owner's Play check: large removed chunks split before they dissolve. The owner took all suggestions, and said it is mainly for later in the game, when larger things are dissolved. So it goes by size, and ordinary rubble dissolves as before.
+- Slice 5d part 3 built and closed, and with it slice 5d (2026-12-24, the owner did the Play check and reported that it looks good, so the values stay): large removed chunks split before they dissolve. The owner took all suggestions, and said it is mainly for later in the game, when larger things are dissolved. So it goes by size, and ordinary rubble dissolves as before.
   - Values (fracture file, all tune): chunks over 2 m (longest side) split into 4 parts (`dissolveWholeSize`, `dissolveSplitPieces`), 0.15 s per round, at most 3 rounds. After that what is left dissolves whatever its size. At most 200 splitting pieces at once; above that, chunks dissolve right away.
   - Only for removed debris now. The values are part of the look (`DissolveSplit` in `DissolveLook`), so a later spell can have its own. The Icicle's does not split.
   - Code: `DissolveSplitter`. The pieces are only drawn (`Graphics.RenderMesh`): no bodies or colliders, not saved, never counted toward the 300. They fly straight on with the chunk's speed and spin, without gravity, so one can pass through the floor in the at most 0.45 s it takes.
@@ -621,9 +621,12 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5d part 3 built, Play check open)
+## Work stopped here (2026-12-24, slice 5d closed, ask about 5e next)
 
-Slice 5d is built and committed in three parts: EditMode 643 of 643 and PlayMode 14 of 14 passed. The owner checked parts 1 and 2 in Play mode and they are closed. Part 3 (large removed chunks split before they dissolve) has not been looked at in Play mode yet. Next: the owner's Play check of part 3, then ask whether 5e is still wanted, then 5f.
+Slice 5d (removed debris dissolves, tiny pieces never become bodies, large chunks split first) is built and committed in three parts: EditMode 643 of 643 and PlayMode 14 of 14 passed. The owner checked all of it in Play mode and it is closed. Next, in a fresh session:
+1. Ask the owner whether slice 5e (what lies still goes first, then what moves) is still wanted. The cap goes only by size now (owner decision in 5b), so 5e would change that rule.
+2. Then slice 5f, the last of Step 5: measure, warm-up for removal and for the first large split, smooth, close Step 5. Known: single frames of 34.7 ms (first hit after starting Unity) and 36.6 ms (many bodies let go and removed at once, 13 ms of it `MakeRoom`), neither seen again in the last run.
+3. After Step 5: the approved draw-call plan, before Step 7.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
