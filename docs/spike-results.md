@@ -42,3 +42,16 @@ Not measured yet:
 - PlayMode tests: none exist yet.
 
 Changed during this step: none of the pass/fail numbers.
+
+## Step 3: fracture (in progress)
+
+Break times read from the on-screen readout by the owner in Play mode (2026-12-23, after slice 3d2). This is the time spent on the break itself (cutting, joining, meshes, colliders, scene objects), not the whole frame.
+
+| Hit | Pieces | Slabs | Time |
+|---|---|---|---|
+| Tier not stated (counts fit tier 1) | 11 | 2 | 2.3 ms |
+| Tier not stated (counts fit tier 2) | 23 | 4 | 5.5 ms |
+| Tier 3 | not measured | | |
+| Tier 4 | not measured | | |
+
+The owner reported no problems in the Play check. Frame rate, memory and draw calls: not measured yet (slice 3f).

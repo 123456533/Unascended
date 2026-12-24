@@ -274,7 +274,14 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Time in Edit mode tests, not Play mode: joining takes about 5 ms at tier 4 (2 ms at tier 3, under 1 ms below), all in the frame of the hit. Fewer objects make up for it: one tier 4 break took 21.8 ms in total over 2 frames, but its longest frame was 15.6 ms (one break in 3d1: 10.5 ms). Still under 33 ms, but nothing is drawn in that number. If 3f shows a stutter, Burst or moving the first object to the next frame are the options.
   - Tests: EditMode 448 to 461. The volume check in the spread test is now per hit instead of per slab, because pieces cross slabs; the seam-crack test looks at the parts before joining.
 
-## Work stopped here (2026-12-23, Step 3 slice 3d2 built)
+- Step 3 slice 3d2 closed (2026-12-23): the owner ran the Play check and reported that all things are good. First break times from Play mode: 11 pieces from 2 slabs in 2.3 ms, and 23 pieces from 4 slabs in 5.5 ms (tiers not stated; the counts fit tiers 1 and 2). No tier 4 time was given, so 3f must measure it.
+
+## Work stopped here (2026-12-23, Step 3 slice 3d2 closed)
+Slice 3d2 is done, committed and checked by the owner in Play mode: EditMode 461 of 461 passed. Next, in a fresh session: slice 3e (pieces break again; plan above).
+
+Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
+
+Earlier note (end of slice 3d2 build, before the owner's Play check), kept for the record:
 Slice 3d2 is built and committed in two parts: EditMode 461 of 461 passed. Not checked: nothing run in Play mode; nobody has seen the joined pieces. Next: the owner's Play check (hit near a seam: no crack along the seam inside the damage, except at the inside of the tower's corners; tier 4: fewer pieces, no stutter; write down the time lines), then close 3d2, then 3e (pieces break again) in a fresh session.
 
 Not measured yet: break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
