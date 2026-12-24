@@ -419,6 +419,18 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Seen there, for the owner to judge: after one shot per tier, 90 of 93 fallen small pieces were still sitting in the wall. They are loose, but wedged between their neighbours.
   - Seen there, for slice 4e: frames up to 54 ms during the collapse (limit 33 ms). The screenshots taken at the same time may be part of that. Not measured properly yet.
 
+- Slice 4a2 changed after the owner's first look (2026-12-24): the outward burst was "too strong for sure", and small pieces did not fall out after single shots. Owner decisions, replacing both the burst and the fixed 2 m/s push:
+  - Loose pieces are slippery: friction 0.05 (`looseFriction`, fracture file; Unity's normal value is 0.6).
+  - The icicle's force moves what it hits: its weight (real shape x ice density 917 kg/m³, `density` in the Icicle file; 3.1 t at power 1, about 0.03 kg at power 0) times its 40 m/s is shared among the loose pieces within the tier's reach, the nearest the fastest (a quarter of the speed 1 m away), none faster than the icicle. Fallen pieces are shoved too. Standing wall does not move.
+  - If something solid is behind a piece, its momentum turns round and it flies back toward the shooter. Built as: standing wall, the floor or a bigger falling group within 1 m of its middle (`blockedWithin`). Other loose pieces do not count.
+  - The shove only moves pieces that already fell, so it never changes which pieces break.
+  - Measured (physics in Edit mode tests, 6 shots per tier at power 0.2, 0.4, 0.6 and 1): loose pieces that left their place within 4 s, tiers 1 to 4: 58%, 86%, 92%, 90%. With normal friction and the same force: 27%, 20%, 5%, 9%. Making colliders 2% smaller changed almost nothing, so it was not built.
+  - Base cut without the burst (8 cuts): the top drops 1 m in 0.4 to 2.8 s. 8 to 19% of the bodies slide off the floor within 8 s.
+  - Run once in Play mode by a temporary script (not kept) and seen in screenshots: on the ground 4 s after the shot: 5 of 6, 5 of 8, 18 of 27 and 41 of 52 pieces (tiers 1 to 4), leaving jagged holes. `B`: the top (602 t) dropped 2 m in 0.7 s, then stood leaning about 10 degrees on the rubble.
+  - For slice 4e: the first shot after starting Unity had a frame of 85 ms (92 ms before this change too), and frames of 48 and 52 ms came during the collapse, both right after a screenshot. Limit 33 ms. Causes not looked into. The warm-up does not practise the shove.
+  - Tests: EditMode still 542 (two added, two for the removed values dropped).
+  - Left for later by the owner: the other points of the Play check.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: ask the owner after the slice 4a2 Play check, before 4b, whether to add a slice for it.
@@ -426,7 +438,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-24, slice 4a2 built, before the owner's Play check)
 
-Slice 4a2 is built and committed: EditMode 542 of 542 passed, and one automatic run in Play mode. Next: the owner's Play check (press `B`: does the top drop as one jagged piece? Single shots at each tier: do small pieces fall out naturally? The automatic run says mostly not). Then ask whether to add a slice for load-bearing failure before 4b.
+Slice 4a2 is built and committed: EditMode 542 of 542 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force (entry above). Next: the owner's second Play check. Then ask whether to add a slice for load-bearing failure before 4b.
 
 Earlier note (slice 4a1 built), kept for the record:
 
