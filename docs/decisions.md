@@ -334,11 +334,27 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Cost: loading takes longer. About 39 ms in an Edit mode test where the code was already compiled; the first load after starting Unity takes longer (not measured).
   - Tests: EditMode 490 to 491.
 
-## Work stopped here (2026-12-23, Step 3 slice 3f measured)
+- Slice 3f2 built (2026-12-23, approved by the owner): faster breaks, same pieces. Numbers: `docs/spike-results.md`.
+  - Measured first: about 17 of the 21 ms in the hit frame was geometry (cutting, turning cracks at seams, cutting again, joining). Only those steps were changed. The reach is unchanged.
+  - Burst was tried first and does not work on the dev machine: Windows Smart App Control blocks the unsigned files that Burst makes (`Burst could not load ... blocked by a Windows code integrity policy` in the Editor log). Unity then silently runs plain C# instead. The attempt is on the local branch `burst-breaks`, marked unproven: it never ran in Burst, so whether the pieces stay the same is unknown. Smart App Control is a security setting, so only the owner decides about it.
+  - Built instead, in plain C#: crack planes are worked out once per hit, planes too far away to cut are skipped, and lists are read as spans (one safety check per list instead of one per value). Formulas and their order are unchanged. `ConvexClipper` is now a static class without working lists.
+  - `SamePiecesTests` pins a fingerprint of the pieces of 8 series of 40 hits, taken from the code before the change. If pieces are ever meant to change, replace the values and note it here.
+  - Work in the hit frame went from 24 to 25 ms down to 13 to 20 ms. That is still over 8 ms, but no frame passes 33 ms. Not done, needs the owner: making the first slab's scene objects one frame later (about 3 ms less), spreading the geometry over 2 to 3 frames, or Burst.
+  - `BreakMarkers` names the parts of a break in the Profiler. `tools/measure-breaks.ps1 -Quick` prints the time per part.
+  - Measuring script: Unity sometimes resets the pretend mouse to the corner during a run, which made shots miss. It is now put back, and a missed shot stops the run with an explanation.
+  - Tests: EditMode 491 to 499.
 
-Slice 3f is measured and recorded: EditMode 490 of 490 passed. Both limits for optimising were passed, so Step 3 is not closed. Next: the owner decides on an optimisation plan (first break about 100 ms; tier 4 break 24 to 25 ms in one frame).
+- RISK, address before Step 7 (owner's request, 2026-12-23): draw calls grow with damage, from 867 for the untouched tower to 13,262 after 50 tier 4 shots (1,422 chunks), about 9 per chunk. One tower still runs at 108 fps or more on the dev laptop, but several broken buildings, or a slower computer, may not. Every chunk is its own object with its own mesh and up to two materials (outside, interior).
+  - Settings checked: the SRP Batcher is on, which makes each draw call cheaper but does not lower the number. Shadows are drawn in 4 distance steps (cascades), and each can draw a chunk again. Ambient occlusion (soft contact shadows) uses a depth and direction pass, which probably draws every chunk once more (not measured).
+  - Proposal, in this order, each measured before and after: (1) one material for both kinds of face, with the colour stored in the mesh, so a chunk is never drawn twice for its materials; (2) merge the drawn meshes of chunks that are not moving, per part of the tower, and rebuild only the part that was hit, while colliders and the chunk list stay per chunk; (3) try 2 shadow cascades instead of 4 and ambient occlusion from depth only, which changes the look slightly, so the owner judges it.
+  - Not recommended: Unity's own static batching (it still issues a draw call per chunk) and the GPU Resident Drawer (it gains by drawing copies of the same mesh, and here every chunk is different).
+  - Best moment: after Step 4, because falling chunks decide what counts as "not moving". Nothing is built yet.
 
-Not measured yet: a built game, how the time inside a break splits up, tier 3 in Play mode. Not checked: identical pieces on a different computer.
+## Work stopped here (2026-12-23, Step 3 slices 3f1 and 3f2 built)
+
+The warm-up and the faster breaks are built, measured and committed: EditMode 499 of 499 passed. Every measured frame is under 33 ms. Break work in the hit frame is still over 8 ms (13 to 20 ms on undamaged wall). Next: the owner's Play check, and the owner decides whether that is good enough to close Step 3 or whether to go further (options in the slice 3f2 entry). Then Step 4. The draw call risk above must be addressed before Step 7.
+
+Not measured yet: a built game, tier 3 in Play mode. Not checked: identical pieces on a different computer.
 
 Earlier note (slice 3e2 closed), kept for the record:
 Slice 3e2 is done, committed and checked by the owner in Play mode: EditMode 490 of 490 passed. Next, in a fresh session: slice 3f (measure), the last slice of Step 3. It must measure tier 4 break times in Play mode on undamaged and broken wall, because the owner's Play checks gave no numbers.

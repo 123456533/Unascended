@@ -107,3 +107,30 @@ Measured by `tools/measure-breaks.ps1`, not by hand: it plays the scene in the E
 - Frame rate varied a lot between runs: the untouched tower gave 189 to 415 fps, and the tower after 50 shots 108 to 172 fps. The cause was not looked into.
 - About 9 to 10 KB of C# memory is allocated every frame, even with nothing happening. The cause was not looked into.
 - Not measured: a built game (these are Editor numbers), how the time inside a break splits up, tier 3 in Play mode.
+
+### Slices 3f1 and 3f2: warm-up and faster breaks (2026-12-23)
+
+Same method and same shots as slice 3f, one run of 57 shots after both changes. The pieces are identical to the last bit (`SamePiecesTests`).
+
+| Tier 4 | Before | After |
+|---|---|---|
+| Longest frame, first break after starting Unity (limit 33 ms) | 102.4 ms | 26.6 ms |
+| Longest frame, all other breaks (limit 33 ms) | 30.4 ms | 25.7 ms |
+| Break work in one frame, undamaged wall, shots 2 to 4 (limit 8 ms) | 23.6 to 25.1 ms | 13.0 to 20.4 ms (**still over**) |
+| Break work in one frame, broken wall, shots 5 to 7 | 8.0 to 8.2 ms | 8.0 to 8.2 ms |
+| Break work in one frame, rapid shots 1 to 15 | 7.5 to 25.0 ms | 8.1 to 16.7 ms |
+| Lowest average frame rate (standing still, 1,422 chunks) | 108 fps | 110 fps |
+
+Where the time goes in the frame of the hit (milliseconds, shots 1 to 4 on undamaged wall, one quick run each):
+
+| Part | Before | After |
+|---|---|---|
+| Find what is in reach, scatter crack points | 0.7 to 1.0 | 0.6 to 0.9 |
+| Cut into pieces | 4.9 to 6.8 | 2.5 to 3.1 |
+| Turn cracks at seams | 1.7 to 2.6 | 1.3 to 1.9 |
+| Cut again for those | 1.1 to 2.0 | 0.9 to 1.3 |
+| Join across seams | 6.5 to 9.5 | 3.8 to 5.3 |
+| Update the chunk list | 0.8 to 1.2 | 0.8 to 1.4 |
+| Scene objects for the slab that was hit | 2.8 to 3.6 | 2.9 to 3.4 |
+
+Times vary by several milliseconds from run to run. A built game was not measured.
