@@ -151,6 +151,8 @@ namespace Unascended.Tests
         [TestCase("grazeDepth", -0.1f, "graze depth is -0.1")]
         [TestCase("grazeDepth", 0.4f, "graze depth is 0.4")]   // nothing beside the hit slab could break at depth 1
         [TestCase("buildMillisecondsPerFrame", 0f, "build time per frame is 0")]
+        [TestCase("loosePushSpeed", -1f, "loose push speed is -1")]
+        [TestCase("loosePushSpeed", float.PositiveInfinity, "loose push speed must be a finite")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
@@ -186,6 +188,15 @@ namespace Unascended.Tests
         public void BadHoldingAreaIsCaught(float value, string expected)
         {
             var problems = ValidateEdited<DestructibleMaterial>("leastHoldingArea", p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
+        [TestCase(0f, "density is 0")]
+        [TestCase(float.PositiveInfinity, "density must be a finite")]
+        public void BadDensityIsCaught(float value, string expected)
+        {
+            var problems = ValidateEdited<DestructibleMaterial>("density", p => p.floatValue = value);
             Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
             StringAssert.Contains(expected, problems[0]);
         }

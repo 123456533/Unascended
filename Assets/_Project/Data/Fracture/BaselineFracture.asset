@@ -28,3 +28,4 @@ MonoBehaviour:
   pieceDrawnScale: 0.98
   grazeDepth: 0.05
   buildMillisecondsPerFrame: 8
+  loosePushSpeed: 2

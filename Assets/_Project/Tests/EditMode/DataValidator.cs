@@ -101,6 +101,8 @@ namespace Unascended.Tests
                     CheckAbove(material.LeastHoldingArea, 0f, "least holding area", label, problems);
                     if (float.IsInfinity(material.LeastHoldingArea))
                         problems.Add($"{label}: least holding area must be a finite number.");
+                    CheckAbove(material.Density, 0f, "density", label, problems);
+                    if (float.IsInfinity(material.Density)) problems.Add($"{label}: density must be a finite number.");
                     // Indestructible materials ignore their hardness tier (docs/decisions.md).
                     if (material.Indestructible) break;
                     if (tiers == null)
@@ -139,6 +141,8 @@ namespace Unascended.Tests
                         problems.Add($"{label}: graze depth is {fracture.GrazeDepth}, it must be at least 0 and below the depth 1 reach.");
                     if (!(fracture.BuildMillisecondsPerFrame > 0f) || float.IsInfinity(fracture.BuildMillisecondsPerFrame))
                         problems.Add($"{label}: build time per frame is {fracture.BuildMillisecondsPerFrame}, it must be above 0 and finite.");
+                    CheckAtLeast(fracture.LoosePushSpeed, "loose push speed", label, problems);
+                    if (float.IsInfinity(fracture.LoosePushSpeed)) problems.Add($"{label}: loose push speed must be a finite number.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");
                     break;

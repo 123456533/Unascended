@@ -52,10 +52,15 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float buildMillisecondsPerFrame = 8f;
 
+        [Tooltip("Speed that small pieces knocked loose get in the direction of the shot, in metres per second.")]
+        [Min(0f)]
+        [SerializeField] private float loosePushSpeed = 2f;
+
         public int DepthCount => depths.Length;
         public float PieceDrawnScale => pieceDrawnScale;
         public float GrazeDepth => grazeDepth;
         public float BuildMillisecondsPerFrame => buildMillisecondsPerFrame;
+        public float LoosePushSpeed => loosePushSpeed;
 
         /// <summary>Amounts for a depth, counting from 1. Deeper than the list goes means the last entry.</summary>
         public FractureAmounts AmountsFor(int depth)

@@ -18,7 +18,7 @@ namespace Unascended.Destruction
     /// support is gone. Two chunks are attached when they touch over a large enough area. Loose pieces are attached to
     /// nothing. <see cref="LiveChunk.PartOfWall"/> is only for drawing and is never read here.
     ///
-    /// Pure data, no scene objects. Not used by the scene yet (slice 4a2). The owner must call Dispose.
+    /// Pure data, no scene objects. Used by <see cref="DestructibleStructure"/>. The owner must call Dispose.
     /// </summary>
     public sealed class Attachments : IDisposable
     {

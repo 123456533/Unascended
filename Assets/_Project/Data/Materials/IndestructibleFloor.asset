@@ -15,3 +15,4 @@ MonoBehaviour:
   hardnessTier: 1
   indestructible: 1
   leastHoldingArea: 0.05
+  density: 2500

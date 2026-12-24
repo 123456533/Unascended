@@ -21,8 +21,13 @@ namespace Unascended.Destruction
         [Min(0.0001f)]
         [SerializeField] private float leastHoldingArea = 0.05f;
 
+        [Tooltip("Weight in kilograms per cubic metre. Decides how heavy falling chunks are.")]
+        [Min(0.001f)]
+        [SerializeField] private float density = 2500f;
+
         public int HardnessTier => hardnessTier;
         public bool Indestructible => indestructible;
         public float LeastHoldingArea => leastHoldingArea;
+        public float Density => density;
     }
 }

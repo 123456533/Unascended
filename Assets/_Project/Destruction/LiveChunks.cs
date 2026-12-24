@@ -74,6 +74,10 @@ namespace Unascended.Destruction
         private NativeHashMap<int, int2> childrenOf;
         private NativeList<int> childIds;
 
+        // Chunks that came off and still wait for their physics body (slice 4a2), with their shapes.
+        private NativeList<LiveChunk> fallen;
+        private ConvexPieces fallenShapes;
+
         public LiveChunks()
         {
             chunks = new NativeList<LiveChunk>(256, Allocator.Persistent);
@@ -93,6 +97,8 @@ namespace Unascended.Destruction
             pieceOfPart = new NativeList<int>(256, Allocator.Persistent);
             childrenOf = new NativeHashMap<int, int2>(256, Allocator.Persistent);
             childIds = new NativeList<int>(256, Allocator.Persistent);
+            fallen = new NativeList<LiveChunk>(256, Allocator.Persistent);
+            fallenShapes = new ConvexPieces(Allocator.Persistent);
         }
 
         public void Dispose()
@@ -115,6 +121,8 @@ namespace Unascended.Destruction
             pieceOfPart.Dispose();
             childrenOf.Dispose();
             childIds.Dispose();
+            fallen.Dispose();
+            fallenShapes.Dispose();
         }
 
         public int Count => chunks.Length;
@@ -320,14 +328,53 @@ namespace Unascended.Destruction
             return index;
         }
 
-        /// <summary>Takes chunks out of the structure, because they fell (Step 4). Their numbers are never reused.</summary>
+        /// <summary>
+        /// Takes chunks out of the structure, because they fell (Step 4). Their numbers are never reused. They stay in
+        /// <see cref="Fallen"/> until <see cref="ForgetFallen"/>, so their bodies can still be made.
+        /// </summary>
         public void Remove(NativeArray<int> ids)
         {
             // Check first, so a wrong number changes nothing.
             foreach (int id in ids)
                 if (IndexOf(id) < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
-            foreach (int id in ids) RemoveAt(IndexOf(id));
+            foreach (int id in ids)
+            {
+                int index = IndexOf(id);
+                shapes.CopyTo(index, ref shape);
+                fallenShapes.Add(shape);
+                fallen.Add(RemoveAt(index));
+            }
         }
+
+        /// <summary>Chunks that fell since the last <see cref="ForgetFallen"/>. Not part of the structure any more. Read only.</summary>
+        public NativeArray<LiveChunk> Fallen => fallen.AsArray();
+
+        /// <summary>Shapes in the same order as <see cref="Fallen"/>. Read only.</summary>
+        public ConvexPieces FallenShapes => fallenShapes;
+
+        /// <summary>Place of a chunk in <see cref="Fallen"/>, or -1.</summary>
+        public int FallenIndexOf(int id)
+        {
+            for (int i = 0; i < fallen.Length; i++) if (fallen[i].Id == id) return i;
+            return -1;
+        }
+
+        /// <summary>Volume of a fallen chunk in cubic metres.</summary>
+        public double FallenVolume(int index)
+        {
+            fallenShapes.CopyTo(index, ref shape);
+            return SeamJoiner.Volume(shape);
+        }
+
+        /// <summary>Empties <see cref="Fallen"/>: their bodies are made.</summary>
+        public void ForgetFallen()
+        {
+            fallen.Clear();
+            fallenShapes.Clear();
+        }
+
+        /// <summary>True when a chunk was broken into pieces. False when it is whole, also if it fell.</summary>
+        public bool WasBroken(int id) => childrenOf.ContainsKey(id);
 
         private LiveChunk RemoveAt(int index)
         {
@@ -388,7 +435,8 @@ namespace Unascended.Destruction
         /// number order. Pieces of its pieces count too. A piece joined across a seam is in the list of each
         /// slab it comes from.
         /// </summary>
-        public void PiecesOf(int brokenId, NativeList<int> ids)
+        /// <param name="withFallen">Also list pieces that are in <see cref="Fallen"/>.</param>
+        public void PiecesOf(int brokenId, NativeList<int> ids, bool withFallen = false)
         {
             ids.Clear();
             var seen = new NativeHashSet<int>(64, Allocator.Temp);
@@ -400,7 +448,8 @@ namespace Unascended.Destruction
                 open.Length--;
                 if (!childrenOf.TryGetValue(id, out int2 children))
                 {
-                    if (id != brokenId && IndexOf(id) >= 0) ids.Add(id);   // never broken; gone only if it fell
+                    // Never broken, so it is gone only if it fell.
+                    if (id != brokenId && (IndexOf(id) >= 0 || withFallen && FallenIndexOf(id) >= 0)) ids.Add(id);
                     continue;
                 }
                 for (int i = 0; i < children.y; i++)
@@ -416,25 +465,31 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// The piece of a broken chunk that holds a point (or is nearest to it), or -1 if that chunk has
-        /// no pieces in the list.
+        /// no pieces. Pieces in <see cref="Fallen"/> count, because they have not moved yet.
         /// </summary>
         public int PieceAt(int parentId, float3 point)
         {
             int best = -1;
             float bestOutside = float.MaxValue;
             var pieces = new NativeList<int>(64, Allocator.Temp);
-            PiecesOf(parentId, pieces);
+            PiecesOf(parentId, pieces, withFallen: true);
             for (int o = 0; o < pieces.Length; o++)
             {
                 int i = IndexOf(pieces[o]);
+                ConvexPieces from = shapes;
+                if (i < 0)
+                {
+                    i = FallenIndexOf(pieces[o]);
+                    from = fallenShapes;
+                }
 
                 // How far the point is in front of the face it is most in front of. 0 or less: inside.
                 float outside = float.MinValue;
-                ConvexPiece info = shapes.Pieces[i];
+                ConvexPiece info = from.Pieces[i];
                 for (int f = 0; f < info.FaceCount; f++)
                 {
-                    ConvexFace face = shapes.Faces[info.FaceStart + f];
-                    float3 onFace = shapes.Corners[info.CornerStart + shapes.Loops[face.LoopStart]];
+                    ConvexFace face = from.Faces[info.FaceStart + f];
+                    float3 onFace = from.Corners[info.CornerStart + from.Loops[face.LoopStart]];
                     outside = math.max(outside, math.dot(face.Normal, point - onFace));
                 }
                 if (outside < bestOutside)
