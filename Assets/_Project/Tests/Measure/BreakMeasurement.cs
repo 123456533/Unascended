@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text;
 using Unascended.Destruction;
 using Unascended.Magic;
+using Unity.Mathematics;
 using Unity.Profiling;
 using Unity.Profiling.LowLevel.Unsafe;
 using UnityEditor;
@@ -29,6 +30,9 @@ namespace Unascended.Tests
     {
         private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
         private const string OutDir = "Logs/measure";
+        /// <summary>Only the 7 single shots (measure-breaks.ps1 -Quick).</summary>
+        private static bool Quick => Environment.GetCommandLineArgs().Contains("-measureQuick");
+
         private const int Sessions = 1;
         private const int FrameCapacity = 30000;
         private const double TimeLimitSeconds = 150.0;
@@ -39,6 +43,8 @@ namespace Unascended.Tests
             ("PlayerLoop", 1e6), ("Main Thread", 1e6), ("GC.Collect", 1e6), ("GC Allocated In Frame", 1024),
             ("SRP Batcher Draw Calls Count", 1), ("Standard Draw Calls Count", 1), ("SetPass Calls Count", 1), ("Triangles Count", 1),
             ("Total Used Memory", 1048576), ("Mesh Memory", 1048576), ("GC Used Memory", 1048576),
+            ("Break.1 Reach", 1e6), ("Break.2 Scatter", 1e6), ("Break.3 Cut", 1e6), ("Break.4 Turn", 1e6),
+            ("Break.5 CutAgain", 1e6), ("Break.6 Join", 1e6), ("Break.7 List", 1e6), ("Break.8 Objects", 1e6),
         };
 
         private static readonly StringBuilder report = new StringBuilder();
@@ -51,6 +57,11 @@ namespace Unascended.Tests
         private static Keyboard keyboard;
         private static DestructibleStructure tower;
         private static Vector2 cursor;
+        private static BaselineCasterState watched;
+        private static InputAction watchedAim;
+        private static int clickSeen, castsSeen, cursorSent;
+        private static Vector2 aimSeen;
+        private static bool wasCasting;
 
         public static void Run()
         {
@@ -74,6 +85,7 @@ namespace Unascended.Tests
                     if (Time.frameCount == lastFrame) return;
                     lastFrame = Time.frameCount;
                     WatchBreaks();
+                    if (watched != null) RemoveRealDevices();
                 }
                 IEnumerator top = work.Peek();
                 if (top.MoveNext())
@@ -106,7 +118,7 @@ namespace Unascended.Tests
             for (int s = 1; s <= Sessions; s++)
             {
                 yield return Session(s, rapid: false);
-                yield return Session(s, rapid: true);
+                if (!Quick) yield return Session(s, rapid: true);
             }
         }
 
@@ -122,6 +134,11 @@ namespace Unascended.Tests
             tower = UnityEngine.Object.FindAnyObjectByType<DestructibleStructure>();
             var caster = UnityEngine.Object.FindAnyObjectByType<BaselineCaster>();
             if (tower == null || caster == null) throw new InvalidOperationException("Tower or caster not found.");
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            watched = (BaselineCasterState)typeof(BaselineCaster).GetField("state", hidden).GetValue(caster);
+            watchedAim = (InputAction)typeof(BaselineCaster).GetField("aimAction", hidden).GetValue(caster);
+            castsSeen = 0;
+            InputSystem.onAfterUpdate += WatchInput;
             breaks.Clear();
             StartRecorders();
             Line($"\n=== {name}   Game view {Screen.width} x {Screen.height}, vSyncCount {QualitySettings.vSyncCount}, " +
@@ -151,16 +168,19 @@ namespace Unascended.Tests
                     AimAt(0f, heights[i]);
                     yield return Shoot();
                     yield return Seconds(1.7f);
-                    if (i < 4 && breaks.Count == before) throw new InvalidOperationException($"Shot {i + 1} broke nothing.");
+                    if (i < 4 && breaks.Count == before) throw new InvalidOperationException($"Shot {i + 1} broke nothing. {Explain(caster)}");
                     Line($"shot {i + 1} ({(i < 4 ? "undamaged" : "broken")} wall, height {heights[i]}): " +
                          (breaks.Count > before ? Describe(breaks[breaks.Count - 1]) : "no break"));
                     DescribeFrames(from, Recorded);
+                    DescribeParts(from, Recorded);
                 }
                 yield return Still("after 7 single shots");
             }
 
             WriteFrames(name);
             StopRecorders();
+            InputSystem.onAfterUpdate -= WatchInput;
+            watched = null;
             tower = null;
             InputSystem.RemoveDevice(mouse);
             InputSystem.RemoveDevice(keyboard);
@@ -209,7 +229,7 @@ namespace Unascended.Tests
             Line($"{label}: average {F((Time.frameCount - frame) / seconds)} fps, {tower.Live.Count} chunks");
             DescribeFrames(from, Recorded);
             for (int r = 3; r < Wanted.Length; r++)
-                if (recorders[r].Valid)
+                if (recorders[r].Valid && !Wanted[r].name.StartsWith(BreakMarkers.Prefix))
                     Line($"   {Wanted[r].name}: {F(Column(r, from, Recorded).OrderBy(v => v).ElementAt((Recorded - from) / 2))}");
         }
 
@@ -241,6 +261,7 @@ namespace Unascended.Tests
 
         private static void SendMouse(float scroll = 0f, bool click = false)
         {
+            cursorSent = Time.frameCount;
             var state = new MouseState { position = cursor, scroll = new Vector2(0f, scroll) };
             InputSystem.QueueStateEvent(mouse, click ? state.WithButton(MouseButton.Left) : state);
         }
@@ -252,10 +273,20 @@ namespace Unascended.Tests
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode =
                 InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            foreach (InputDevice device in InputSystem.devices.ToArray())
-                if (device is UnityEngine.InputSystem.Pointer || device is Keyboard) InputSystem.RemoveDevice(device);
+            RemoveRealDevices();
             mouse = InputSystem.AddDevice<Mouse>();
             keyboard = InputSystem.AddDevice<Keyboard>();
+        }
+
+        private static void RemoveRealDevices()
+        {
+            for (int i = InputSystem.devices.Count - 1; i >= 0; i--)
+            {
+                InputDevice device = InputSystem.devices[i];
+                if (device == mouse || device == keyboard || !(device is UnityEngine.InputSystem.Pointer || device is Keyboard)) continue;
+                if (watched != null) Line($"NOTE: real device {device.name} came back in frame {Time.frameCount} and was removed again");
+                InputSystem.RemoveDevice(device);
+            }
         }
 
         /// <summary>Shows only the Game view, large, with VSync off so the real frame rate shows.</summary>
@@ -268,6 +299,7 @@ namespace Unascended.Tests
             PropertyInfo vSync = type.GetProperty("vSyncEnabled",
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             if (vSync != null && vSync.CanWrite) vSync.SetValue(view, false);
+            Line("Editor code optimisation: " + UnityEditor.Compilation.CompilationPipeline.codeOptimization);
             Line("Game view VSync: " + (vSync != null ? vSync.GetValue(view) : "unknown"));
         }
 
@@ -317,6 +349,45 @@ namespace Unascended.Tests
             foreach (int r in worst)
                 Line($"   worst: PlayerLoop {F(Value(0, r))} (main {F(Value(1, r))}, GC {F(Value(2, r))}) ms, " +
                      $"allocated {F(Value(3, r))} KB");
+        }
+
+        /// <summary>What the caster saw, for when a shot misses.</summary>
+        private static string Explain(BaselineCaster caster)
+        {
+            object Field(string name) => typeof(BaselineCaster).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(caster);
+            var state = (BaselineCasterState)Field("state");
+            return $"Cursor sent {cursor}, last click seen in frame {clickSeen} with aim {aimSeen}, casts started {castsSeen}, " +
+                   $"flux {F(state.Flux.Current)}, casting {state.IsCasting}, flying {((IcicleProjectiles)Field("icicles")).FlyingCount}, " +
+                   $"hits {((HitLog)Field("hits")).Hits.Count}, frame {Time.frameCount}, focused {Application.isFocused}, " +
+                   $"devices: {string.Join(", ", InputSystem.devices.Select(d => d.name + (d.enabled ? "" : " (off)")))}";
+        }
+
+        /// <summary>Follows input as the game receives it, in the game's own input updates.</summary>
+        private static void WatchInput()
+        {
+            if (watched == null || InputState.currentUpdateType == InputUpdateType.Editor) return;
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                clickSeen = Time.frameCount;
+                aimSeen = watchedAim.ReadValue<Vector2>();
+            }
+            // Unity sometimes resets the pretend mouse to (0, 0), seen together with a pause in the Editor. Put it back.
+            if (math.distance((float2)mouse.position.ReadValue(), (float2)cursor) > 1f && Time.frameCount > cursorSent + 1)
+            {
+                Line($"NOTE: the pretend mouse was reset in frame {Time.frameCount} and put back");
+                SendMouse();
+            }
+            if (watched.IsCasting && !wasCasting) castsSeen++;
+            wasCasting = watched.IsCasting;
+        }
+
+        /// <summary>Time per part of the break, in the frame of the hit and in all frames together.</summary>
+        private static void DescribeParts(int from, int to)
+        {
+            int hit = Enumerable.Range(from, to - from).OrderByDescending(r => Value(0, r)).First();
+            for (int r = 0; r < Wanted.Length; r++)
+                if (Wanted[r].name.StartsWith(BreakMarkers.Prefix))
+                    Line($"      {Wanted[r].name}: {F(Value(r, hit))} ms in the hit frame, {F(Column(r, from, to).Sum())} ms in total");
         }
 
         private static string Describe(BreakResult b) =>

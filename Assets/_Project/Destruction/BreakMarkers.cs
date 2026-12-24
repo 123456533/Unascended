@@ -1,0 +1,22 @@
+using Unity.Profiling;
+
+namespace Unascended.Destruction
+{
+    /// <summary>
+    /// Names for the parts of a break in the Profiler (Step 3 slice 3f2), so it shows which part is slow.
+    /// They cost almost nothing. tools/measure-breaks.ps1 reads them too.
+    /// </summary>
+    public static class BreakMarkers
+    {
+        public const string Prefix = "Break.";
+
+        public static readonly ProfilerMarker Reach = new ProfilerMarker(Prefix + "1 Reach");
+        public static readonly ProfilerMarker Scatter = new ProfilerMarker(Prefix + "2 Scatter");
+        public static readonly ProfilerMarker Cut = new ProfilerMarker(Prefix + "3 Cut");
+        public static readonly ProfilerMarker Turn = new ProfilerMarker(Prefix + "4 Turn");
+        public static readonly ProfilerMarker CutAgain = new ProfilerMarker(Prefix + "5 CutAgain");
+        public static readonly ProfilerMarker Join = new ProfilerMarker(Prefix + "6 Join");
+        public static readonly ProfilerMarker List = new ProfilerMarker(Prefix + "7 List");
+        public static readonly ProfilerMarker Objects = new ProfilerMarker(Prefix + "8 Objects");
+    }
+}

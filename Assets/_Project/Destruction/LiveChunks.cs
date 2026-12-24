@@ -197,6 +197,7 @@ namespace Unascended.Destruction
             int hitIndex = IndexOf(hitId);
             if (hitIndex < 0) throw new ArgumentException($"Chunk {hitId} does not exist.", nameof(hitId));
 
+            BreakMarkers.Reach.Begin();
             inReach.Clear();
             inReachIds.Clear();
             var taken = new NativeArray<bool>(chunks.Length, Allocator.Temp);
@@ -211,6 +212,7 @@ namespace Unascended.Destruction
                 inReachIds.Add(chunks[i].Id);
                 taken[i] = true;
             }
+            BreakMarkers.Reach.End();
             if (inReach.Count == 0) return 0;
             // The piece that was hit is too small to break, but its neighbours are not: start at the nearest.
             if (hitShape < 0) hitShape = NearestInReach(hit);
@@ -220,26 +222,34 @@ namespace Unascended.Destruction
                 loose[s] = s != hitShape && chunks[IndexOf(inReachIds[s])].Level != ChunkLevel.Slab;
 
             // Cut everything first: if it throws, the list is still untouched.
-            SpreadFracture.Scatter(inReach, hitShape, hit, amounts, seed, points, loose);
-            SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts, piecePoints, loose);
+            using (BreakMarkers.Scatter.Auto())
+                SpreadFracture.Scatter(inReach, hitShape, hit, amounts, seed, points, loose);
+            using (BreakMarkers.Cut.Auto())
+                SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts, piecePoints, loose);
 
             LabelParts(loose);
 
             // Turn cracks back where a small piece touches an undamaged slab.
             int oldPoints = points.Length;
-            if (SeamTurner.AddPoints(shapes, chunks, taken, broken, partPoints.AsArray(), amounts.nearPieces, grazeDepth, seed, points) > 0)
+            int added;
+            using (BreakMarkers.Turn.Auto())
+                added = SeamTurner.AddPoints(shapes, chunks, taken, broken, partPoints.AsArray(), amounts.nearPieces, grazeDepth, seed, points);
+            if (added > 0)
             {
                 (broken, firstBroken) = (firstBroken, broken);
                 (pieceCounts, firstCounts) = (firstCounts, pieceCounts);
                 (piecePoints, firstPoints) = (firstPoints, piecePoints);
-                SpreadFracture.CutWithNewPoints(inReach, points.AsArray(), oldPoints, firstBroken, firstCounts, firstPoints,
-                    ref broken, pieceCounts, piecePoints, loose);
+                using (BreakMarkers.CutAgain.Auto())
+                    SpreadFracture.CutWithNewPoints(inReach, points.AsArray(), oldPoints, firstBroken, firstCounts, firstPoints,
+                        ref broken, pieceCounts, piecePoints, loose);
                 LabelParts(loose);
             }
             taken.Dispose();
             for (int s = 0; s < inReachIds.Length; s++) if (pieceCounts[s] > 1) brokenIds.Add(inReachIds[s]);
-            SeamJoiner.Join(broken, partPoints.AsArray(), points.AsArray(), ref joined, pieceOfPart);
+            using (BreakMarkers.Join.Auto())
+                SeamJoiner.Join(broken, partPoints.AsArray(), points.AsArray(), ref joined, pieceOfPart);
 
+            using var listing = BreakMarkers.List.Auto();
             // What each piece comes from. Parts come chunk by chunk, so the first one seen has the lowest number.
             int firstId = NextId, made = joined.Count;
             var from = new NativeArray<LiveChunk>(made, Allocator.Temp);

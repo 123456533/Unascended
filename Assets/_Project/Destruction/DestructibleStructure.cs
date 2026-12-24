@@ -229,6 +229,7 @@ namespace Unascended.Destruction
 
         private void SwapForPieces(int brokenId)
         {
+            using var timing = BreakMarkers.Objects.Auto();
             waiting.Remove(brokenId);
             RemoveObject(brokenId);
             Live.PiecesOf(brokenId, pieceIds);

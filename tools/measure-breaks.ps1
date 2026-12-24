@@ -10,8 +10,9 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1
+    powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Quick   (only the 7 single shots, with the time per part)
 #>
-param([int]$TimeoutSeconds = 240)
+param([switch]$Quick, [int]$TimeoutSeconds = 240)
 
 $projectPath = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $projectPath "Logs\measure"
@@ -28,8 +29,10 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 if (Test-Path $summary) { Remove-Item $summary -Force }
 if (Test-Path $logFile) { Remove-Item $logFile -Force }
 
-$process = Start-Process $editor -PassThru -ArgumentList @("-projectPath", "`"$projectPath`"",
+$editorArgs = @("-projectPath", "`"$projectPath`"",
     "-executeMethod", "Unascended.Tests.BreakMeasurement.Run", "-logFile", "`"$logFile`"")
+if ($Quick) { $editorArgs += "-measureQuick" }
+$process = Start-Process $editor -PassThru -ArgumentList $editorArgs
 $null = $process.Handle   # needed for ExitCode later
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while (-not $process.WaitForExit(1000)) {
