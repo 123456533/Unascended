@@ -476,7 +476,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured in PlayMode tests: a 3.6 t block stays whole from 1.5 m, breaks at depth 2 from 4 m and depth 3 from 40 m. After a base cut (2 runs) the top (665 t) broke once, at 17.6 and 8.8 m/s, both depth 4, and lost 24 and 41 t; 22 and 34 small landings, all depth 1. Bodies went from 266 to 461 and 556 (the cap of 300 is Step 5). Longest frame 14 and 20 ms, but run without a window, so not a real frame rate. The warm-up does not practise landings.
   - Tests: EditMode 564 to 583. First PlayMode tests: 5 of 5 passed (`Tests/PlayMode/LandingTests.cs`). Two deliberate bugs (no pause, turning ignored) made the two tests for them fail.
 
-- Slice 4d built (2026-12-24, waiting for the owner's Play check): big landings split a body along a few large cracks. Code choices (not game rules), all values placeholders to tune:
+- Slice 4d built and closed (2026-12-24, the owner did the Play check and reported that it was good): big landings split a body along a few large cracks. Code choices (not game rules), all values placeholders to tune:
   - A few points are spread through the stone of the whole body, and every spot goes with the nearest one. The cracks are the flat planes in between. They cut through slabs and ignore the seams. The spot that touches still breaks as in 4c.
   - Parts: 2 just over the limit, one more each time the energy grows by the limit again, at most 5 (`mostSplitParts`). Only bodies of at least 8 m³ (`splitLeastVolume`, about 20 t). Both in the fracture file. Parts that are still that big can split again when they land hard after the pause.
   - `LiveChunk.Side` says which part a chunk is in; chunks on different sides let go of each other. A crack that goes less than 5 cm into a chunk (`grazeDepth`) does not cut it, and chunks under 0.5 m stay whole.
@@ -524,9 +524,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slices 4d and 4e built, before the owner's Play check of both)
+## Work stopped here (2026-12-24, slice 4d closed, 4e built, before the owner's Play check)
 
-Slice 4e (evaporation) is built and committed in two parts: EditMode 613 of 613 and PlayMode 7 of 7 passed. The owner answered the 4e questions but has not reported on 4d yet, so both wait for a Play check. Next: close 4d and 4e, then slice 4f (measure a base cut and landing in a real window, smooth it if a frame passes 33 ms, close Step 4, and ask again about load-bearing failure).
+Slice 4e (evaporation) is built and committed in two parts: EditMode 613 of 613 and PlayMode 7 of 7 passed. The owner checked 4d in Play mode and it is closed. 4e still waits for its Play check. Next: close 4e, then slice 4f (measure a base cut and landing in a real window, smooth it if a frame passes 33 ms, close Step 4, and ask again about load-bearing failure).
 
 Earlier note (slice 4d built), kept for the record:
 
