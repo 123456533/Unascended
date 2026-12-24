@@ -582,7 +582,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured (`docs/spike-results.md`): after 15 quick shots 252 fps instead of 37 and 30; no frame of the game's own part over 33 ms, also with 50 shots.
   - Tests: EditMode 616 to 624, PlayMode 9 (one of them extended).
 
-- Slice 5c built (2026-12-24, waits for the owner's Play check): bodies under 1 m³ stay whole when they land. Code choices (not game rules):
+- Slice 5c built and closed (2026-12-24, the owner did the Play check and reported that it looks good, so the limit stays 1 m³): bodies under 1 m³ stay whole when they land. Code choices (not game rules):
   - The limit is `landingLeastVolume` in the fracture file (1 m³, tune; 0 means every size breaks). The validator rejects a negative value and one above `splitLeastVolume`. It counts the whole body, so a small group under 1 m³ stays whole too.
   - The rule is `LandingDamage.StaysWhole`, asked when a touch-down is noticed (`DestructibleStructure.Touched`). Hits do not ask it.
   - The smallest whole slab of the tower is 1.34 m³, so every slab can still break. A test guards that: a limit above it would fail.
@@ -601,9 +601,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5c built, waits for the Play check)
+## Work stopped here (2026-12-24, slice 5c closed, slice 5d next)
 
-Slice 5c (small rubble stays whole on landing) is built and committed in two parts: EditMode 633 of 633 and PlayMode 11 of 11 passed. Next: the owner's Play check (does landing rubble look right, is 1 m³ too much or too little), then close 5c, then in a fresh session slice 5d (dissolve look for debris), nothing of it is built. 5d has open questions, see the Step 5 plan above the Revisit list.
+Slice 5c (small rubble stays whole on landing) is built and committed in two parts: EditMode 633 of 633 and PlayMode 11 of 11 passed. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 5d (dissolve look for debris), nothing of it is built. 5d has open questions, see the Step 5 plan above the Revisit list.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
