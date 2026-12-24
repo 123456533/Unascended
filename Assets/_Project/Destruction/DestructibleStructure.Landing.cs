@@ -8,19 +8,24 @@ namespace Unascended.Destruction
     public readonly struct LandingRecord
     {
         public readonly int Number, Chunk, Depth;
+
+        /// <summary>How many parts large cracks split the body into (slice 4d). 1: none.</summary>
+        public readonly int Parts;
+
         public readonly uint Seed;
         public readonly float Speed, Mass;
 
         /// <summary>The spot among the shapes in the chunk list, like <see cref="HitRecord.LocalPosition"/>.</summary>
         public readonly float3 Point;
 
-        public LandingRecord(int number, in Landing landing, float3 point, int depth, uint seed, float mass)
+        public LandingRecord(int number, in Landing landing, float3 point, int depth, int parts, uint seed, float mass)
         {
             Number = number;
             Chunk = landing.Chunk;
             Point = point;
             Speed = landing.Speed;
             Depth = depth;
+            Parts = parts;
             Seed = seed;
             Mass = mass;
         }
@@ -30,6 +35,7 @@ namespace Unascended.Destruction
     /// The part about landing damage (Step 4 slice 4c). When a fallen body touches something with more energy than its
     /// material takes (<see cref="LandingDamage"/>), it breaks at that spot like from a hit. Only the falling body
     /// breaks: the standing structure is never damaged by what lands on it (docs/decisions.md, Revisit list).
+    /// A big body also splits along a few large cracks (slice 4d, <see cref="LiveChunks.SplitWide"/>).
     ///
     /// Touches are noted during the physics step and carried out in Update, the hardest first, within the same time
     /// per frame as other breaking. The spot is kept among the shapes, so waiting a few frames does not move it.
@@ -44,7 +50,7 @@ namespace Unascended.Destruction
 
         private readonly List<LandingRecord> landings = new List<LandingRecord>();
         private bool anyLanding;       // some sensor has one waiting
-        private bool breakingLanding;  // the break going on now comes from a landing
+        private int landingParts;      // while a landing breaks something: parts for the large cracks, 1 for none. Else 0
 
         /// <summary>Every break by landing so far, in order.</summary>
         public IReadOnlyList<LandingRecord> Landings => landings;
@@ -138,20 +144,22 @@ namespace Unascended.Destruction
 
             float mass = body.Rb.mass;
             int depth = LandingDamage.DepthFor(landing.Energy, mass / material.Density, material.Strength, fracture);
+            int parts = LandingDamage.PartsFor(landing.Energy, mass / material.Density, material.Strength, fracture);
             uint seed = HitSeed.For(LandingSeed, landings.Count);
             var point = (float3)SpreadFracture.ClosestPoint(Fallen.Shapes, index, (float3)landing.Point);
             // The power tier that breaks this material this deep.
-            breakingLanding = true;
+            landingParts = parts;
             try
             {
                 if (!TryBreak(landing.Chunk, point, material.HardnessTier + depth - 1, seed, out _)) return true;
             }
             finally
             {
-                breakingLanding = false;
+                landingParts = 0;
             }
             lastBreak.LandingDepth = depth;
-            landings.Add(new LandingRecord(landings.Count, landing, point, depth, seed, mass));
+            lastBreak.LargeParts = parts;
+            landings.Add(new LandingRecord(landings.Count, landing, point, depth, parts, seed, mass));
             return true;
         }
     }

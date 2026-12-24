@@ -26,6 +26,9 @@ namespace Unascended.Destruction
         /// <summary>When it broke by landing: how strongly, from 1. 0 for a hit.</summary>
         public int LandingDepth;
 
+        /// <summary>How many parts large cracks split the body into (slice 4d). 0 or 1: none.</summary>
+        public int LargeParts;
+
         /// <summary>Time for the whole break so far: cutting, meshes, colliders and scene objects.</summary>
         public double Milliseconds;
 
@@ -71,6 +74,7 @@ namespace Unascended.Destruction
         private readonly List<int> waiting = new List<int>();   // broken chunks that still have their old object
         private NativeList<int> brokenIds;
         private NativeList<int> pieceIds;   // working space
+        private NativeList<int> splitIds;   // working space
 
         // One thing that fell: chunks that hold on to each other, or one loose piece.
         private sealed class FallenBody
@@ -152,6 +156,7 @@ namespace Unascended.Destruction
             Fallen = LiveChunks.ForFallen();
             brokenIds = new NativeList<int>(32, Allocator.Persistent);
             pieceIds = new NativeList<int>(32, Allocator.Persistent);
+            splitIds = new NativeList<int>(64, Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
             this.material = material;
@@ -183,6 +188,7 @@ namespace Unascended.Destruction
             Fallen = null;
             if (brokenIds.IsCreated) brokenIds.Dispose();
             if (pieceIds.IsCreated) pieceIds.Dispose();
+            if (splitIds.IsCreated) splitIds.Dispose();
             holds?.Dispose();
             holds = null;
             fallenHolds?.Dispose();
@@ -345,10 +351,16 @@ namespace Unascended.Destruction
             EnsureObject(chunkId);
             int count = list.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
                 budgets.SmallestToBreak, seed, brokenIds);
+            int brokenCount = brokenIds.Length;
+            AddWaiting(brokenIds, chunkId);
+            if (body != null && landingParts > 1)
+            {
+                // The large cracks also go through pieces that this break just made.
+                count += list.SplitWide(body.Number, landingParts, fracture.GrazeDepth, budgets.SmallestToBreak, seed, splitIds);
+                brokenCount += splitIds.Length;
+                AddWaiting(splitIds, chunkId);
+            }
             if (count == 0) return false;
-            // One without an object comes from a chunk that is still waiting, and is covered by that one's turn.
-            for (int i = 0; i < brokenIds.Length; i++)
-                if (brokenIds[i] != chunkId && objects.ContainsKey(brokenIds[i])) waiting.Add(brokenIds[i]);
             int largest = 0, fell = 0, bodiesNow = 0;
             if (body != null) bodiesNow = Split(body);
             else
@@ -361,13 +373,23 @@ namespace Unascended.Destruction
             Physics.SyncTransforms();
             lastBreak = new BreakResult
             {
-                PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
+                PieceCount = count, BrokenCount = brokenCount, ChunksNow = Live.Count,
                 FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
             };
             AddWork(start);
 
             result = lastBreak;
             return true;
+        }
+
+        /// <summary>
+        /// Notes broken chunks to be swapped for their pieces, except the one that was hit, which goes right away. One
+        /// without an object comes from a chunk that is still waiting, and is covered by that one's turn.
+        /// </summary>
+        private void AddWaiting(NativeList<int> ids, int hitId)
+        {
+            for (int i = 0; i < ids.Length; i++)
+                if (ids[i] != hitId && objects.ContainsKey(ids[i])) waiting.Add(ids[i]);
         }
 
         /// <summary>The latest break. Its times grow until every piece has its object.</summary>
@@ -606,7 +628,7 @@ namespace Unascended.Destruction
 
             StopLandings(body);
             // Pieces of a loose piece that lies about already have nothing to slide out of. Nor has what breaks by landing.
-            bool slip = !breakingLanding &&
+            bool slip = landingParts == 0 &&
                 (!body.Loose || (body.Rb == null ? body.Slippery : body.Rb.GetComponent<Collider>().sharedMaterial != null));
             FallenBody source = body.Rb != null ? body : body.Source;
             body.Chunks.Clear();

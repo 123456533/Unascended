@@ -167,7 +167,7 @@ namespace Unascended.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheTopBreaksWhereItLandsAndThenComesToRest()
+        public IEnumerator TheTopSplitsWhereItLandsAndThenComesToRest()
         {
             var cut = new BaseCut(Resources.FindObjectsOfTypeAll<BaselineCasterData>().First());
             cut.Start(tower);
@@ -186,18 +186,27 @@ namespace Unascended.Tests
             double volume = FallenVolume();
             float3[] standing = Standing();
             int bodies = tower.Bodies.Count, late = 0;
+            double work = 0.0;
             for (float t = 0f; t < 14f; t += Time.deltaTime)
             {
                 worst = math.max(worst, Time.unscaledDeltaTime);
+                if (tower.LastBreak.LargeParts > 1) work = math.max(work, tower.LastBreak.LongestFrame);
                 if (t < 11f) late = tower.Landings.Count;
                 yield return null;
             }
             LandingRecord[] ofTop = tower.Landings.Where(l => l.Mass > 0.3f * whole).ToArray();
             Debug.Log($"Top {whole / 1000f:0} t, now {top.mass / 1000f:0} t at height {top.worldCenterOfMass.y:0.0} m. Landings: {tower.Landings.Count}, of the top {ofTop.Length}: " +
-                      string.Join(", ", ofTop.Select(l => $"{l.Speed:0.0} m/s depth {l.Depth}")) +
+                      $"split: {string.Join(", ", tower.Landings.Where(l => l.Parts > 1).Select(l => $"{l.Mass / 1000f:0} t at {l.Speed:0.0} m/s in {l.Parts}"))}. " +
+                      $"Heaviest now: {string.Join(", ", tower.Bodies.OrderByDescending(b => b.mass).Take(8).Select(b => (b.mass / 1000f).ToString("0")))} t. Most break work in a frame {work:0} ms" +
                       $". Per depth: {string.Join(" ", Enumerable.Range(1, 4).Select(d => tower.Landings.Count(l => l.Depth == d)))}. " +
                       $"Bodies {bodies} to {tower.Bodies.Count}. Longest frame {worst * 1000f:0} ms");
             Assert.Greater(ofTop.Length, 0, "The top broke");
+            Assert.Greater(ofTop[0].Parts, 1, "Into large parts");
+            Assert.Less(tower.Bodies.Max(b => b.mass), 0.9f * whole);
+            Assert.GreaterOrEqual(tower.Bodies.Count(b => b.mass > 20000f), 2, "Large parts, not only rubble");
+            // Every fallen chunk has its object on some body, and every body its own weight.
+            Assert.AreEqual(tower.Fallen.Count, tower.Bodies.Sum(b => ChunksIn(b).Length));
+            Assert.AreEqual(FallenVolume() * 2500.0, tower.Bodies.Sum(b => (double)b.mass), 100.0);
             Assert.Less(tower.Landings.Count - late, 5, "No endless chain");
             Assert.LessOrEqual(FallenVolume(), volume * 1.00001, "No stone out of nothing");
             CollectionAssert.AreEqual(standing, Standing(), "What stands is not damaged by what lands on it");

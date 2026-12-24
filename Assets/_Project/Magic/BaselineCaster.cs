@@ -317,7 +317,8 @@ namespace Unascended.Magic
         {
             if (b.BodiesNow > 0)
                 return string.Format(CultureInfo.InvariantCulture,
-                    (b.LandingDepth > 0 ? "Last landing (depth " + b.LandingDepth.ToString(CultureInfo.InvariantCulture) + ")" : "Last break") +
+                    (b.LandingDepth > 0 ? "Last landing (depth " + b.LandingDepth.ToString(CultureInfo.InvariantCulture) +
+                        (b.LargeParts > 1 ? ", split in " + b.LargeParts.ToString(CultureInfo.InvariantCulture) : "") + ")" : "Last break") +
                     ": {0} pieces from {1} chunk{2}   (now {3} bod{4})\n   {5:0.0} ms over {6} frame{7}, longest {8:0.0} ms",
                     b.PieceCount, b.BrokenCount, b.BrokenCount == 1 ? "" : "s", b.BodiesNow, b.BodiesNow == 1 ? "y" : "ies",
                     b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame);
