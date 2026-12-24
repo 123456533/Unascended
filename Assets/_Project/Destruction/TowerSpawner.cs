@@ -111,8 +111,7 @@ namespace Unascended.Destruction
             int strongest = tower.Material.HardnessTier + fracture.DepthCount - 1;
             int slab = SlabCount / 2;
             float3 spot = Structure.ObjectFor(slab).transform.localPosition;
-            float3 inward = -math.normalize(new float3(spot.x, 0f, spot.z));
-            if (!Structure.TryBreak(slab, spot, inward, strongest, 1u, out _)) return;   // indestructible: nothing to practise
+            if (!Structure.TryBreak(slab, spot, strongest, 1u, out _)) return;   // indestructible: nothing to practise
             Structure.FinishBuilding();
             // The small pieces fell, so the second hit goes to a leftover beside the hole.
             LiveChunks live = Structure.Live;
@@ -120,7 +119,7 @@ namespace Unascended.Destruction
             {
                 if (live[i].Level == ChunkLevel.Slab) continue;
                 spot = Structure.ObjectFor(live[i].Id).transform.localPosition;
-                if (Structure.TryBreak(live[i].Id, spot, inward, strongest, 2u, out _)) break;
+                if (Structure.TryBreak(live[i].Id, spot, strongest, 2u, out _)) break;
             }
             Structure.FinishBuilding();
             Spawn();

@@ -60,13 +60,27 @@ namespace Unascended.Magic
         [Min(0.01f)]
         [SerializeField] private float lifetimeSeconds = 3f;
 
+        [Tooltip("Weight of the ice in kilograms per cubic metre. With the size and speed it decides how hard a hit shoves loose pieces.")]
+        [Min(0.001f)]
+        [SerializeField] private float density = 917f;
+
         public int Sides => sides;
+        public float Density => density;
         public float BaseWidthPerLength => baseWidthPerLength;
         public float SpawnDistance => spawnDistance;
         public float FlightSpeed => flightSpeed;
         public float LifetimeSeconds => lifetimeSeconds;
 
         public float LengthForPower(float power) => Blend(lengthAtMinPower, lengthAtMaxPower, power);
+
+        /// <summary>Weight in kilograms of an icicle of this power: the volume of its pointed shape times the density.</summary>
+        public float MassForPower(float power)
+        {
+            float length = LengthForPower(power), radius = length * baseWidthPerLength * 0.5f;
+            float backEnd = 0.5f * sides * radius * radius * Mathf.Sin(2f * Mathf.PI / sides);
+            return backEnd * length / 3f * density;
+        }
+
         public float FluxCostForPower(float power) => Blend(fluxCostAtMinPower, fluxCostAtMaxPower, power);
         public float CastTimeForPower(float power) => Blend(castTimeAtMinPower, castTimeAtMaxPower, power);
 

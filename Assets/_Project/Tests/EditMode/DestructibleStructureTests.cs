@@ -188,7 +188,7 @@ namespace Unascended.Tests
                 int index = live.IndexOf(s);
                 if (index < 0) continue;   // broken by a hit beside it, or fallen
                 float3 hit = live.Shapes.Corners[live.Shapes.Pieces[index].CornerStart];
-                Assert.IsTrue(tower.TryBreak(s, hit, new float3(-1f, 0f, 0f), tier, HitSeed.For(12345u, s), out _));
+                Assert.IsTrue(tower.TryBreak(s, hit, tier, HitSeed.For(12345u, s), out _));
                 for (int i = 0; i < live.Fallen.Length; i++)
                 {
                     live.FallenShapes.CopyTo(i, ref shape);

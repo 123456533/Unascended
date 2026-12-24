@@ -28,7 +28,5 @@ MonoBehaviour:
   pieceDrawnScale: 0.98
   grazeDepth: 0.05
   buildMillisecondsPerFrame: 8
-  loosePushSpeed: 2
-  collapseLeastVolume: 20
-  collapseKickSpeed: 12
-  collapseKickDepth: 5
+  looseFriction: 0.05
+  blockedWithin: 1

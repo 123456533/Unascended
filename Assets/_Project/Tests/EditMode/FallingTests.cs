@@ -64,25 +64,29 @@ namespace Unascended.Tests
             EditorUtility.ClearDirty(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/DynamicsManager.asset")[0]);
         }
 
-        private BreakResult Hit(Vector3 from, Vector3 direction, int tier)
+        private static readonly IcicleSpellData Icicle = Load<IcicleSpellData>("Spells/Icicle");
+
+        /// <summary>A hit with the force of an icicle of this power. Without power it breaks but shoves nothing.</summary>
+        private BreakResult Hit(Vector3 from, Vector3 direction, int tier, float power = -1f)
         {
             Transform t = host.transform;
             direction = t.TransformDirection(direction);
             Assert.IsTrue(tower.RaycastStanding(t.TransformPoint(from), direction, 100f, out RaycastHit hit));
             Assert.IsTrue(DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), 1f, tier, hit.point,
-                direction, out _, out BreakResult result));
+                direction, out _, out BreakResult result, power < 0f ? 0f : Icicle.MassForPower(power), Icicle.FlightSpeed));
             return result;
         }
 
         private static ImpactTarget[] ChunksIn(Rigidbody body) => body.GetComponentsInChildren<ImpactTarget>();
 
         [Test]
-        public void WhatFallsBecomesBodiesWithTheRightWeightAndPush()
+        public void WhatFallsBecomesBodiesWithTheRightWeightAndShove()
         {
             // Turned, so a push in the wrong coordinates shows.
             host.transform.SetPositionAndRotation(new Vector3(5f, 1f, -3f), Quaternion.Euler(0f, 30f, 0f));
             Physics.SyncTransforms();
-            BreakResult result = Hit(Front, Vector3.left, 4);
+            BreakResult result = Hit(Front, Vector3.left, 4, 1f);
+            Vector3 hitPoint = host.transform.TransformPoint(new Vector3(3f, Front.y, Front.z));
             Assert.AreEqual(0, tower.Bodies.Count, "Not before every piece has its object");
             var volume = new Dictionary<int, double>();
             var loose = new HashSet<int>();
@@ -98,6 +102,8 @@ namespace Unascended.Tests
             Assert.AreEqual(0, tower.Live.Fallen.Length);
             Vector3 shot = host.transform.TransformDirection(Vector3.left);
             int seen = 0;
+            double momentum = 0.0;
+            var speeds = new List<(float distance, float speed)>();
             foreach (Rigidbody body in tower.Bodies)
             {
                 ImpactTarget[] chunks = ChunksIn(body);
@@ -105,17 +111,53 @@ namespace Unascended.Tests
                 double kilograms = chunks.Sum(c => volume[c.SlabId]) * 2500.0;
                 Assert.AreEqual(kilograms, body.mass, kilograms * 1e-4 + 1e-6, body.name);
                 bool isLoose = loose.Contains(chunks[0].SlabId);
-                Assert.Less(body.mass, 20f * 2500f, "One hit makes no big group, so nothing is kicked");
-                Assert.Less(Vector3.Distance(isLoose ? 2f * shot : Vector3.zero, body.linearVelocity), 1e-4f, body.name);
+                float along = Vector3.Dot(body.linearVelocity, shot), away = Vector3.Distance(body.worldCenterOfMass, hitPoint);
+                Assert.Less(Vector3.Distance(along * shot, body.linearVelocity), 1e-3f, "Straight along the shot or straight back");
+                if (isLoose && away < 2.49f) speeds.Add((away, math.abs(along)));
+                if (!isLoose || away > 2.51f) Assert.AreEqual(0f, along, 1e-4f, "Only loose pieces within reach");
+                Assert.AreEqual(isLoose ? 0.05f : 0.6f, body.GetComponentInChildren<Collider>().sharedMaterial != null
+                    ? body.GetComponentInChildren<Collider>().sharedMaterial.dynamicFriction : 0.6f, 1e-6f);
+                momentum += body.mass * math.abs(along);
                 Assert.IsFalse(body.isKinematic);
                 Assert.IsTrue(body.useGravity);
             }
+            speeds.Sort();
+            TestContext.WriteLine($"Icicle {Icicle.MassForPower(1f):0} kg: {speeds.Count} pieces, {speeds[0].speed:0.0} m/s nearest, {speeds.Last().speed:0.0} m/s furthest");
+            for (int i = 1; i < speeds.Count; i++) Assert.LessOrEqual(speeds[i].speed, speeds[i - 1].speed + 1e-3f, "Nearer is faster");
+            Assert.LessOrEqual(speeds[0].speed, 40.001f, "Not faster than the icicle");
+            double icicle = Icicle.MassForPower(1f) * 40.0;
+            Assert.AreEqual(icicle, momentum, icicle * 0.01, "The pieces share the icicle's momentum, no more and no less");
             Assert.AreEqual(result.FallenCount, seen);
             Assert.AreEqual(0, spawner.TowerRoot.GetComponentsInChildren<Rigidbody>().Length, "What stands does not move");
         }
 
         [Test]
-        public void HitsOnFallenPiecesAreRecordedButDoNothing()
+        public void AShoveGoesBackWhenSomethingSolidIsBehind()
+        {
+            Hit(Front, Vector3.left, 4);
+            tower.FinishBuilding();
+            Rigidbody piece = tower.Bodies.First(b => ChunksIn(b).Length == 1 && b.GetComponent<Collider>().sharedMaterial != null);
+            void Shove(Vector3 direction) => DestructibleStructure.ApplyHit(log, ChunksIn(piece)[0], 0f, 1, piece.worldCenterOfMass,
+                direction, out _, out _, Icicle.MassForPower(0.2f), Icicle.FlightSpeed);
+
+            // Just above the floor, far from everything else.
+            piece.position = piece.transform.position = new Vector3(15f, 0.5f, 15f);
+            Physics.SyncTransforms();
+            Shove(Vector3.down);
+            Assert.Greater(piece.linearVelocity.y, 0.01f, "The floor is behind it, so it goes back up");
+            Assert.AreEqual(0f, piece.linearVelocity.x, 1e-4f);
+            piece.linearVelocity = Vector3.zero;
+            Shove(Vector3.right);
+            Assert.Greater(piece.linearVelocity.x, 0.01f, "Nothing behind it");
+            piece.linearVelocity = Vector3.zero;
+            piece.position = piece.transform.position = new Vector3(15f, 5f, 15f);
+            Physics.SyncTransforms();
+            Shove(Vector3.down);
+            Assert.Less(piece.linearVelocity.y, -0.01f, "The floor is too far away to stop it");
+        }
+
+        [Test]
+        public void HitsOnFallenPiecesAreRecordedAndBreakNothing()
         {
             Hit(Front, Vector3.left, 4);
             tower.FinishBuilding();
@@ -152,7 +194,7 @@ namespace Unascended.Tests
                 {
                     shots++;
                     DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), BaseCut.Power, 4, hit.point,
-                        direction, out _, out BreakResult result);
+                        direction, out _, out BreakResult result, Icicle.MassForPower(BaseCut.Power), Icicle.FlightSpeed);
                     cut.Report(result);
                 }
                 tower.ContinueBuilding(Time.frameCount + frame);
@@ -193,7 +235,7 @@ namespace Unascended.Tests
                 seconds += Step;
             }
             TestContext.WriteLine($"Save {save}: dropped 1 m after {seconds:0.0} s");
-            Assert.Less(seconds, 6f, "Jammed");   // measured: 0.5 to 2.9 s
+            Assert.Less(seconds, 6f, "Jammed");
             Assert.AreEqual(chunks, ChunksIn(top).Length, "Still one piece");
         }
     }

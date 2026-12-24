@@ -195,12 +195,12 @@ namespace Unascended.Magic
             if (changed) RefreshReadout();
         }
 
-        /// <summary>Marks, records and applies one hit. Returns true if it was recorded.</summary>
+        /// <summary>Marks, records and applies one hit, with the weight and speed of an icicle of this power. Returns true if it was recorded.</summary>
         private bool ApplyHit(ImpactTarget target, float power, Vector3 point, Vector3 direction, out BreakResult broke)
         {
             markers.Show(point);
             bool recorded = DestructibleStructure.ApplyHit(hits, target, power, tiers.TierForPower(power), point, direction,
-                out _, out broke);
+                out _, out broke, spell.MassForPower(power), spell.FlightSpeed);
             if (broke.PieceCount > 0) lastBroken = target.Structure.GetComponent<DestructibleStructure>();
             return recorded;
         }

@@ -35,10 +35,11 @@ namespace Unascended.Destruction
     /// again by the same rules until they are too small.
     ///
     /// After a break, everything the floor no longer holds up falls (Step 4 slice 4a2): each connected group as one
-    /// rigid body, each small loose piece on its own with a push in the direction of the shot. It leaves the chunk list at
-    /// the hit. A big group kicks the loose pieces under it outward, or it would jam on them.
+    /// rigid body, each small loose piece on its own. It leaves the chunk list at the hit. Loose pieces are slippery, or
+    /// they would stay wedged and big groups would jam on them. A hit also shoves the loose pieces around it, with the
+    /// momentum (weight times speed) of the projectile.
     /// The bodies are let go only when every piece has its object: before that, new pieces would overlap
-    /// old objects and be thrown apart. Landing breaks nothing yet, and hits on fallen chunks are recorded but do nothing.
+    /// old objects and be thrown apart. Landing breaks nothing yet, and hits on fallen chunks only shove them.
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
@@ -64,7 +65,14 @@ namespace Unascended.Destruction
         {
             public int Start, Count;
             public bool Loose;     // one small piece knocked loose by a hit
-            public Vector3 Push;   // in the structure's own coordinates, metres per second
+        }
+
+        // The shove of one hit, in world coordinates. Waits until the pieces it knocked loose have bodies.
+        private struct Blow
+        {
+            public Vector3 Point, Direction;
+            public float Mass, Speed, Reach;
+            public Rigidbody Hit;   // the falling or fallen body that was hit, or null
         }
 
         private Attachments holds;
@@ -74,7 +82,9 @@ namespace Unascended.Destruction
         private readonly List<FallingGroup> falling = new List<FallingGroup>();
         private readonly List<Rigidbody> bodies = new List<Rigidbody>();
         private readonly List<Rigidbody> looseBodies = new List<Rigidbody>();
-        private readonly List<Rigidbody> bigBodies = new List<Rigidbody>();   // working space
+        private readonly List<Blow> blows = new List<Blow>();
+        private readonly List<Rigidbody> shoved = new List<Rigidbody>();   // working space
+        private PhysicsMaterial slippery;
         private Transform fallenRoot;
         private int workFrame = -1;
         private double workMilliseconds;   // spent in frame workFrame
@@ -104,6 +114,12 @@ namespace Unascended.Destruction
             fallIds = new NativeList<int>(256, Allocator.Persistent);
             fallGroups = new NativeList<int2>(64, Allocator.Persistent);
             if (material != null) holds = new Attachments(material.LeastHoldingArea);
+            if (fracture != null)
+                slippery = new PhysicsMaterial("Loose pieces")
+                {
+                    staticFriction = fracture.LooseFriction, dynamicFriction = fracture.LooseFriction,
+                    frictionCombine = PhysicsMaterialCombine.Minimum,   // slippery against everything
+                };
         }
 
         private void OnDestroy() => Release();
@@ -123,6 +139,9 @@ namespace Unascended.Destruction
             falling.Clear();
             bodies.Clear();
             looseBodies.Clear();
+            blows.Clear();
+            DestroySafely(slippery);
+            slippery = null;
             if (fallenRoot != null)
             {
                 fallenRoot.gameObject.SetActive(false);   // Destroy waits until the end of the frame
@@ -153,17 +172,23 @@ namespace Unascended.Destruction
         public GameObject ObjectFor(int chunkId) => objects.TryGetValue(chunkId, out GameObject go) ? go : null;
 
         /// <summary>
-        /// Records a hit and breaks the chunk that was hit. Returns true if it was recorded: floor hits
-        /// and unlabelled objects are not, and break nothing.
+        /// Records a hit, breaks the chunk that was hit and shoves loose pieces around it. Returns true if it was
+        /// recorded: floor hits and unlabelled objects are not, and do nothing.
         /// </summary>
+        /// <param name="mass">Weight of the projectile in kilograms, for the shove. 0: no shove.</param>
+        /// <param name="speed">Its speed in metres per second.</param>
         public static bool ApplyHit(HitLog log, ImpactTarget target, float power, int tier, Vector3 worldPoint,
-            Vector3 worldDirection, out HitRecord record, out BreakResult result)
+            Vector3 worldDirection, out HitRecord record, out BreakResult result, float mass = 0f, float speed = 0f)
         {
             result = default;
             target = CurrentTarget(target, worldPoint);
             if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record)) return false;
             if (target.Structure.TryGetComponent(out DestructibleStructure structure))
-                structure.TryBreak(record.SlabId, record.LocalPosition, record.LocalDirection, record.Tier, record.Seed, out result);
+            {
+                Rigidbody body = target.GetComponentInParent<Rigidbody>();
+                structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result);
+                structure.Shove(worldPoint, worldDirection.normalized, tier, mass, speed, body);
+            }
             return true;
         }
 
@@ -206,11 +231,11 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Breaks a chunk and others within reach (hit and direction in the structure's own coordinates), and lets
+        /// Breaks a chunk and others within reach (hit in the structure's own coordinates), and lets
         /// everything fall that has lost its support. Returns false, changing nothing, for missing and fallen chunks,
         /// hits too weak for the material, and when everything in reach is too small to break.
         /// </summary>
-        public bool TryBreak(int chunkId, float3 hit, float3 direction, int powerTier, uint seed, out BreakResult result)
+        public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
         {
             result = default;
             if (material == null || fracture == null || budgets == null) return false;
@@ -226,7 +251,7 @@ namespace Unascended.Destruction
             // One without an object comes from a chunk that is still waiting, and is covered by that one's turn.
             for (int i = 0; i < brokenIds.Length; i++)
                 if (brokenIds[i] != chunkId && objects.ContainsKey(brokenIds[i])) waiting.Add(brokenIds[i]);
-            int largest = TakeOutWhatFalls(direction);
+            int largest = TakeOutWhatFalls();
             // The chunk that was hit goes first and right away, so a hit shows at once.
             if (Live.WasBroken(chunkId)) SwapForPieces(chunkId);
             Physics.SyncTransforms();
@@ -248,7 +273,7 @@ namespace Unascended.Destruction
         public int WaitingCount => waiting.Count;
 
         /// <summary>True while a break still has objects to make or bodies to let go.</summary>
-        public bool IsBuilding => waiting.Count > 0 || falling.Count > 0;
+        public bool IsBuilding => waiting.Count > 0 || falling.Count > 0 || blows.Count > 0;
 
         private void Update() => ContinueBuilding(Time.frameCount);
 
@@ -296,7 +321,7 @@ namespace Unascended.Destruction
         /// Takes everything out of the chunk list that the floor no longer holds up, and notes it for <see cref="LetGo"/>.
         /// Returns the number of chunks in the biggest group.
         /// </summary>
-        private int TakeOutWhatFalls(float3 direction)
+        private int TakeOutWhatFalls()
         {
             using var timing = BreakMarkers.Fall.Auto();
             holds.Update(Live);
@@ -307,7 +332,7 @@ namespace Unascended.Destruction
                 bool loose = Live[Live.IndexOf(fallIds[g.x])].Loose;   // a loose piece is always a group of its own
                 falling.Add(new FallingGroup
                 {
-                    Start = fallingIds.Count, Count = g.y, Loose = loose, Push = loose ? direction * fracture.LoosePushSpeed : float3.zero,
+                    Start = fallingIds.Count, Count = g.y, Loose = loose,
                 });
                 for (int i = 0; i < g.y; i++) fallingIds.Add(fallIds[g.x + i]);
                 largest = math.max(largest, g.y);
@@ -354,46 +379,82 @@ namespace Unascended.Destruction
                 var body = go.AddComponent<Rigidbody>();
                 body.mass = (float)(volume * material.Density);
                 body.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
-                body.linearVelocity = transform.TransformDirection(group.Push);
                 bodies.Add(body);
-                if (group.Loose) looseBodies.Add(body);
-                if (volume >= fracture.CollapseLeastVolume) bigBodies.Add(body);
-            }
-            if (bigBodies.Count > 0)
-            {
-                Physics.SyncTransforms();
-                foreach (Rigidbody big in bigBodies) KickRubbleFromUnder(big);
-                bigBodies.Clear();
+                if (!group.Loose) continue;
+                looseBodies.Add(body);
+                go.GetComponent<Collider>().sharedMaterial = slippery;
             }
             falling.Clear();
             fallingIds.Clear();
             Live.ForgetFallen();
+            ApplyBlows();
+        }
+
+        private void Shove(Vector3 point, Vector3 direction, int tier, float mass, float speed, Rigidbody hit)
+        {
+            if (!(mass > 0f) || !(speed > 0f) || fracture == null) return;
+            bool wait = IsBuilding;
+            blows.Add(new Blow
+            {
+                Point = point, Direction = direction, Mass = mass, Speed = speed, Hit = hit,
+                Reach = fracture.AmountsFor(math.max(1, tier)).reach,
+            });
+            if (!wait) ApplyBlows();
         }
 
         /// <summary>
-        /// Sends the small loose pieces under a big falling group outward, away from its middle. Without this the group
-        /// sits on them for seconds, or for good (measured, docs/decisions.md).
+        /// Shares the momentum of each hit among the loose pieces within its reach, the nearest the fastest, but none faster
+        /// than the projectile. A piece with something solid close behind it is thrown back toward the shooter instead (owner
+        /// decision 2026-12-24). A bigger falling group is shoved only when it was hit itself.
         /// </summary>
-        private void KickRubbleFromUnder(Rigidbody big)
+        private void ApplyBlows()
         {
-            bool any = false;
-            Bounds box = default;
-            foreach (Collider part in big.GetComponentsInChildren<Collider>())
+            if (blows.Count == 0) return;
+            Physics.SyncTransforms();
+            foreach (Blow blow in blows)
             {
-                if (any) box.Encapsulate(part.bounds);
-                else box = part.bounds;
-                any = true;
+                shoved.Clear();
+                float sum = 0f;
+                foreach (Rigidbody piece in looseBodies)
+                {
+                    float distance = Vector3.Distance(piece.worldCenterOfMass, blow.Point);
+                    if (distance > blow.Reach && piece != blow.Hit) continue;
+                    shoved.Add(piece);
+                    sum += piece.mass * Share(distance);
+                }
+                if (blow.Hit != null && !shoved.Contains(blow.Hit))
+                {
+                    shoved.Add(blow.Hit);
+                    sum += blow.Hit.mass * Share(Vector3.Distance(blow.Hit.worldCenterOfMass, blow.Point));
+                }
+                foreach (Rigidbody piece in shoved)
+                {
+                    float share = Share(Vector3.Distance(piece.worldCenterOfMass, blow.Point));
+                    float speed = math.min(blow.Speed, blow.Mass * blow.Speed * share / sum);
+                    bool back = IsBlocked(piece, blow.Direction);
+                    piece.linearVelocity += (back ? -speed : speed) * blow.Direction;
+                }
             }
-            Vector3 middle = big.worldCenterOfMass;
-            foreach (Rigidbody piece in looseBodies)
-            {
-                Vector3 at = piece.worldCenterOfMass, outward = at - middle;
-                if (outward.y > 0f || at.y < box.min.y - fracture.CollapseKickDepth) continue;
-                if (at.x < box.min.x || at.x > box.max.x || at.z < box.min.z || at.z > box.max.z) continue;
-                outward.y = 0f;
-                piece.linearVelocity = outward.normalized * fracture.CollapseKickSpeed;
-            }
+            blows.Clear();
         }
+
+        /// <summary>How much of a hit's speed a piece gets: 1 at the hit, a quarter 1 m away.</summary>
+        private static float Share(float distance) => 1f / ((1f + distance) * (1f + distance));
+
+        /// <summary>True when standing wall, the floor or a bigger group is close behind a piece. Other loose pieces give way.</summary>
+        private bool IsBlocked(Rigidbody piece, Vector3 direction)
+        {
+            int count = Physics.RaycastNonAlloc(piece.worldCenterOfMass, direction, behind, fracture.BlockedWithin,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Rigidbody other = behind[i].rigidbody;
+                if (other == null || other != piece && !looseBodies.Contains(other)) return true;
+            }
+            return false;
+        }
+
+        private static readonly RaycastHit[] behind = new RaycastHit[32];
 
         /// <summary>Makes sure a chunk that exists has its object now, by swapping the old one it comes from.</summary>
         private void EnsureObject(int chunkId)

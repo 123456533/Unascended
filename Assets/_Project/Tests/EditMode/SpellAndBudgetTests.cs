@@ -43,6 +43,14 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void WeightIsThePointedShapeTimesTheDensity()
+        {
+            // 10 m long, 6 sides, 1.25 m corner to corner: back end 1.0149 m2, volume 3.383 m3.
+            Assert.AreEqual(3102f, Load<IcicleSpellData>(IciclePath).MassForPower(1f), 2f);
+            Assert.AreEqual(0.0248f, Load<IcicleSpellData>(IciclePath).MassForPower(0f), 0.0001f);
+        }
+
+        [Test]
         public void HigherPowerCastsMoreSlowly()
         {
             var icicle = Load<IcicleSpellData>(IciclePath);

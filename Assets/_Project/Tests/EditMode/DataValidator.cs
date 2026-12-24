@@ -141,12 +141,10 @@ namespace Unascended.Tests
                         problems.Add($"{label}: graze depth is {fracture.GrazeDepth}, it must be at least 0 and below the depth 1 reach.");
                     if (!(fracture.BuildMillisecondsPerFrame > 0f) || float.IsInfinity(fracture.BuildMillisecondsPerFrame))
                         problems.Add($"{label}: build time per frame is {fracture.BuildMillisecondsPerFrame}, it must be above 0 and finite.");
-                    CheckAtLeast(fracture.LoosePushSpeed, "loose push speed", label, problems);
-                    CheckAbove(fracture.CollapseLeastVolume, 0f, "collapse least volume", label, problems);
-                    CheckAtLeast(fracture.CollapseKickSpeed, "collapse kick speed", label, problems);
-                    CheckAtLeast(fracture.CollapseKickDepth, "collapse kick depth", label, problems);
-                    if (float.IsInfinity(fracture.CollapseKickSpeed)) problems.Add($"{label}: collapse kick speed must be a finite number.");
-                    if (float.IsInfinity(fracture.LoosePushSpeed)) problems.Add($"{label}: loose push speed must be a finite number.");
+                    if (!(fracture.LooseFriction >= 0f && fracture.LooseFriction <= 1f))
+                        problems.Add($"{label}: loose friction is {fracture.LooseFriction}, it must be from 0 to 1.");
+                    CheckAtLeast(fracture.BlockedWithin, "blocked within", label, problems);
+                    if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");
                     break;
@@ -187,6 +185,8 @@ namespace Unascended.Tests
                     CheckAtLeast(icicle.SpawnDistance, "icicle spawn distance", label, problems);
                     CheckAbove(icicle.FlightSpeed, 0f, "icicle flight speed", label, problems);
                     CheckAbove(icicle.LifetimeSeconds, 0f, "icicle lifetime", label, problems);
+                    CheckAbove(icicle.Density, 0f, "icicle density", label, problems);
+                    if (float.IsInfinity(icicle.Density)) problems.Add($"{label}: icicle density must be a finite number.");
                     // A finite check too, because "above 0" lets infinity through.
                     if (float.IsInfinity(icicle.FlightSpeed) || float.IsInfinity(icicle.LifetimeSeconds) ||
                         float.IsInfinity(icicle.SpawnDistance) || float.IsInfinity(icicle.BaseWidthPerLength))
