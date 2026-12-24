@@ -276,6 +276,13 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 3 slice 3d2 closed (2026-12-23): the owner ran the Play check and reported that all things are good. First break times from Play mode: 11 pieces from 2 slabs in 2.3 ms, and 23 pieces from 4 slabs in 5.5 ms (tiers not stated; the counts fit tiers 1 and 2). No tier 4 time was given, so 3f must measure it.
 
+- Connected fall (owner decision 2026-12-23, not built): when part of a structure loses its support, each connected group of chunks falls together as a single rigid body, keeping its jagged shape. A group only breaks apart if impact energy (from landing or being hit) exceeds what the material can take; small drops don't shatter it. When Step 4 is planned, the attachment graph, the grouping and the impact breaking are designed around this rule.
+
+- Slice 3d3 approved by the owner (2026-12-23), before 3e and 3f: the outline of a break should not look square. Large leftovers get a "still part of the wall" mark and are drawn at full size, so no crack shows along the slab edges. If the measurement or the Play check shows too many straight stretches in the outline, stop and propose a fix instead of adding one.
+  - The mark only affects how a piece is drawn. It must not stop a piece from falling.
+  - Requirement for Step 4: leftovers must detach when they are unsupported (cutting the base of the tower must drop the top). The owner decides the Step 4 design when it is planned.
+  - Requirement for Step 6: the automatic save test must also compare the "still part of the wall" mark.
+
 ## Work stopped here (2026-12-23, Step 3 slice 3d2 closed)
 Slice 3d2 is done, committed and checked by the owner in Play mode: EditMode 461 of 461 passed. Next, in a fresh session: slice 3e (pieces break again; plan above).
 
