@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Unascended.Tests
 {
     /// <summary>
-    /// Checks what a hit does to the real tower's scene objects (Step 3 slices 3b to 3d2), without Play
+    /// Checks what a hit does to the real tower's scene objects (Step 3 slices 3b to 3d3), without Play
     /// mode: the slabs in reach are swapped for pieces with matching numbers and colliders, other slabs are
     /// left alone, the result is the same at any frame rate, and floor hits, hits on pieces and hits too weak for the material
     /// break nothing.
@@ -154,7 +154,7 @@ namespace Unascended.Tests
             TestContext.WriteLine($"Tier {tier}: {breaks} breaks, {milliseconds / breaks:0.00} ms each, " +
                                   $"{milliseconds / perPiece:0.000} ms per piece, slowest {slowest:0.00} ms for {slowestPieces} pieces");
             float worstCorner = 0f, worstFace = 0f;
-            int trimmed = 0;
+            int trimmed = 0, fullSize = 0;
             Assert.Greater(live.Count, 180 * 3);
             Assert.AreEqual(live.Count, spawner.TowerRoot.childCount);
 
@@ -192,9 +192,9 @@ namespace Unascended.Tests
                         if (atCorner > 3e-2f) Assert.Fail($"{go.name}: collider is {atCorner} m off at a corner");
                         pieceWorst = math.max(pieceWorst, atCorner);
                         worstCorner = math.max(worstCorner, atCorner);
-                        // Drawn 2% smaller around the object's position.
+                        // Small pieces are drawn 2% smaller around the object's position, leftovers at full size.
                         Vector3 centre = go.transform.localPosition;
-                        float wrong = Vector3.Distance((corner - centre) * Scale, vertices[faceCorner]);
+                        float wrong = Vector3.Distance((corner - centre) * (live[i].PartOfWall ? 1f : Scale), vertices[faceCorner]);
                         if (wrong > 1e-5f) Assert.Fail($"{go.name}: drawn corner is off by {wrong} m");
                     }
                     // A facet under half a millimetre wide is too small to aim at (measured: every missed ray was at
@@ -207,6 +207,7 @@ namespace Unascended.Tests
                     if (atFace > 1e-3f) Assert.Fail($"{go.name}: collider is {atFace} m off on a face");
                 }
                 if (pieceWorst > 1e-2f) trimmed++;
+                if (live[i].PartOfWall) fullSize++;
                 Assert.AreEqual(vertices.Length, faceCorner, go.name);
 
                 Material[] materials = go.GetComponent<MeshRenderer>().sharedMaterials;
@@ -217,6 +218,7 @@ namespace Unascended.Tests
             }
             TestContext.WriteLine($"{live.Count} pieces, worst corner {worstCorner * 1000f:0.0} mm, " +
                                   $"{trimmed} pieces over 10 mm, worst face {worstFace * 1000f:0.000} mm");
+            Assert.That(fullSize, Is.InRange(1, live.Count - 1), "Both sizes were checked");
             Assert.LessOrEqual(trimmed, 4, "Pieces with a corner trimmed by more than 1 cm");
         }
 

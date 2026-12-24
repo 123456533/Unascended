@@ -40,7 +40,7 @@ namespace Unascended.Destruction
             new FractureAmounts(2.5f, 30, 1),
         };
 
-        [Tooltip("Size pieces are drawn at, so cracks show. 0.98 is 2% smaller. Colliders keep the exact shape.")]
+        [Tooltip("Size small pieces are drawn at, so cracks show. 0.98 is 2% smaller. Large leftovers are drawn at full size. Colliders keep the exact shape.")]
         [Range(0.5f, 1f)]
         [SerializeField] private float pieceDrawnScale = 0.98f;
 

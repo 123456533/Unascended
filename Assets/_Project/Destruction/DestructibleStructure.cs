@@ -26,7 +26,7 @@ namespace Unascended.Destruction
     }
 
     /// <summary>
-    /// A structure that can be broken (Step 3 slices 3b to 3d2). Sits on the Tower object, keeps the list
+    /// A structure that can be broken (Step 3 slices 3b to 3d3). Sits on the Tower object, keeps the list
     /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit on a whole
     /// slab breaks it and every other whole slab within reach, and swaps their objects for one per piece.
     /// Pieces stay in place; falling is Step 4. Pieces do not break again yet.
@@ -37,8 +37,9 @@ namespace Unascended.Destruction
     /// shots hit the same spots and the result does not depend on the frame rate. A piece that crosses a seam
     /// gets its object with the first of its slabs, and may overlap the old object of another for a few frames.
     ///
-    /// Each piece is drawn slightly smaller so cracks show, but its collider has the exact shape, so
-    /// a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
+    /// Small pieces are drawn slightly smaller so cracks show. Large leftovers still look like part of the wall
+    /// and are drawn at full size, so the slab edges around them do not show. Every collider has the exact
+    /// shape, so a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
     /// </summary>
     public sealed class DestructibleStructure : MonoBehaviour
     {
@@ -244,7 +245,7 @@ namespace Unascended.Destruction
                     outside.Clear();
                     interior.Clear();
                     ConvexMesher.Append(Live.Shapes, i, vertices, normals, outside, interior);
-                    AddPieceObject(id, Centre(Live.Shapes, i), vertices, normals, outside, interior);
+                    AddPieceObject(id, Centre(Live.Shapes, i), Live[i].PartOfWall ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
                 }
             }
             finally
@@ -256,7 +257,7 @@ namespace Unascended.Destruction
             }
         }
 
-        private void AddPieceObject(int id, float3 centre, NativeList<float3> vertices,
+        private void AddPieceObject(int id, float3 centre, float drawnScale, NativeList<float3> vertices,
             NativeList<float3> normals, NativeList<int> outside, NativeList<int> interior)
         {
             string pieceName = $"Piece {id:000}";
@@ -270,8 +271,8 @@ namespace Unascended.Destruction
             exact.SetIndices(interior.AsArray(), MeshTopology.Triangles, 1);
             pieceMeshes.Add(exact);
 
-            // Drawn mesh: slightly smaller. One part per material, skipping an empty outside part.
-            for (int v = 0; v < vertices.Length; v++) vertices[v] *= fracture.PieceDrawnScale;
+            // Drawn mesh: slightly smaller, except leftovers. One part per material, skipping an empty outside part.
+            for (int v = 0; v < vertices.Length; v++) vertices[v] *= drawnScale;
             bool hasOutside = outside.Length > 0;
             var drawn = new Mesh { name = pieceName };
             drawn.SetVertices(vertices.AsArray());
