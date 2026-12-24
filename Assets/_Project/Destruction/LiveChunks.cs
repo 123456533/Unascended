@@ -30,6 +30,9 @@ namespace Unascended.Destruction
         /// True for a small piece knocked loose by a hit (Step 4). It holds on to nothing, not even the floor.
         /// </summary>
         public bool Loose;
+
+        /// <summary>Which fallen body the chunk is in (Step 4 slice 4b), or 0 while it is part of the structure.</summary>
+        public int Body;
     }
 
     /// <summary>
@@ -38,6 +41,11 @@ namespace Unascended.Destruction
     ///
     /// Chunk numbers count up and are never reused, so an old hit record can never mean a different
     /// chunk. New chunks go at the end, so the list is always in number order.
+    ///
+    /// What fell is kept in a second list of this kind (Step 4 slice 4b), so it breaks by the same rules. Its shapes stay
+    /// where they were before they fell, whatever their bodies do since; <see cref="LiveChunk.Body"/> says which
+    /// chunks are still together. Chunks taken over keep their numbers. Pieces made there count from
+    /// <see cref="FirstFallenId"/>, so breaking them never changes a number in the structure. That list is in order of arrival.
     /// Pure data, no scene objects. The owner must call Dispose.
     /// </summary>
     public sealed class LiveChunks : IDisposable
@@ -48,8 +56,16 @@ namespace Unascended.Destruction
         /// <summary>A face this close to the floor (metres) counts as standing on it.</summary>
         public const float FloorTolerance = 1e-4f;
 
+        /// <summary>First number for pieces made by breaking something that fell. No structure gets this many chunks.</summary>
+        public const int FirstFallenId = 1000000;
+
         private NativeList<LiveChunk> chunks;
         private ConvexPieces shapes;
+
+        // Only in a list that takes over chunks: when each number arrived (0, 1, 2...), and the same per place in the list.
+        // It only goes up along the list, so a chunk can be looked up fast although the numbers are mixed.
+        private NativeHashMap<int, int> arrivalOf;
+        private NativeList<int> arrivals;
         private ConvexPieces broken;   // working space for Break
         private ConvexShape shape;     // working space
 
@@ -77,6 +93,15 @@ namespace Unascended.Destruction
         // Chunks that came off and still wait for their physics body (slice 4a2), with their shapes.
         private NativeList<LiveChunk> fallen;
         private ConvexPieces fallenShapes;
+
+        /// <summary>A list for the chunks that fell off a structure. See <see cref="TakeFrom"/>.</summary>
+        public static LiveChunks ForFallen()
+        {
+            var list = new LiveChunks { NextId = FirstFallenId };
+            list.arrivalOf = new NativeHashMap<int, int>(256, Allocator.Persistent);
+            list.arrivals = new NativeList<int>(256, Allocator.Persistent);
+            return list;
+        }
 
         public LiveChunks()
         {
@@ -123,6 +148,8 @@ namespace Unascended.Destruction
             childIds.Dispose();
             fallen.Dispose();
             fallenShapes.Dispose();
+            if (arrivalOf.IsCreated) arrivalOf.Dispose();
+            if (arrivals.IsCreated) arrivals.Dispose();
         }
 
         public int Count => chunks.Length;
@@ -131,6 +158,12 @@ namespace Unascended.Destruction
         public int NextId { get; private set; }
 
         public LiveChunk this[int index] => chunks[index];
+
+        /// <summary>Goes up along the list and never changes for a chunk. Its number, or in a list of fallen chunks its arrival.</summary>
+        public int OrderOf(int index) => arrivals.IsCreated ? arrivals[index] : chunks[index].Id;
+
+        /// <summary>The <see cref="OrderOf"/> the next chunk will get.</summary>
+        public int NextOrder => arrivals.IsCreated ? arrivalOf.Count : NextId;
 
         /// <summary>The crack points of the latest hit: small pieces first, then leftovers. Read only.</summary>
         public NativeArray<double3> LastPoints => points.AsArray();
@@ -158,13 +191,15 @@ namespace Unascended.Destruction
         /// <summary>Place of a chunk in the list, or -1 if it no longer exists.</summary>
         public int IndexOf(int id)
         {
+            int order = id;
+            if (arrivals.IsCreated && !arrivalOf.TryGetValue(id, out order)) return -1;
             int low = 0, high = chunks.Length - 1;
             while (low <= high)
             {
                 int middle = (low + high) / 2;
-                int found = chunks[middle].Id;
-                if (found == id) return middle;
-                if (found < id) low = middle + 1;
+                int found = OrderOf(middle);
+                if (found == order) return middle;
+                if (found < order) low = middle + 1;
                 else high = middle - 1;
             }
             return -1;
@@ -198,6 +233,7 @@ namespace Unascended.Destruction
         /// 3d1 and 3e), then joins parts of one piece across the seams between slabs (slice 3d2).
         /// Cracks turn back just before undamaged slabs, so breaks do not end in straight edges (<see cref="SeamTurner"/>).
         /// Old pieces beside the one that was hit are separate bodies: only crack points inside them break them.
+        /// Only chunks in the same fallen body take part, or only the structure's own: others are somewhere else by now.
         /// A chunk stays as it is when it is a piece smaller than <paramref name="smallestToBreak"/> metres, when
         /// the reach goes less than <paramref name="grazeDepth"/> metres into it, or when no crack crosses it.
         /// The hit is in the structure's own coordinates. Puts the broken chunks in
@@ -215,9 +251,14 @@ namespace Unascended.Destruction
             inReach.Clear();
             inReachIds.Clear();
             var taken = new NativeArray<bool>(chunks.Length, Allocator.Temp);
-            int hitShape = -1;
+            int hitShape = -1, body = chunks[hitIndex].Body;
             for (int i = 0; i < chunks.Length; i++)
             {
+                if (chunks[i].Body != body)
+                {
+                    taken[i] = true;   // so cracks do not turn back before it either
+                    continue;
+                }
                 if (i != hitIndex && !Reaches(i, hit, amounts.reach - grazeDepth)) continue;
                 if (chunks[i].Level != ChunkLevel.Slab && SizeOf(i) < smallestToBreak) continue;
                 if (i == hitIndex) hitShape = inReach.Count;
@@ -267,7 +308,7 @@ namespace Unascended.Destruction
             // What each piece comes from. Parts come chunk by chunk, so the first one seen has the lowest number.
             int firstId = NextId, made = joined.Count;
             var from = new NativeArray<LiveChunk>(made, Allocator.Temp);
-            for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true };
+            for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true, Body = body };
             int part = 0;
             for (int s = 0; s < inReachIds.Length; s++)
             {
@@ -326,6 +367,43 @@ namespace Unascended.Destruction
             if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(id));
             shapes.CopyTo(index, ref shape);
             return index;
+        }
+
+        /// <summary>
+        /// Moves a chunk from a structure to this list of fallen chunks, into a body. It keeps its number and its shape,
+        /// which stays in the structure's coordinates as if it had never moved.
+        /// </summary>
+        public void TakeFrom(LiveChunks structure, int id, int body)
+        {
+            if (!arrivals.IsCreated) throw new InvalidOperationException("Only a list of fallen chunks can take over chunks.");
+            int index = structure.IndexOf(id);
+            if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(id));
+            structure.shapes.CopyTo(index, ref shape);
+            shapes.Add(shape);
+            LiveChunk chunk = structure.RemoveAt(index);
+            chunk.Anchored = false;
+            chunk.Body = body;
+            AddToList(chunk);
+        }
+
+        /// <summary>Puts a fallen chunk in another body, because its body split.</summary>
+        public void SetBody(int id, int body)
+        {
+            int index = IndexOf(id);
+            if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(id));
+            LiveChunk chunk = chunks[index];
+            chunk.Body = body;
+            chunks[index] = chunk;
+        }
+
+        /// <summary>Adds a chunk whose shape was just added.</summary>
+        private void AddToList(in LiveChunk chunk)
+        {
+            chunks.Add(chunk);
+            if (!arrivals.IsCreated) return;
+            int arrival = arrivalOf.Count;   // numbers stay in the map for good, so this only goes up
+            arrivalOf.Add(chunk.Id, arrival);
+            arrivals.Add(arrival);
         }
 
         /// <summary>
@@ -388,18 +466,19 @@ namespace Unascended.Destruction
             LiveChunk gone = chunks[index];
             chunks.RemoveAt(index);
             shapes.RemoveAt(index);
+            if (arrivals.IsCreated) arrivals.RemoveAt(index);
             return gone;
         }
 
         /// <summary>
         /// Adds a piece from the working space at the end of the list. <paramref name="origin"/> holds the
-        /// parent's number, whether any parent was anchored, their deepest level, the wall mark and the loose mark.
+        /// parent's number, whether any parent was anchored, their deepest level, the wall and loose marks, and the body.
         /// </summary>
         private void AddPiece(in ConvexPieces from, int piece, in LiveChunk origin)
         {
             from.CopyTo(piece, ref shape);
             shapes.Add(shape);
-            chunks.Add(new LiveChunk
+            AddToList(new LiveChunk
             {
                 Id = NextId++,
                 ParentId = origin.ParentId,
@@ -407,6 +486,7 @@ namespace Unascended.Destruction
                 Anchored = origin.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
                 PartOfWall = origin.PartOfWall,
                 Loose = origin.Loose,
+                Body = origin.Body,
             });
         }
 

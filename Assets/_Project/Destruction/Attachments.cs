@@ -4,7 +4,7 @@ using Unity.Mathematics;
 
 namespace Unascended.Destruction
 {
-    /// <summary>Two chunks that hold on to each other. A is always the lower number.</summary>
+    /// <summary>Two chunks that hold on to each other. A is always the earlier one in the chunk list.</summary>
     public struct Attachment
     {
         public int A, B;
@@ -24,7 +24,7 @@ namespace Unascended.Destruction
     {
         private readonly float leastArea;
         private NativeList<Attachment> list;
-        private int nextId;   // chunks from this number on have not been looked at yet
+        private int nextOrder;   // chunks from this one on (LiveChunks.OrderOf) have not been looked at yet
 
         // Working space.
         private NativeList<double3> polygon, next;
@@ -55,8 +55,8 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// Catches up with the chunk list: drops attachments of chunks that are gone and finds those of new chunks.
-        /// Chunk numbers only count up, so everything not seen before is at the end of the list. Two old chunks are
-        /// never compared again: their shapes can't have changed.
+        /// New chunks go at the end, so everything not seen before is there. Two old chunks are
+        /// never compared again: their shapes can't have changed. Chunks in different fallen bodies hold nothing together.
         /// </summary>
         public void Update(LiveChunks live)
         {
@@ -69,19 +69,19 @@ namespace Unascended.Destruction
             list.Length = kept;
 
             int firstNew = live.Count;
-            while (firstNew > 0 && live[firstNew - 1].Id >= nextId) firstNew--;
-            nextId = live.NextId;
+            while (firstNew > 0 && live.OrderOf(firstNew - 1) >= nextOrder) firstNew--;
+            nextOrder = live.NextOrder;
             if (firstNew == live.Count) return;
 
             ConvexPieces shapes = live.Shapes;
             var boxes = new NativeArray<double3x2>(live.Count, Allocator.Temp);
-            for (int i = 0; i < boxes.Length; i++) boxes[i] = SeamTurner.Box(shapes, i);
+            for (int i = 0; i < boxes.Length; i++) if (!live[i].Loose) boxes[i] = SeamTurner.Box(shapes, i);
             for (int i = firstNew; i < live.Count; i++)
             {
                 if (live[i].Loose) continue;
                 for (int j = 0; j < i; j++)
                 {
-                    if (!SeamTurner.Meet(boxes[i], boxes[j]) || live[j].Loose) continue;
+                    if (live[j].Loose || live[j].Body != live[i].Body || !SeamTurner.Meet(boxes[i], boxes[j])) continue;
                     double area = TouchingArea(shapes, j, i);
                     if (area >= leastArea) list.Add(new Attachment { A = live[j].Id, B = live[i].Id, Area = (float)area });
                 }
@@ -90,14 +90,28 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
+        /// Takes over the attachments of chunks that just fell (Step 4 slice 4b), so they need not be found again. Call after
+        /// <see cref="LiveChunks.TakeFrom"/> and before <paramref name="structure"/> is updated.
+        /// </summary>
+        /// <param name="fallen">The list these attachments belong to.</param>
+        public void TakeFrom(Attachments structure, LiveChunks fallen)
+        {
+            // Attached chunks always fall together, so looking at one of the two is enough.
+            foreach (Attachment a in structure.list) if (fallen.IndexOf(a.A) >= 0) list.Add(a);
+            nextOrder = fallen.NextOrder;
+        }
+
+        /// <summary>
         /// Finds what nothing holds up. Starts from the chunks standing on the floor and follows the attachments. The
         /// chunks not reached fall, one group per connected cluster; every loose piece is a group of its own.
-        /// Call <see cref="Update"/> first.
+        /// Call <see cref="Update"/> first. In a fallen body nothing is held up, so all of it is listed: more than one
+        /// group means it splits.
         /// </summary>
         /// <param name="ids">Gets the chunks that fall, group after group, in number order inside each group.</param>
         /// <param name="groups">Gets the place in <paramref name="ids"/> where each group starts (x) and its size (y).
-        /// Groups are ordered by their lowest chunk number.</param>
-        public void FindFalling(LiveChunks live, NativeList<int> ids, NativeList<int2> groups)
+        /// Groups are ordered by their first chunk in the list.</param>
+        /// <param name="body">0 for the structure, or which fallen body to look at. The others are left out.</param>
+        public void FindFalling(LiveChunks live, NativeList<int> ids, NativeList<int2> groups, int body = 0)
         {
             ids.Clear();
             groups.Clear();
@@ -110,13 +124,13 @@ namespace Unascended.Destruction
                 group[math.max(a, b)] = math.min(a, b);
             }
 
-            // Per group, counted at its first chunk: how many chunks, or held up.
+            // Per group, counted at its first chunk: how many chunks, or held up (or in another body).
             const int heldUp = -1;
             var sizes = new NativeArray<int>(count, Allocator.Temp);
             for (int i = 0; i < count; i++)
             {
                 int first = GroupOf(i);
-                if (live[i].Anchored && !live[i].Loose) sizes[first] = heldUp;
+                if (live[i].Body != body || live[i].Anchored && !live[i].Loose) sizes[first] = heldUp;
                 else if (sizes[first] != heldUp) sizes[first]++;
             }
 

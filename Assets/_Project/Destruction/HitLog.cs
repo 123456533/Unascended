@@ -23,8 +23,10 @@ namespace Unascended.Destruction
         /// Records a hit on a slab and returns true. Returns false and records nothing for the floor
         /// or for something with no label (null).
         /// </summary>
+        /// <param name="pose">For a chunk that fell: where the structure would be now if it had moved along with the chunk.
+        /// Leave out for one that stands.</param>
         public bool TryRecord(ImpactTarget target, float power, int tier, Vector3 worldPoint,
-            Vector3 worldDirection, out HitRecord record)
+            Vector3 worldDirection, out HitRecord record, Pose? pose = null)
         {
             record = default;
             if (target == null || target.IsFloor) return false;
@@ -35,9 +37,20 @@ namespace Unascended.Destruction
 
             Vector3 direction = worldDirection.normalized;
             int number = hits.Count;
+            Vector3 localPoint, localDirection;
+            if (pose is Pose moved)
+            {
+                Quaternion back = Quaternion.Inverse(moved.rotation);
+                localPoint = back * (worldPoint - moved.position);
+                localDirection = back * direction;
+            }
+            else
+            {
+                localPoint = structure.InverseTransformPoint(worldPoint);
+                localDirection = structure.InverseTransformDirection(direction);
+            }
             record = new HitRecord(number, target.SlabId, power, tier, HitSeed.For(saveSeed, number),
-                worldPoint, direction,
-                structure.InverseTransformPoint(worldPoint), structure.InverseTransformDirection(direction));
+                worldPoint, direction, localPoint, localDirection);
             hits.Add(record);
             return true;
         }

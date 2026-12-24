@@ -30,10 +30,14 @@ namespace Unascended.Destruction
         /// <summary>Direction of travel in world coordinates, length 1.</summary>
         public readonly float3 WorldDirection;
 
-        /// <summary>Hit point relative to the tower, so it holds wherever the tower stands or faces.</summary>
+        /// <summary>
+        /// Hit point relative to the tower, so it holds wherever the tower stands or faces. On something that fell (Step 4
+        /// slice 4b): the same spot on the chunk, but where it was before it fell. So the record still says exactly which
+        /// spot was hit, wherever the physics had taken it.
+        /// </summary>
         public readonly float3 LocalPosition;
 
-        /// <summary>Direction of travel relative to the tower, length 1.</summary>
+        /// <summary>Direction of travel relative to the tower, length 1. Turned back in the same way for something that fell.</summary>
         public readonly float3 LocalDirection;
 
         public HitRecord(int number, int slabId, float power, int tier, uint seed,
