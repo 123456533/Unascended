@@ -52,8 +52,7 @@ Break times read from the on-screen readout by the owner in Play mode (2026-12-2
 | Tier not stated (counts fit tier 1) | 11 | 2 | 2.3 ms |
 | Tier not stated (counts fit tier 2) | 23 | 4 | 5.5 ms |
 | Tier 3 | not measured | | |
-| Tier 4, undamaged wall (after slice 3e) | checked by the owner, numbers not recorded yet | | |
-| Tier 4, broken wall (after slice 3e) | checked by the owner, numbers not recorded yet | | |
+| Tier 4, undamaged and broken wall | see slice 3f below | | |
 
 ### Slice 3e2: cracks turn back before undamaged slabs (2026-12-23)
 
@@ -70,4 +69,41 @@ Edit mode tests, not Play mode, one run each. Before → after:
 
 "With scene objects" breaks one tower slab after slab. "Shapes only" uses a fresh tower for each hit and includes making its chunk list. The longest frame of one tier 4 break went from 15.2 to 17.2 ms.
 
-The owner reported no problems in the Play check. Frame rate, memory and draw calls: not measured yet (slice 3f).
+The owner reported no problems in the Play check. Frame rate, memory and draw calls: see slice 3f below.
+
+### Slice 3f: tier 4 hits in Play mode (2026-12-23)
+
+Measured by `tools/measure-breaks.ps1`, not by hand: it plays the scene in the Editor with a pretend mouse and keyboard and reads the same counters as the Profiler. Power 1.00, 3840 x 2160, VSync off, laptop on mains power. One final run of 57 shots; the rapid shots gave the same piece counts in two earlier runs. "Frame" is the game's own part of a frame (`PlayerLoop`), without the Editor's windows.
+
+| Limit | Result | |
+|---|---|---|
+| Average 60 fps or better | lowest average 108 fps (after 50 shots) | passed |
+| No frame over 33 ms, first break after starting Unity | 102.4 ms (88 and 96 ms in earlier runs) | **failed** |
+| No frame over 33 ms, every later break | longest 30.4 ms | passed, little room |
+| Break work of 8 ms or less in one frame | 23.6 to 25.1 ms on undamaged wall | **failed** |
+
+| Single shots | Pieces | Total break time | Most in one frame | Longest frame |
+|---|---|---|---|---|
+| 1, undamaged, first after starting Unity | 78 | 101.1 ms | 93.6 ms | 102.4 ms |
+| 2 to 4, undamaged | 75 to 83 | 31.3 to 34.2 ms | 23.6 to 25.1 ms | 27.8 to 28.1 ms |
+| 5 to 7, broken wall | 26 to 29 | 8.0 to 9.3 ms | 8.0 to 8.2 ms | 11.5 to 12.6 ms |
+
+| Rapid shots (about 0.7 s apart) | Pieces per shot | Total break time | Most in one frame | Longest frame |
+|---|---|---|---|---|
+| 1 to 15 | 25 to 90 | 7.5 to 36.0 ms | 7.5 to 25.0 ms | 30.4 ms |
+| 16 to 50 | 11 to 44 | 8.8 to 15.6 ms | 8.2 to 12.8 ms | 21.2 ms |
+
+| Tower standing still | Untouched | After 7 single | After 15 rapid | After 50 rapid |
+|---|---|---|---|---|
+| Chunks | 180 | 482 | 766 | 1,422 |
+| Average fps | 368 and 189 | 196 | 120 | 108 |
+| Draw calls | 867 | 4,150 | 7,028 | 13,262 |
+| SetPass calls (material or shader changes) | 18 | 22 | 27 | 34 |
+| Triangles drawn | 12,418 | 48,476 | 75,188 | 139,082 |
+| Mesh memory (MB) | 0.7 | 2.7 | 4.3 | 8.0 |
+| C# memory (MB) | 36 | 38 | 37 | 35 |
+| All Unity memory, Editor included (MB) | 1,282 and 1,351 | 1,449 | 1,529 | 1,612 |
+
+- Frame rate varied a lot between runs: the untouched tower gave 189 to 415 fps, and the tower after 50 shots 108 to 172 fps. The cause was not looked into.
+- About 9 to 10 KB of C# memory is allocated every frame, even with nothing happening. The cause was not looked into.
+- Not measured: a built game (these are Editor numbers), how the time inside a break splits up, tier 3 in Play mode.

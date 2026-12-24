@@ -322,7 +322,19 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Step 3 slice 3e2 closed (2026-12-23): after the Play check the owner reported that it seems good. No break times were given.
 
-## Work stopped here (2026-12-23, Step 3 slice 3e2 closed)
+- Slice 3f measured (2026-12-23). Numbers: `docs/spike-results.md`.
+  - The owner asked for the measuring to be done for them, so it is automatic: `tools/measure-breaks.ps1` and `Tests/Measure/BreakMeasurement.cs` (Editor-only assembly `Unascended.Tests.Measure`, no game code changed). It can be run again after every later slice.
+  - Real mouse and keyboard are removed from that Unity window while it runs. Only switching them off left the aim at the real mouse's last position, so some shots missed the tower. The script now stops with an error if a shot at undamaged wall breaks nothing.
+  - Both limits for optimising were passed: the first break after starting Unity makes a frame of about 100 ms (limit 33), and a tier 4 break on undamaged wall takes 24 to 25 ms in one frame (limit 8). Later frames stay under 33 ms (longest 30.4). The 8 ms limit is judged on the most work in one frame, because spreading over frames is an approved fix and does not shorten the total.
+  - Any optimisation needs its own plan, approved by the owner. Nothing is optimised yet.
+
+## Work stopped here (2026-12-23, Step 3 slice 3f measured)
+
+Slice 3f is measured and recorded: EditMode 490 of 490 passed. Both limits for optimising were passed, so Step 3 is not closed. Next: the owner decides on an optimisation plan (first break about 100 ms; tier 4 break 24 to 25 ms in one frame).
+
+Not measured yet: a built game, how the time inside a break splits up, tier 3 in Play mode. Not checked: identical pieces on a different computer.
+
+Earlier note (slice 3e2 closed), kept for the record:
 Slice 3e2 is done, committed and checked by the owner in Play mode: EditMode 490 of 490 passed. Next, in a fresh session: slice 3f (measure), the last slice of Step 3. It must measure tier 4 break times in Play mode on undamaged and broken wall, because the owner's Play checks gave no numbers.
 
 Not measured yet: tier 3 and 4 break time in Play mode, frame rate, memory and draw calls (3f). Not checked: identical pieces on a different computer.
