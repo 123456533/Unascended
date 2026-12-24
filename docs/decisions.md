@@ -360,6 +360,31 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Draw call plan approved by the owner (2026-12-23): the three steps in the RISK entry above, in that order, after Step 4 and before Step 7, each measured before and after. The owner judges the look change of the third step (shadows and ambient occlusion). Nothing is built yet.
 
+- Step 4 (collapse) plan approved by the owner (2026-12-23). One slice per session where practical, each committed in parts as before. Numbers are placeholders to tune and live in data files.
+  - How it works: an attachment graph lists which chunks hold on to which. After a hit, everything that can't be reached from the chunks standing on the floor falls, one rigid body per connected group. Each chunk keeps its exact collider. Fallen chunks leave the tower's list at once, so that list only holds what still stands.
+  - 4a1: attachments (updated only around each hit) and the group search. Logic and tests only, nothing visible.
+  - 4a2: cut the base, the top falls as one piece. Mass from volume, a small push on loose pieces, a debug key that fires real tier 4 hits around the base. Landing breaks nothing yet, and hits on fallen pieces are recorded but do nothing. Risk: the top may jam on the rubble below it. If the push isn't enough, stop and bring options. After the owner's Play check, ask whether to add a slice for load-bearing failure before 4b.
+  - 4b: falling and landed pieces can be hit, by the same rules as the wall, and a body splits if its connection is cut. Bodies that fall off the floor are removed.
+  - 4c: landing damage. Energy from mass and speed into the surface is compared with a strength value on the material. Above it, the landing point is treated like a hit of depth 1 to 4. A short pause between breaks prevents endless chains. First PlayMode tests.
+  - 4d: big landings split a body along a few large cracks that ignore slab seams (option B). The share of straight slab edges on remnants and falling pieces stays under 10% (tune). If the cracks look too flat, the next option is zigzag cracks made from smaller cells.
+  - 4e: measure a base cut and landing (frame times, bodies, memory, draw calls), smooth it if a frame passes 33 ms, close Step 4. The draw-call plan comes after it.
+  - Not in Step 4: the 300 chunk cap (Step 5). Until then nothing limits falling pieces, so a base cut could pass 300 (estimate) and run slowly.
+- Step 4 answers from the owner (2026-12-23):
+  - Small pieces come loose and fall one by one. Large leftovers stay attached to whatever they touch.
+  - Contact of at least 0.05 m² holds (tune).
+  - A thin pillar doesn't snap under the weight above it. Temporary, see the Revisit list.
+  - Stone drops about 2 m unharmed (tune). Density 2,500 kg/m³.
+  - Falling debris doesn't damage the standing tower yet. Wanted eventually, see the Revisit list.
+  - Loose pieces get a small push in the direction of the shot (tune).
+  - Debug key `B` cuts the base.
+  - Big landings: option B, a few large cracks through the whole body. Rejected: chips only (the top stays one big block) and splitting along slab seams (boxy).
+- Doc gaps filled in `destruction.md` (owner's request, 2026-12-23): nothing broken looks boxy, falling pieces included; leftovers count as ordinary pieces; the draw-call risk.
+
+## Revisit list
+Temporary simplifications the owner wants to come back to. They are not the final design.
+- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: ask the owner after the slice 4a2 Play check, before 4b, whether to add a slice for it.
+- Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
+
 ## Work stopped here (2026-12-23, Step 3 closed)
 
 Step 3 (fracture) is done, committed and checked by the owner in Play mode: EditMode 499 of 499 passed. Next, in a fresh session: propose a plan for Step 4 (structural collapse), split into small slices, and wait for the owner's approval before building. Start from the connected-fall rule in `docs/design/destruction.md`; the `PartOfWall` mark must never keep a chunk from falling. After Step 4: the approved draw call plan, before Step 7.

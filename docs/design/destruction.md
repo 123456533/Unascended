@@ -9,6 +9,9 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Structures are not pre-fractured. Destruction happens at runtime and is stored in the save.
 - Destruction should act like real life. Parts made of one material behave as one body, so a hit also affects the neighbouring slabs, not only the one it lands on. Damage reaches a distance from the impact that grows with power, and cracks run straight across the seams between slabs (owner decisions 2026-12-23; spreading and joining across seams are built, but a seam can still show at the inside of the tower's corners, because pieces must stay convex; placeholder reach 0.4, 0.8, 1.5 and 2.5 m for depths 1 to 4, where depth is power tier - hardness tier + 1). Where the damage stops, it ends in an irregular crack just before the next slab, not in a straight slab edge.
 - Connected fall (owner decision 2026-12-23, not built): when part of a structure loses its support, each connected group of chunks falls together as a single rigid body (one solid object that moves and turns as a whole), keeping its jagged shape. A group only breaks apart if impact energy (from landing or being hit) exceeds what the material can take. Small drops don't shatter it. Cutting the base of the tower must drop the top.
+- Nothing broken looks boxy (owner decision 2026-12-23): neither what is left standing nor the pieces that fall. This covers single pieces, whole falling groups and what they break into on landing. A group must not come apart along straight slab edges.
+- Leftovers are ordinary pieces (owner decision 2026-12-23): the large pieces left at the edge of a break are in the attachment graph like every other chunk, and fall if nothing supports them. The "still part of the wall" mark is only for drawing and never holds anything up.
+- What holds (owner decisions 2026-12-23): the small pieces a hit makes come loose and fall one by one. Everything else, large leftovers included, is attached to whatever it touches over at least 0.05 m² (tune). Slab seams count as solid stone.
 - Two levels of destruction (small, detailed and large, structural) unlock with player progress.
 - Planetary destruction is mostly scripted. The player probably won't gain planetary destruction, except through some niche spellbooks that are out of the way, and it won't be on the same scale as the scripted events.
 
@@ -20,6 +23,7 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Large-scale events (shattering a moon, splitting a mountain) don't simulate every chunk. A body switches to a coarse fractured state with a limited number of hero chunks, plus debris rings or particles. The sky and other systems read that state.
 - Planet-scale terrain: destruction is local. Detail is generated only near the player. Events far away are stored as compact records and refined from their seeds when the player comes near.
 - Budgets: a cap on live physics chunks, a minimum chunk size (set per progression stage), debris that settles into the world or dissolves, and heavy work spread across frames or run in Burst jobs.
+- Draw-call risk: draw calls grow with damage (867 for the untouched tower, 13,262 after 50 tier 4 shots), because every chunk is drawn on its own. The approved plan in `docs/decisions.md` (one material, merged meshes for chunks that don't move, cheaper shadows) is done after Step 4 and before Step 7.
 
 ## Penetration (planned, not built)
 Large-mass projectiles can penetrate: the front shatters on impact and the remaining mass continues into the structure, losing energy as it breaks material, until it stops or exits. This will be a simplified deterministic energy model, not a full physics simulation. Debris from shattering is visual physics.
@@ -38,6 +42,11 @@ Reasons for not replaying an event log:
 - Load time: replaying redoes every fracture and collapse, so loading gets slower with every hit ever made. Loading a snapshot depends only on what is left.
 - Fragility: a replay only matches if the code and the CPU's arithmetic give exactly the same results. A change to the fracture code, or a different computer, could change or break old saves.
 - Compounding bugs: each replayed hit builds on the one before, so one small difference early on grows into a very different structure.
+
+## Temporary simplifications
+Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
+- A thin pillar never snaps under the weight above it.
+- Falling debris does not damage structures that are still standing.
 
 ## Open
 - The exact hardness tier list, and the power tier list.
