@@ -134,7 +134,7 @@ namespace Unascended.Magic
             state = new BaselineCasterState(caster, spell);
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
             markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
-            dissolving = new DissolveEffect(spell, transform);
+            dissolving = new DissolveEffect("Dissolving stone", spell.DissolveLook, transform);
             dissolving.WarmUp();
             hits = new HitLog(save.SaveSeed);
             RefreshReadout();

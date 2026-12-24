@@ -51,6 +51,15 @@ namespace Unascended.Destruction
         public int Chunks;
     }
 
+    /// <summary>Debris that dissolved instead of staying (Step 5 slice 5d). What spells evaporate is not counted here.</summary>
+    public struct DissolvedDebris
+    {
+        public int Chunks;
+
+        /// <summary>Cubic metres.</summary>
+        public double Volume;
+    }
+
     /// <summary>
     /// A structure that can be broken (Step 3 slices 3b to 3e). Sits on the Tower object, keeps the list
     /// of chunks that exist now (<see cref="LiveChunks"/>) and one scene object per chunk. A hit breaks
@@ -72,6 +81,7 @@ namespace Unascended.Destruction
     ///
     /// There are never more bodies than <see cref="MostBodies"/> (Step 5 slice 5b). All bodies are made in one place,
     /// <see cref="LetGo"/>, which makes room first (<see cref="DebrisCap"/>). This only touches what fell, never what stands.
+    /// Removed debris dissolves into particles (slice 5d, <see cref="DissolveEffect"/>).
     ///
     /// The hit decides everything at once: the chunk list is complete when TryBreak returns. Only making the
     /// scene objects is spread over frames, chunk by chunk, because a strong hit makes many. Until its
@@ -93,6 +103,8 @@ namespace Unascended.Destruction
         private NativeList<int> pieceIds;   // working space
         private NativeList<int> splitIds;   // working space
         private ConvexPieces evaporated;
+        private ConvexPieces dissolvedShapes;   // working space
+        private DissolveEffect dissolving;      // draws removed debris, null until there is some
         private float evaporatedWeight;     // of the latest break, each piece counted less the further away, like in ApplyBlows
 
         // One thing that fell: chunks that hold on to each other, or one loose piece.
@@ -181,6 +193,7 @@ namespace Unascended.Destruction
             pieceIds = new NativeList<int>(32, Allocator.Persistent);
             splitIds = new NativeList<int>(64, Allocator.Persistent);
             evaporated = new ConvexPieces(Allocator.Persistent);
+            dissolvedShapes = new ConvexPieces(Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
             this.material = material;
@@ -215,6 +228,10 @@ namespace Unascended.Destruction
             if (pieceIds.IsCreated) pieceIds.Dispose();
             if (splitIds.IsCreated) splitIds.Dispose();
             if (evaporated.Pieces.IsCreated) evaporated.Dispose();
+            if (dissolvedShapes.Pieces.IsCreated) dissolvedShapes.Dispose();
+            dissolving?.Dispose();
+            dissolving = null;
+            Dissolved = default;
             holds?.Dispose();
             holds = null;
             fallenHolds?.Dispose();
@@ -278,6 +295,12 @@ namespace Unascended.Destruction
 
         /// <summary>How many bodies all landings so far added by breaking bodies into more, before the cap. For measuring.</summary>
         public int BodiesFromLandings { get; private set; }
+
+        /// <summary>All debris that dissolved so far. With what stands, fell and evaporated it adds up to the whole tower.</summary>
+        public DissolvedDebris Dissolved { get; private set; }
+
+        /// <summary>Particles of removed debris drawn now. For measuring.</summary>
+        public int DebrisParticles => dissolving != null ? dissolving.Count : 0;
 
         /// <summary>The scene object of a chunk, standing or fallen, or null if it does not exist or has none yet.</summary>
         public GameObject ObjectFor(int chunkId) => objects.TryGetValue(chunkId, out GameObject go) ? go : null;
@@ -570,7 +593,34 @@ namespace Unascended.Destruction
             // First wake what rests on them, while they are all still there to be found.
             foreach (int number in tooMany)
                 foreach (int id in fallenBodies[number].Chunks) WakeWhatRestsOn(objects[id]);
-            foreach (int number in tooMany) RemoveBody(fallenBodies[number]);
+            foreach (int number in tooMany) DissolveBody(fallenBodies[number]);
+        }
+
+        /// <summary>
+        /// Removes something that fell and draws it as particles (Step 5 slice 5d). They start where the body is now and keep
+        /// its speed.
+        /// </summary>
+        private void DissolveBody(FallenBody body)
+        {
+            dissolvedShapes.Clear();
+            DissolvedDebris total = Dissolved;
+            var shape = new ConvexShape(Allocator.Temp);
+            foreach (int id in body.Chunks)
+            {
+                int index = Fallen.IndexOf(id);
+                Fallen.Shapes.CopyTo(index, ref shape);
+                dissolvedShapes.Add(shape);
+                total.Chunks++;
+                total.Volume += Fallen.VolumeOf(index);
+            }
+            shape.Dispose();
+            Dissolved = total;
+
+            FallenBody carrier = Carrier(body);
+            dissolving ??= new DissolveEffect("Dissolving debris", fracture.DissolveLook, transform.parent);
+            if (carrier != null) dissolving.Show(dissolvedShapes, PoseOf(carrier), new DissolveMotion(carrier.Rb));
+            else dissolving.Show(dissolvedShapes, new Pose(transform.position, transform.rotation));
+            RemoveBody(body);
         }
 
         /// <summary>Stops treating a body as a loose piece, because it broke or is removed.</summary>

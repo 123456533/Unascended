@@ -169,6 +169,7 @@ namespace Unascended.Tests
                     if (fracture.MostSplitParts < 1) problems.Add($"{label}: most split parts is {fracture.MostSplitParts}, it must be at least 1.");
                     CheckAtLeast(fracture.LyingStillSpeed, "lying still speed", label, problems);
                     if (float.IsInfinity(fracture.LyingStillSpeed)) problems.Add($"{label}: lying still speed must be a finite number.");
+                    CheckLook(fracture.DissolveLook, label, problems);
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");
                     break;
@@ -213,12 +214,7 @@ namespace Unascended.Tests
                     if (float.IsInfinity(icicle.Density)) problems.Add($"{label}: icicle density must be a finite number.");
                     float share = icicle.EvaporationForPower(0f).Share;
                     if (!(share >= 0f && share <= 1f)) problems.Add($"{label}: evaporation is {share}, it must be from 0 to 1.");
-                    if (icicle.DissolveParticles < 1)
-                        problems.Add($"{label}: dissolve particles is {icicle.DissolveParticles}, it must be at least 1.");
-                    CheckAbove(icicle.DissolveSeconds, 0f, "dissolve seconds", label, problems);
-                    if (float.IsInfinity(icicle.DissolveSeconds)) problems.Add($"{label}: dissolve seconds must be a finite number.");
-                    CheckAtLeast(icicle.DissolveDrift, "dissolve drift", label, problems);
-                    if (float.IsInfinity(icicle.DissolveDrift)) problems.Add($"{label}: dissolve drift must be a finite number.");
+                    CheckLook(icicle.DissolveLook, label, problems);
                     // A finite check too, because "above 0" lets infinity through.
                     if (float.IsInfinity(icicle.FlightSpeed) || float.IsInfinity(icicle.LifetimeSeconds) ||
                         float.IsInfinity(icicle.SpawnDistance) || float.IsInfinity(icicle.BaseWidthPerLength))
@@ -269,6 +265,15 @@ namespace Unascended.Tests
             }
             if (bounds[bounds.Length - 1] != 1f)
                 problems.Add($"{label}: the last tier boundary is {bounds[bounds.Length - 1]}, it must be exactly 1.");
+        }
+
+        private static void CheckLook(DissolveLook look, string label, List<string> problems)
+        {
+            if (look.Particles < 1) problems.Add($"{label}: dissolve particles is {look.Particles}, it must be at least 1.");
+            CheckAbove(look.Seconds, 0f, "dissolve seconds", label, problems);
+            if (float.IsInfinity(look.Seconds)) problems.Add($"{label}: dissolve seconds must be a finite number.");
+            CheckAtLeast(look.Drift, "dissolve drift", label, problems);
+            if (float.IsInfinity(look.Drift)) problems.Add($"{label}: dissolve drift must be a finite number.");
         }
 
         private static void CheckAbove(float value, float limit, string what, string label, List<string> problems)

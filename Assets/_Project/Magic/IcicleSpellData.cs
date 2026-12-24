@@ -85,10 +85,8 @@ namespace Unascended.Magic
         [Min(0f)]
         [SerializeField] private float dissolveDrift = 0.5f;
 
-        public Material DissolveMaterial => dissolveMaterial;
-        public int DissolveParticles => dissolveParticles;
-        public float DissolveSeconds => dissolveSeconds;
-        public float DissolveDrift => dissolveDrift;
+        /// <summary>How the stone that this spell dissolves looks.</summary>
+        public DissolveLook DissolveLook => new DissolveLook(dissolveMaterial, dissolveParticles, dissolveSeconds, dissolveDrift);
 
         /// <summary>What a hit of this power dissolves: pieces within half the icicle's width of the impact.</summary>
         public Evaporation EvaporationForPower(float power) =>

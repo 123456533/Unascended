@@ -25,6 +25,9 @@ namespace Unascended.Tests
             caster = Object.FindAnyObjectByType<BaselineCaster>();
         }
 
+        [TearDown]
+        public void TearDown() => Time.timeScale = 1f;
+
         /// <summary>The same call the caster makes when an icicle hits.</summary>
         private BreakResult IcicleHits(ImpactTarget target, float power, Vector3 point, Vector3 direction)
         {
@@ -51,6 +54,47 @@ namespace Unascended.Tests
             Assert.Greater(particles.particleCount, 0, "Halfway");
             yield return new WaitForSeconds(0.35f);
             Assert.AreEqual(0, particles.particleCount, "0.4 s are over");
+        }
+
+        [UnityTest]
+        public IEnumerator RemovedDebrisDissolvesWhereItIsAndKeepsItsSpeed()
+        {
+            ShootWall(1f, 9f);
+            tower.FinishBuilding();
+            Time.timeScale = 0f;   // nothing moves from here on, so the numbers can be compared exactly
+            Rigidbody body = tower.Bodies.Where(b => b.GetComponentsInChildren<ImpactTarget>().Length == 1).OrderByDescending(b => b.mass).First();
+            // Far from everything, turned, flying and spinning.
+            body.transform.SetPositionAndRotation(new Vector3(60f, 20f, 5f), Quaternion.Euler(40f, 110f, -65f));
+            Physics.SyncTransforms();
+            Vector3 velocity = body.linearVelocity = new Vector3(3f, -8f, 2f);
+            Vector3 turning = body.angularVelocity = new Vector3(0f, 4f, 1f);
+            Vector3 balance = body.worldCenterOfMass;
+            var stone = body.GetComponent<MeshCollider>();
+            Vector3[] corners = stone.sharedMesh.vertices;
+            Matrix4x4 there = body.transform.localToWorldMatrix;
+            var bounds = new Bounds(there.MultiplyPoint3x4(corners[0]), Vector3.zero);
+            foreach (Vector3 c in corners) bounds.Encapsulate(there.MultiplyPoint3x4(c));
+            bounds.Expand(1e-3f);
+
+            tower.MostBodies = 0;   // so all debris has to go, this body too
+            ShootWall(0.2f, 14f);
+            tower.FinishBuilding();
+            Assert.AreEqual(0, tower.Bodies.Count);
+            var system = GameObject.Find("Dissolving debris").GetComponent<ParticleSystem>();
+            Assert.AreEqual(10 * tower.Dissolved.Chunks, system.particleCount, "10 particles for each piece");
+            var all = new ParticleSystem.Particle[system.particleCount];
+            system.GetParticles(all);
+            ParticleSystem.Particle[] mine = all.Where(p => Vector3.Distance(p.position, balance) < 10f).ToArray();
+            Assert.AreEqual(10, mine.Length);
+            foreach (ParticleSystem.Particle p in mine)
+            {
+                Assert.IsTrue(bounds.Contains(p.position), "Inside the piece");
+                Vector3 drift = p.velocity - velocity - Vector3.Cross(turning, p.position - balance);
+                Assert.AreEqual(0.5f, drift.magnitude, 1e-3f, "The speed of that spot of the piece, plus the drift");
+            }
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(0, system.particleCount, "0.4 s are over");
         }
 
         [UnityTest]

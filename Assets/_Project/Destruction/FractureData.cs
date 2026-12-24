@@ -110,6 +110,24 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float lyingStillSpeed = 0.5f;
 
+        [Header("Removed debris (Step 5 slice 5d). What spells dissolve has its look in the spell's file.")]
+        [Tooltip("Material of the small particles that removed debris breaks into. None: it just disappears.")]
+        [SerializeField] private Material dissolveMaterial;
+
+        [Tooltip("Particles per removed piece.")]
+        [Min(1)]
+        [SerializeField] private int dissolveParticles = 10;
+
+        [Tooltip("Seconds in which the particles shrink and fade to nothing.")]
+        [Min(0.01f)]
+        [SerializeField] private float dissolveSeconds = 0.4f;
+
+        [Tooltip("Speed at which the particles drift apart, in metres per second. The speed of the piece is added.")]
+        [Min(0f)]
+        [SerializeField] private float dissolveDrift = 0.5f;
+
+        /// <summary>How removed debris looks while it dissolves.</summary>
+        public DissolveLook DissolveLook => new DissolveLook(dissolveMaterial, dissolveParticles, dissolveSeconds, dissolveDrift);
         public int DepthCount => depths.Length;
         public float PieceDrawnScale => pieceDrawnScale;
         public float GrazeDepth => grazeDepth;

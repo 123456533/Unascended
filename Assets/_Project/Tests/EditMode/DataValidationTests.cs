@@ -235,6 +235,8 @@ namespace Unascended.Tests
         [TestCase("landingPauseSeconds", -1f, "landing pause is -1")]
         [TestCase("landingPauseSeconds", float.PositiveInfinity, "landing pause must be a finite")]
         [TestCase("splitLeastVolume", 0f, "split least volume is 0")]
+        [TestCase("dissolveSeconds", 0f, "dissolve seconds is 0")]
+        [TestCase("dissolveDrift", -1f, "dissolve drift is -1")]
         [TestCase("lyingStillSpeed", -1f, "lying still speed is -1")]
         [TestCase("lyingStillSpeed", float.PositiveInfinity, "lying still speed must be a finite")]
         public void BadLandingValueIsCaught(string field, float value, string expected)

@@ -276,7 +276,7 @@ namespace Unascended.Tests
             }
             int moving = 0;
             foreach (Rigidbody b in tower.Bodies) if (b != null && !b.IsSleeping()) moving++;
-            counts.Add((Recorded, tower.Bodies.Count, moving, dissolving.particleCount));
+            counts.Add((Recorded, tower.Bodies.Count, moving, dissolving.particleCount + tower.DebrisParticles));
         }
 
         /// <summary>The frames of a stretch of a collapse, what made the slowest ones slow, and how much there was.</summary>

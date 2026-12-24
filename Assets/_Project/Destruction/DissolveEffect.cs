@@ -1,16 +1,15 @@
 using System;
-using Unascended.Destruction;
 using Unity.Collections;
 using Unity.Mathematics;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace Unascended.Magic
+namespace Unascended.Destruction
 {
     /// <summary>
-    /// Draws what a spell dissolves (Step 4 slice 4e, owner's look 2026-12-24): each piece breaks into many small faceted
-    /// particles, which shrink and fade to nothing. Placeholder for the Icicle: amounts, time and material come from
-    /// the spell's data, and a spell without a dissolve material draws nothing, so its pieces are simply gone.
+    /// Draws stone that dissolves (Step 4 slice 4e, owner's look 2026-12-24): each piece breaks into many small faceted
+    /// particles, which shrink and fade to nothing. Used by spells and for removed debris (Step 5 slice 5d), each with
+    /// its own <see cref="DissolveLook"/>. Without a material it draws nothing, so the pieces are simply gone.
     ///
     /// The stone itself is already gone when this draws. Particles touch nothing and are never saved. One particle
     /// system draws them all, and the oldest effects end by themselves.
@@ -22,17 +21,17 @@ namespace Unascended.Magic
         /// <summary>Volume of the 1 m particle shape, to make the particles together about as big as the piece.</summary>
         private const float ShapeVolume = 1f / 6f;
 
-        private readonly IcicleSpellData spell;
+        private readonly DissolveLook look;
         private readonly GameObject go;
         private readonly Mesh shard;
         private readonly ParticleSystem particles;
         private uint shown;
 
-        public DissolveEffect(IcicleSpellData spell, Transform parent)
+        public DissolveEffect(string name, DissolveLook look, Transform parent)
         {
-            this.spell = spell != null ? spell : throw new ArgumentNullException(nameof(spell));
-            if (spell.DissolveMaterial == null) return;
-            go = new GameObject("Dissolving stone");
+            this.look = look;
+            if (look.Material == null) return;
+            go = new GameObject(name);
             go.transform.SetParent(parent, false);
             particles = go.AddComponent<ParticleSystem>();
             particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -61,7 +60,7 @@ namespace Unascended.Magic
             drawn.renderMode = ParticleSystemRenderMode.Mesh;
             drawn.mesh = shard;
             drawn.alignment = ParticleSystemRenderSpace.World;
-            drawn.sharedMaterial = spell.DissolveMaterial;
+            drawn.sharedMaterial = look.Material;
             drawn.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
@@ -93,31 +92,32 @@ namespace Unascended.Magic
 
         /// <summary>Breaks these pieces into particles.</summary>
         /// <param name="pose">Where the pieces' coordinates are in the world.</param>
-        public void Show(in ConvexPieces pieces, Pose pose)
+        /// <param name="motion">How the pieces moved, which the particles go on doing. Leave out for pieces at rest.</param>
+        public void Show(in ConvexPieces pieces, Pose pose, DissolveMotion motion = default)
         {
             if (particles == null) return;
             using var timing = BreakMarkers.Particles.Auto();
             var shape = new ConvexShape(Allocator.Temp);
-            var points = new NativeList<double3>(spell.DissolveParticles, Allocator.Temp);
+            var points = new NativeList<double3>(look.Particles, Allocator.Temp);
             for (int i = 0; i < pieces.Count; i++)
             {
                 pieces.CopyTo(i, ref shape);
                 // Only for the look, so any seed will do.
                 uint seed = HitSeed.Mix(++shown);
-                VoronoiFracture.ScatterEvenly(shape, spell.DissolveParticles, seed, points);
+                VoronoiFracture.ScatterEvenly(shape, look.Particles, seed, points);
                 double3 middle = shape.Centre();
                 float full = Mathf.Pow((float)SeamJoiner.Volume(shape) / points.Length / ShapeVolume, 1f / 3f);
                 var random = new HitRandom(seed);
                 foreach (double3 p in points)
                 {
                     float Next(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
-                    Vector3 away = pose.rotation * (Vector3)(float3)(p - middle);
+                    Vector3 away = pose.rotation * (Vector3)(float3)(p - middle), at = pose.position + pose.rotation * (Vector3)(float3)p;
                     var one = new ParticleSystem.EmitParams
                     {
-                        position = pose.position + pose.rotation * (Vector3)(float3)p,
-                        velocity = away.normalized * spell.DissolveDrift,
+                        position = at,
+                        velocity = away.normalized * look.Drift + motion.At(at),
                         startSize = full * Next(0.7f, 1.3f),
-                        startLifetime = spell.DissolveSeconds,
+                        startLifetime = look.Seconds,
                         startColor = Color.white,
                         rotation3D = new Vector3(Next(0f, 360f), Next(0f, 360f), Next(0f, 360f)),
                     };

@@ -43,6 +43,7 @@ namespace Unascended.Tests
                 Respawn(1u);
                 tower.MostBodies = most;
                 highest = 0;
+                double whole = Volume(tower.Live);
                 var cut = new BaseCut(Load<BaselineCasterData>("Caster/BaselineCaster"));
                 cut.Start(tower);
                 int shots = 0;
@@ -69,6 +70,8 @@ namespace Unascended.Tests
                     highest = math.max(highest, BodiesInScene);
                     StepPhysics();
                 }
+                Assert.AreEqual(whole, Volume(tower.Live) + Volume(tower.Fallen) + tower.Dissolved.Volume, whole * 1e-5, "No stone is lost");
+                Assert.AreEqual(most < 1000, tower.Dissolved.Chunks > 0, "Only the cap removes debris");
                 return CornersOf(tower.Live);
             }
             float3[] unlimited = Collapse(100000, out int without);
