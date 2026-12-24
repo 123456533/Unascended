@@ -519,12 +519,39 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Checked in pictures taken by a temporary script (not kept): particles, shrinking, fading, and the hole that is left.
   - Tests: EditMode 600 to 613, PlayMode 5 to 7.
 
+- Slice 4f built and closed (2026-12-24, the owner did the Play check and reported that everything was good): collapse measured and smoothed. Numbers: `docs/spike-results.md`, "Step 4". Code choices (not game rules):
+  - Measured first: the frame in which the top landed took 31 to 43 ms, letting its parts go up to 31 ms, and the first hit after starting Unity 34 ms (limit 33).
+  - A landing with large cracks is now done in three steps that may be in different frames: the break where it touches, the large cracks, working out what still holds together. Until the last step it moves on as one body. A hit in between goes first, and the cracks then go through what is left.
+  - Letting go more than 20 bodies (`mostBodiesInBusyFrame`, fracture file, tune) waits for a frame without other breaking work.
+  - The hidden warm-up also practises a whole hit with its shove, large cracks, and the dissolve particles.
+  - Result: longest frame in a collapse 26 ms, also with 12 quick shots at the falling top.
+  - New PlayMode test `SameTowerTests`: a whole collapse with evaporation, landings and shots at the top, at 144, 60, 15 and uneven frames per second. What stands is identical to the last bit after each of the 24 hits, while the number of landings differed (172 to 228). A deliberate bug (seed depending on the frame length) made it fail.
+  - `tools/measure-breaks.ps1` has new switches `-Collapse` and `-Rapid`. New Profiler names for evaporation, large cracks, shove, loose pieces and particles.
+  - NOT solved: many quick shots at a standing tower. 15 shots leave about 4,000 bodies and 14 to 29 fps, because rubble breaks again on landing and nothing limits it. Half or more of the slowest frames is Unity's physics, so spreading work does not help. Proposal, not built: the cap on live debris, which is Step 5 of the baseline test. It should come right after Step 4 and before the draw-call plan, because it also removes most of those draw calls.
+  - Found while testing: after `B`, the top lands hard and splits in only about half of the cuts (26 of 48 with the new code, 25 of 48 with the old, within 14 s, no window). Otherwise it sinks onto its own rubble and stays one piece. Not changed. For the owner to judge.
+  - `TheTopSplitsWhereItLandsAndThenComesToRest` failed once because of that. It now drops the cut-off top from 10 m beside the rubble, so it always lands hard.
+  - Tests: EditMode 613 to 614, PlayMode 7 to 8.
+- Step 4 closed (2026-12-24). Owner decisions with it:
+  - Order: the debris limit (Step 5) comes next, before the draw-call plan. This replaces "after Step 4" in the draw-call entries above. The draw-call plan still comes before Step 7.
+  - The Step 5 plan must cover two things: the cap of 300 live bodies, and rubble that breaks again on landing (about 8 new bodies each time, which is where most bodies come from).
+  - Extra debris is removed with the existing evaporation animation (`DissolveEffect`: particles that shrink and fade). To solve in the plan: that code is on the spell's side (`Magic/`), and the destruction code cannot call it directly.
+  - The top sometimes staying in one piece is fine for now, see the Revisit list.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
+- Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
 
-## Work stopped here (2026-12-24, slice 4e closed, 4f not started)
+## Work stopped here (2026-12-24, slice 4f and Step 4 closed, Step 5 not started)
+
+Slice 4f (measure and smooth) is built, checked by the owner in Play mode and closed, and so is Step 4: EditMode 614 of 614 and PlayMode 8 of 8 passed. Next, in a fresh session: propose a plan for Step 5 (debris limit) in small slices and wait for approval; nothing of it is built. It must cover the cap of 300 bodies and rubble that breaks again on landing, and remove extra debris with the existing evaporation animation (entry "Step 4 closed" above). Numbers to beat: "Too many bodies" in `docs/spike-results.md`. Then the draw-call plan, before Step 7.
+
+Open question for the owner: load-bearing failure (Revisit list) was to be asked again when Step 4 closed.
+
+Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
+
+Earlier note (slice 4e closed), kept for the record:
 
 Slice 4e (evaporation) is built and committed in two parts: EditMode 613 of 613 and PlayMode 7 of 7 passed. The owner checked 4d and 4e in Play mode and both are closed. Next, in a fresh session: slice 4f, nothing of it is built (measure a base cut and landing in a real window, smooth it if a frame passes 33 ms, close Step 4, and ask again about load-bearing failure).
 

@@ -13,6 +13,7 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Leftovers are ordinary pieces (owner decision 2026-12-23): the large pieces left at the edge of a break are in the attachment graph like every other chunk, and fall if nothing supports them. The "still part of the wall" mark is only for drawing and never holds anything up.
 - What holds (owner decisions 2026-12-23): the small pieces a hit makes come loose and fall one by one. Everything else, large leftovers included, is attached to whatever it touches over at least 0.05 m² (tune). Slab seams count as solid stone.
 - Evaporation (owner decision 2026-12-24, built for the Icicle): most spells evaporate some of the matter they destroy. Those pieces crumble and dissolve instead of staying as rubble. How much varies per spell and is stored in the spell's data (see `magic.md`). For the Icicle test spell, the pieces it hits directly dissolve. They break into many small particles that shrink and fade in 0.4 s. All of this is a placeholder: every spell will dissolve stone in its own way (bright beams will just remove it).
+- Extra debris is removed with the same evaporation animation (owner decision 2026-12-24, not built, Step 5).
 - Two levels of destruction (small, detailed and large, structural) unlock with player progress.
 - Planetary destruction is mostly scripted. The player probably won't gain planetary destruction, except through some niche spellbooks that are out of the way, and it won't be on the same scale as the scripted events.
 
@@ -24,7 +25,7 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Large-scale events (shattering a moon, splitting a mountain) don't simulate every chunk. A body switches to a coarse fractured state with a limited number of hero chunks, plus debris rings or particles. The sky and other systems read that state.
 - Planet-scale terrain: destruction is local. Detail is generated only near the player. Events far away are stored as compact records and refined from their seeds when the player comes near.
 - Budgets: a cap on live physics chunks, a minimum chunk size (set per progression stage), debris that settles into the world or dissolves, and heavy work spread across frames or run in Burst jobs.
-- Draw-call risk: draw calls grow with damage (867 for the untouched tower, 13,262 after 50 tier 4 shots), because every chunk is drawn on its own. The approved plan in `docs/decisions.md` (one material, merged meshes for chunks that don't move, cheaper shadows) is done after Step 4 and before Step 7.
+- Draw-call risk: draw calls grow with damage (867 for the untouched tower, 13,262 after 50 tier 4 shots), because every chunk is drawn on its own. The approved plan in `docs/decisions.md` (one material, merged meshes for chunks that don't move, cheaper shadows) is done after the debris limit (Step 5) and before Step 7.
 
 ## Penetration (planned, not built)
 Large-mass projectiles can penetrate: the front shatters on impact and the remaining mass continues into the structure, losing energy as it breaks material, until it stops or exits. This will be a simplified deterministic energy model, not a full physics simulation. Debris from shattering is visual physics.
@@ -49,6 +50,7 @@ Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
 - A thin pillar never snaps under the weight above it.
 - Falling debris does not damage structures that are still standing.
 - Large cracks through a body that lands hard are flat planes.
+- The falling top breaks up inconsistently on big drops: sometimes it sinks onto its own rubble and stays one piece.
 
 ## Open
 - The exact hardness tier list, and the power tier list.
