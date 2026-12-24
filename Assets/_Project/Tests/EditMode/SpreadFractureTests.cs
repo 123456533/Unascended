@@ -403,11 +403,12 @@ namespace Unascended.Tests
             var all = new ConvexPieces(Allocator.Persistent);
             var alone = new ConvexPieces(Allocator.Persistent);
             var counts = new NativeList<int>(Allocator.Persistent);
+            var piecePoints = new NativeList<int>(Allocator.Persistent);
             var shape = new ConvexShape(Allocator.Persistent);
             try
             {
                 SpreadFracture.Scatter(whole, 12, OuterFace(12, 0.7f, 0.7f), Amounts[3], 5u, points);
-                SpreadFracture.Cut(whole, points.AsArray(), ref all, counts);
+                SpreadFracture.Cut(whole, points.AsArray(), ref all, counts, piecePoints);
                 int corner = 0;
                 for (int s = 0; s < 180; s++)
                 {
@@ -425,6 +426,7 @@ namespace Unascended.Tests
                 all.Dispose();
                 alone.Dispose();
                 counts.Dispose();
+                piecePoints.Dispose();
                 shape.Dispose();
             }
         }

@@ -44,6 +44,7 @@ namespace Unascended.Destruction
         private NativeList<int> inReachIds;
         private NativeList<double3> points;
         private NativeList<int> pieceCounts;
+        private NativeList<int> piecePoints;
 
         public LiveChunks()
         {
@@ -55,6 +56,7 @@ namespace Unascended.Destruction
             inReachIds = new NativeList<int>(32, Allocator.Persistent);
             points = new NativeList<double3>(64, Allocator.Persistent);
             pieceCounts = new NativeList<int>(32, Allocator.Persistent);
+            piecePoints = new NativeList<int>(256, Allocator.Persistent);
         }
 
         public void Dispose()
@@ -68,6 +70,7 @@ namespace Unascended.Destruction
             inReachIds.Dispose();
             points.Dispose();
             pieceCounts.Dispose();
+            piecePoints.Dispose();
         }
 
         public int Count => chunks.Length;
@@ -153,7 +156,7 @@ namespace Unascended.Destruction
 
             // Cut everything first: if it throws, the list is still untouched.
             SpreadFracture.Scatter(inReach, hitShape, hit, amounts, seed, points);
-            SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts);
+            SpreadFracture.Cut(inReach, points.AsArray(), ref broken, pieceCounts, piecePoints);
 
             int made = 0, first = 0;
             for (int s = 0; s < inReachIds.Length; s++)

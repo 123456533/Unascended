@@ -277,14 +277,16 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// Cuts every shape by the same points. Replaces <paramref name="pieces"/> with the pieces of the
-        /// first shape, then of the second and so on, and <paramref name="counts"/> with how many each made.
+        /// first shape, then of the second and so on, <paramref name="counts"/> with how many each made, and
+        /// <paramref name="piecePoints"/> with the point each piece was cut around.
         /// </summary>
         public static void Cut(in ConvexPieces shapes, NativeArray<double3> points, ref ConvexPieces pieces,
-            NativeList<int> counts)
+            NativeList<int> counts, NativeList<int> piecePoints)
         {
             VoronoiFracture.CheckPoints(points);
             pieces.Clear();
             counts.Clear();
+            piecePoints.Clear();
             var shape = new ConvexShape(Allocator.Temp);
             var current = new ConvexShape(Allocator.Temp);
             var next = new ConvexShape(Allocator.Temp);
@@ -299,8 +301,9 @@ namespace Unascended.Destruction
                     {
                         // Most points own nothing of most shapes. Finding that out first saves all their cuts.
                         if (OwnsNothing(shape, points, i)) continue;
-                        if (VoronoiFracture.CutCell(shape, points, i, ref current, ref next, ref clipper))
-                            pieces.Add(current);
+                        if (!VoronoiFracture.CutCell(shape, points, i, ref current, ref next, ref clipper)) continue;
+                        pieces.Add(current);
+                        piecePoints.Add(i);
                     }
                     counts.Add(pieces.Count - before);
                 }

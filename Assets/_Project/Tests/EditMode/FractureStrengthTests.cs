@@ -23,7 +23,7 @@ namespace Unascended.Tests
         private ConvexShape slab;
         private ConvexPieces pieces;
         private ConvexPieces alone;   // the one slab, as the list of shapes to cut
-        private NativeList<int> counts;
+        private NativeList<int> counts, piecePoints;
 
         [SetUp]
         public void SetUp()
@@ -37,6 +37,7 @@ namespace Unascended.Tests
             pieces = new ConvexPieces(Allocator.Persistent);
             alone = new ConvexPieces(Allocator.Persistent);
             counts = new NativeList<int>(Allocator.Persistent);
+            piecePoints = new NativeList<int>(Allocator.Persistent);
             TowerBuilder.Build(new TowerShape
             {
                 Height = 20f,
@@ -59,12 +60,13 @@ namespace Unascended.Tests
             pieces.Dispose();
             alone.Dispose();
             counts.Dispose();
+            piecePoints.Dispose();
         }
 
         private void Fracture(double3 hit, in FractureAmounts amounts, uint seed)
         {
             SpreadFracture.Scatter(alone, 0, hit, amounts, seed, points);
-            SpreadFracture.Cut(alone, points.AsArray(), ref pieces, counts);
+            SpreadFracture.Cut(alone, points.AsArray(), ref pieces, counts, piecePoints);
         }
 
         /// <summary>Loads a slab and returns a spot on its outer face. (0.5, 0.5) is the middle, (0, 0) a corner.</summary>
