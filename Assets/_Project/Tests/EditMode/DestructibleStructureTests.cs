@@ -97,6 +97,35 @@ namespace Unascended.Tests
         private static readonly Vector3 Front = new Vector3(10f, 5f, 0.25f);
 
         [Test]
+        public void WarmUpLeavesAFreshTowerAndRealHitsGiveTheSamePieces()
+        {
+            Transform t = host.transform;
+            Apply(Shoot(Front, Vector3.left), 4, out HitRecord without, out _);
+            float3[] expected = Corners(tower.Live);
+
+            spawner.Spawn();
+            int freshMeshes = Resources.FindObjectsOfTypeAll<Mesh>().Length;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            spawner.WarmUp();
+            TestContext.WriteLine($"Warm-up took {watch.Elapsed.TotalMilliseconds:0.0} ms");
+            tower = spawner.Structure;
+
+            Assert.AreEqual(180, tower.Live.Count);
+            Assert.AreEqual(180, tower.Live.NextId, "No chunk numbers used up");
+            Assert.AreEqual(180, spawner.TowerRoot.childCount);
+            Assert.AreEqual(2, t.childCount, "One tower and one floor");
+            Assert.AreEqual(0, tower.WaitingCount);
+            Assert.AreEqual(0, tower.LastBreak.PieceCount);
+            Assert.AreEqual(freshMeshes, Resources.FindObjectsOfTypeAll<Mesh>().Length, "No practice meshes left behind");
+
+            log = new HitLog(12345u);
+            Apply(Shoot(Front, Vector3.left), 4, out HitRecord with, out _);
+            Assert.AreEqual(without.Seed, with.Seed);
+            Assert.AreEqual(without.SlabId, with.SlabId);
+            CollectionAssert.AreEqual(expected, Corners(tower.Live));
+        }
+
+        [Test]
         public void HitSwapsTheSlabsInReachForPiecesAndLeavesTheOthersAlone([Values(1, 2, 3, 4)] int tier)
         {
             var before = new Dictionary<int, (GameObject go, Mesh mesh, Vector3 at)>();

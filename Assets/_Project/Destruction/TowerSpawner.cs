@@ -65,7 +65,11 @@ namespace Unascended.Destruction
         /// <summary>Number of slab objects made by the last spawn.</summary>
         public int SlabCount { get; private set; }
 
-        private void Start() => Spawn();
+        private void Start()
+        {
+            Spawn();
+            WarmUp();
+        }
 
         private void OnDestroy() => Clear();
 
@@ -96,14 +100,32 @@ namespace Unascended.Destruction
             Physics.SyncTransforms();
         }
 
+        /// <summary>
+        /// Practice breaks before the first picture is drawn (Step 3 slice 3f1). C# code is compiled the first time it
+        /// runs, which made the first real break freeze the game for about 100 ms. Breaks the tower as strongly as
+        /// possible, once whole and once where it is already broken, then builds it again from scratch. Nothing is
+        /// recorded and no chunk numbers are used up, so real hits give the same pieces as without this.
+        /// </summary>
+        public void WarmUp()
+        {
+            if (Structure == null || fracture == null || budgets == null || tower.Material == null) return;
+            int strongest = tower.Material.HardnessTier + fracture.DepthCount - 1;
+            int slab = SlabCount / 2;
+            float3 spot = Structure.ObjectFor(slab).transform.localPosition;
+            if (!Structure.TryBreak(slab, spot, strongest, 1u, out _)) return;   // indestructible: nothing to practise
+            Structure.TryBreak(Structure.Live.PieceAt(slab, spot), spot, strongest, 2u, out _);
+            Structure.FinishBuilding();
+            Spawn();
+        }
+
         /// <summary>Destroys the spawned objects and their meshes.</summary>
         public void Clear()
         {
             // Not "!= null": when Play stops, the object may already be gone but still needs releasing.
             if (!ReferenceEquals(Structure, null)) Structure.Release();
             Structure = null;
-            if (TowerRoot != null) DestroySafely(TowerRoot.gameObject);
-            if (Floor != null) DestroySafely(Floor.gameObject);
+            RemoveNow(TowerRoot);
+            RemoveNow(Floor);
             for (int i = 0; i < spawnedMeshes.Count; i++)
             {
                 if (spawnedMeshes[i] != null) DestroySafely(spawnedMeshes[i]);
@@ -235,6 +257,14 @@ namespace Unascended.Destruction
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
             return go;
+        }
+
+        /// <summary>Destroy waits until the end of the frame. Switching off removes colliders and drawing now.</summary>
+        private static void RemoveNow(Transform target)
+        {
+            if (target == null) return;
+            target.gameObject.SetActive(false);
+            DestroySafely(target.gameObject);
         }
 
         private static void DestroySafely(Object target)

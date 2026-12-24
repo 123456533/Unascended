@@ -328,6 +328,12 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Both limits for optimising were passed: the first break after starting Unity makes a frame of about 100 ms (limit 33), and a tier 4 break on undamaged wall takes 24 to 25 ms in one frame (limit 8). Later frames stay under 33 ms (longest 30.4). The 8 ms limit is judged on the most work in one frame, because spreading over frames is an approved fix and does not shorten the total.
   - Any optimisation needs its own plan, approved by the owner. Nothing is optimised yet.
 
+- Slice 3f1 built (2026-12-23, approved by the owner): a hidden warm-up when the scene loads. `TowerSpawner.WarmUp` breaks the tower twice at full strength before the first picture (once whole, once where it is already broken), then builds it again from scratch. Reason: C# code is compiled the first time it runs.
+  - First break after starting Unity: longest frame 102.4 ms before, 28.2 ms after (`tools/measure-breaks.ps1`, one run). The remaining extra few ms compared with later breaks were not looked into.
+  - Real hits give exactly the same pieces as without it (new test). Nothing is recorded and no chunk numbers are used up.
+  - Cost: loading takes longer. About 39 ms in an Edit mode test where the code was already compiled; the first load after starting Unity takes longer (not measured).
+  - Tests: EditMode 490 to 491.
+
 ## Work stopped here (2026-12-23, Step 3 slice 3f measured)
 
 Slice 3f is measured and recorded: EditMode 490 of 490 passed. Both limits for optimising were passed, so Step 3 is not closed. Next: the owner decides on an optimisation plan (first break about 100 ms; tier 4 break 24 to 25 ms in one frame).
