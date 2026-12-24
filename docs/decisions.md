@@ -450,7 +450,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Run once in Play mode by a temporary script (not kept): 5 of 6, 21 of 24, 47 of 53 and 38 of 41 pieces on the ground 7 s after the shot, furthest 15 m. After `B` the top dropped 2 m in 1 s, and 7.3 m by 7 s. Worst frame 18 to 22 ms during hits and collapse, without screenshots, but 107 ms at the first shot (for slice 4f).
   - Tests: EditMode 545 to 552.
 - Slice 4a2 closed (2026-12-24): the owner ran the fourth Play check and reported that it all looks good. The owner chose to go straight to 4b, so load-bearing failure is not added before it; it stays on the Revisit list.
-- Slice 4b built (2026-12-24), waiting for the owner's Play check: hits break what fell, bodies split, bodies off the floor are removed. Code choices (not game rules):
+- Slice 4b built and closed (2026-12-24, the owner reported that everything looks good): hits break what fell, bodies split, bodies off the floor are removed. Code choices (not game rules):
   - Fallen chunks live in a second chunk list (`DestructibleStructure.Fallen`), with their shapes where they were before they fell. A hit on a moved and turned body is turned back to there, so the wall's breaking code is used unchanged. Only the body that was hit breaks, not others lying against it.
   - A hit record on a fallen chunk stores that turned-back spot. So the records alone give the same chunks again, standing and fallen, whatever the physics did (tested).
   - Pieces made by breaking something that fell are numbered from 1,000,000, so the standing tower's numbers never depend on them.
@@ -489,9 +489,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4b built, waiting for the owner's Play check)
+## Work stopped here (2026-12-24, slice 4b closed, 4c not started)
 
-Slice 4b is built and committed in two parts: EditMode 564 of 564 passed, and one automatic run in Play mode (entry above). Next: the owner's Play check (shoot the top while it falls and after it lands). Then, in a fresh session, slice 4c (landing damage). Nothing of 4c is built.
+Slice 4b is built and committed in two parts: EditMode 564 of 564 passed, and one automatic run in Play mode (entry above). The owner reported that everything looks good, so it is closed. Next, in a fresh session: slice 4c (landing damage). Nothing of 4c is built. Before 4e, the owner still has to answer the four questions under "Evaporation".
 
 Earlier note (slice 4a2 closed), kept for the record:
 
