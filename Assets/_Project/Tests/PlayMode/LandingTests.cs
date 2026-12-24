@@ -17,6 +17,8 @@ namespace Unascended.Tests
     /// </summary>
     public class LandingTests
     {
+        private const float Density = 2500f;
+
         private TowerSpawner spawner;
         private DestructibleStructure tower;
         private HitLog log;
@@ -95,6 +97,49 @@ namespace Unascended.Tests
             Assert.IsTrue(loose.All(b => b != null && b.worldCenterOfMass.y < 1.5f), "All landed");
             Assert.AreEqual(0, tower.Landings.Count);
             Assert.AreEqual(chunks, tower.Fallen.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator JustBelowTheSizeLimitABodyStaysWholeAndJustAboveItBreaks()
+        {
+            // The same body twice, with the limit moved to just above and just below its size. In a copy of the data file.
+            System.Reflection.FieldInfo Field(System.Type type, string field) =>
+                type.GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            float volume = KnockLoose()[0].mass / Density;
+            FractureData copy = Object.Instantiate((FractureData)Field(typeof(TowerSpawner), "fracture").GetValue(spawner));
+            Field(typeof(TowerSpawner), "fracture").SetValue(spawner, copy);   // the next test loads the scene again
+            foreach ((float limit, bool whole) in new[] { (1.01f * volume, true), (0.99f * volume, false) })
+            {
+                Field(typeof(FractureData), "landingLeastVolume").SetValue(copy, limit);
+                var landings = new List<LandingRecord>();
+                yield return DropHeaviest(10f, landings);
+                Debug.Log($"{volume:0.00} m3 from 10 m, limit {limit:0.00} m3: {landings.Count} breaks");
+                if (whole) Assert.AreEqual(0, landings.Count);
+                else Assert.Greater(landings.Count, 0);
+            }
+            Object.Destroy(copy);
+        }
+
+        [UnityTest]
+        public IEnumerator SmallRubbleLandsWholeFromHighUpAndSpellsStillBreakIt()
+        {
+            Rigidbody[] all = KnockLoose(), small = all.Where(b => b.mass < Density).ToArray();
+            foreach (Rigidbody big in all.Except(small)) big.isKinematic = true;   // out of the way
+            Assert.Greater(small.Length, 20);
+            for (int i = 0; i < small.Length; i++)
+                Hold(small[i], i % 2 == 0 ? 10f + 3f * (i / 2 % 3) : -10f - 3f * (i / 2 % 3), -18f + 3f * (i / 6), 15f);
+            int chunks = tower.Fallen.Count;
+            yield return Steps(4f);
+            Assert.IsTrue(small.All(b => b != null && b.worldCenterOfMass.y < 1.5f), "All landed");
+            Assert.AreEqual(0, tower.Landings.Count);
+            Assert.AreEqual(chunks, tower.Fallen.Count);
+
+            Rigidbody target = small[0];
+            Debug.Log($"{small.Length} pieces landed whole, the biggest {target.mass / Density:0.00} m3");
+            Assert.IsTrue(DestructibleStructure.ApplyHit(log, ChunksIn(target)[0], 1f, 4, target.worldCenterOfMass, Vector3.down, out _, out BreakResult result));
+            Assert.Greater(result.PieceCount, 1, "A spell breaks it");
+            tower.FinishBuilding();
+            Assert.AreEqual(all.Length - 1 + result.BodiesNow, tower.Bodies.Count);
         }
 
         [UnityTest]
@@ -221,6 +266,7 @@ namespace Unascended.Tests
                       $"Heaviest now: {string.Join(", ", tower.Bodies.OrderByDescending(b => b.mass).Take(8).Select(b => (b.mass / 1000f).ToString("0")))} t. Most break work in a frame {work:0} ms" +
                       $". Per depth: {string.Join(" ", Enumerable.Range(1, 4).Select(d => tower.Landings.Count(l => l.Depth == d)))}. " +
                       $"Bodies {bodies} to {tower.Bodies.Count}. Longest frame {worst * 1000f:0} ms");
+            Assert.IsTrue(tower.Landings.All(l => l.Mass >= Density), "Nothing under 1 m3 broke by landing");
             Assert.Greater(ofTop.Length, 0, "The top broke");
             Assert.Greater(ofTop[0].Parts, 1, "Into large parts");
             Assert.Less(tower.Bodies.Max(b => b.mass), 0.9f * whole);

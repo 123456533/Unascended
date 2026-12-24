@@ -35,6 +35,7 @@ namespace Unascended.Destruction
     /// The part about landing damage (Step 4 slice 4c). When a fallen body touches something with more energy than its
     /// material takes (<see cref="LandingDamage"/>), it breaks at that spot like from a hit. Only the falling body
     /// breaks: the standing structure is never damaged by what lands on it (docs/decisions.md, Revisit list).
+    /// Small rubble stays whole however hard it lands (Step 5 slice 5c, <see cref="LandingDamage.StaysWhole"/>).
     /// A big body also splits along a few large cracks (slice 4d, <see cref="LiveChunks.SplitWide"/>).
     ///
     /// Touches are noted during the physics step and carried out in Update, the hardest first, within the same time
@@ -135,6 +136,7 @@ namespace Unascended.Destruction
         internal void Touched(LandingSensor sensor, Collision collision)
         {
             if (sensor.Pause > 0f || material == null || material.Indestructible || Fallen == null) return;
+            if (LandingDamage.StaysWhole(sensor.Body.mass / material.Density, fracture)) return;
             Rigidbody other = collision.rigidbody;
             LandingSensor otherSensor = null;
             if (other != null) other.TryGetComponent(out otherSensor);
