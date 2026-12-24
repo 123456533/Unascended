@@ -389,12 +389,38 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Contact check: on a broken tower of 319 chunks, all surfaces minus twice the contacts equal the outside of the untouched tower (675.232 m²), so no contact is missed or counted twice.
   - Tests: EditMode 499 to 520. Checked by hand with two deliberate bugs together (small pieces never come loose, contact areas measured wrongly): 8 tests failed; restoring the code brought back exactly the version that passed 520 of 520.
 
+- Slice 4a2, part built (2026-12-23): bodies and falling work, but the top jams on the rubble. Stopped for the owner to choose a fix, as the plan says. Key `B` is not connected yet. Code choices (not game rules):
+  - A hit decides at once what falls, and it leaves the chunk list then. The bodies are let go when every piece of the break has its object, a few frames later, because new pieces would overlap old objects and be thrown apart.
+  - `LiveChunks.Fallen` keeps the shapes of fallen chunks until their bodies are made. Bodies sit under "Tower (fallen)", next to the Tower object.
+  - New placeholder values: density 2,500 kg/m³ (material files), push on loose pieces 2 m/s (`loosePushSpeed`, fracture file). Groups of attached chunks get no push.
+  - `BaseCut` (for key `B`): level tier 4 hits at 1.5 m height, 12 per round, 0.1 s apart, at most 3 rounds, until more than half the chunks fall as one group. Recorded hits by the same rules, but no icicle flies, and the shots look past fallen pieces. The same cut comes out at 20 and 144 frames per second.
+  - The warm-up's second practice hit now goes to a standing leftover, because the small pieces have fallen.
+  - Shots can now meet pieces in the air, so which chunk a quick second icicle hits depends on Unity's physics. The same hit records still give the same tower.
+  - Step 3 tests changed because pieces no longer stay in place (all in `DestructibleStructureTests`): `HitSwapsTheSlabsInReach...`, `EveryPieceHasItsNumber...` (top down, fallen pieces checked too; corner limit 2 mm to 3 mm, because the new order of hits gave one of 2.13 mm), `HittingAPieceBreaksItAgain` (now `HittingAStandingPiece...`), `ManyHitsOnOneSpotEndInPiecesTooSmallToBreak` (now `...MakeAHoleThroughTheWall`), `PiecesThatBreakBeforeTheyHaveObjects...`, `SecondHitInTheSameFrame...`, `SlabsWaitingForTheirPieces...`, `MaterialDecides...`, `ReadoutShows...`.
+  - One tier 1 hit can already open a hole through the 1 m wall (seen in one test).
+  - Tests: EditMode 520 to 533. Nothing run in Play mode.
+- Slice 4a2 jam measurements (2026-12-23): Unity's physics run in Edit mode tests, 8 cuts per row (4 save seeds, cut at 1.5 m and at 4 m). The top always comes off as one body (561 to 671 t). A free fall of 1 m takes 0.45 s. The friction, size and ignore rows were switched on when the cut was complete, with the 2 m/s push. The experiment code was not kept.
+
+  | What was tried | Time until the top had dropped 1 m |
+  |---|---|
+  | Push 2 m/s (built) | 2.2 to 6.3 s, and 3 of 8 not within 8 s |
+  | Push 5 m/s | 1.6 to 6.2 s |
+  | Push 8 m/s | 1.1 to 5.5 s |
+  | Push 12 m/s | 0.8 to 5.5 s |
+  | Loose pieces 10% smaller | 0.7 to 2.7 s |
+  | Loose pieces almost without friction (0.05) | 0.5 to 2.8 s |
+  | Loose pieces pass through the big group | 0.4 to 2.7 s |
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: ask the owner after the slice 4a2 Play check, before 4b, whether to add a slice for it.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-23, slice 4a1 built)
+## Work stopped here (2026-12-23, slice 4a2 waiting for a decision)
+
+Bodies and falling are built and committed (EditMode 533 of 533 passed, not run in Play mode). The cut-off top jams on the rubble, and a stronger push alone is not enough (measurements above). Next: the owner chooses a fix. Then build it, connect key `B` (controls file, `BaselineCaster`, readout line, controls tests), try it in Play mode, and give the owner the Play check: press `B` and watch the top drop as one jagged piece; single shots at each tier, do small pieces fall out naturally?
+
+Earlier note (slice 4a1 built), kept for the record:
 
 Slice 4a1 (attachments and what falls, logic and tests only) is built and committed: EditMode 520 of 520 passed. Nothing visible changed, so it needs no Play check. Next, in a fresh session: slice 4a2 (cut the base, the top falls as one piece), as in the approved Step 4 plan above. It connects `Attachments` to `DestructibleStructure`. After the owner's 4a2 Play check, ask whether to add a slice for load-bearing failure before 4b (Revisit list).
 
