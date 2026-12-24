@@ -57,6 +57,14 @@ namespace Unascended.Destruction
         [Range(0f, 1f)]
         [SerializeField] private float looseFriction = 0.05f;
 
+        [Tooltip("A loose piece stays slippery until it has moved this far, in metres, so it can get out of the wall.")]
+        [Min(0f)]
+        [SerializeField] private float gripAfterDistance = 0.5f;
+
+        [Tooltip("Seconds after that until it gets normal friction, so it does not slide across the ground.")]
+        [Min(0f)]
+        [SerializeField] private float gripAfterSeconds = 0.5f;
+
         [Tooltip("A hit throws a loose piece back toward the shooter when something solid is this close behind it, in metres.")]
         [Min(0f)]
         [SerializeField] private float blockedWithin = 1f;
@@ -67,6 +75,8 @@ namespace Unascended.Destruction
         public float BuildMillisecondsPerFrame => buildMillisecondsPerFrame;
         public float LooseFriction => looseFriction;
         public float BlockedWithin => blockedWithin;
+        public float GripAfterDistance => gripAfterDistance;
+        public float GripAfterSeconds => gripAfterSeconds;
 
         /// <summary>Amounts for a depth, counting from 1. Deeper than the list goes means the last entry.</summary>
         public FractureAmounts AmountsFor(int depth)

@@ -85,6 +85,16 @@ namespace Unascended.Destruction
         private readonly List<Blow> blows = new List<Blow>();
         private readonly List<Rigidbody> shoved = new List<Rigidbody>();   // working space
         private PhysicsMaterial slippery;
+
+        // A loose piece that is still slippery.
+        private struct SlipperyPiece
+        {
+            public Rigidbody Body;
+            public Vector3 Start;       // where it was let go
+            public float SecondsAway;   // since it got far enough from there
+        }
+
+        private readonly List<SlipperyPiece> slipperyPieces = new List<SlipperyPiece>();
         private Transform fallenRoot;
         private int workFrame = -1;
         private double workMilliseconds;   // spent in frame workFrame
@@ -140,6 +150,7 @@ namespace Unascended.Destruction
             bodies.Clear();
             looseBodies.Clear();
             blows.Clear();
+            slipperyPieces.Clear();
             DestroySafely(slippery);
             slippery = null;
             if (fallenRoot != null)
@@ -277,6 +288,29 @@ namespace Unascended.Destruction
 
         private void Update() => ContinueBuilding(Time.frameCount);
 
+        private void FixedUpdate() => RestoreFriction(Time.fixedDeltaTime);
+
+        /// <summary>
+        /// Gives loose pieces normal friction again a moment after they got away from where they broke off, so they do not
+        /// slide across the ground (owner decision 2026-12-24). Pieces still wedged in place stay slippery. Works on any
+        /// ground. Call once per physics step.
+        /// </summary>
+        public void RestoreFriction(float seconds)
+        {
+            for (int i = slipperyPieces.Count - 1; i >= 0; i--)
+            {
+                SlipperyPiece piece = slipperyPieces[i];
+                float far = fracture.GripAfterDistance;
+                if (piece.SecondsAway <= 0f && (piece.Body.position - piece.Start).sqrMagnitude < far * far) continue;
+                piece.SecondsAway += seconds;
+                slipperyPieces[i] = piece;
+                if (piece.SecondsAway < fracture.GripAfterSeconds) continue;
+                piece.Body.GetComponent<Collider>().sharedMaterial = null;   // Unity's normal friction
+                slipperyPieces[i] = slipperyPieces[slipperyPieces.Count - 1];
+                slipperyPieces.RemoveAt(slipperyPieces.Count - 1);
+            }
+        }
+
         /// <summary>
         /// Swaps waiting chunks for their pieces until this frame's time is used up, counting what hits already
         /// used in the same frame, then lets go what falls. A new frame always does at least one step, so it finishes
@@ -383,6 +417,7 @@ namespace Unascended.Destruction
                 if (!group.Loose) continue;
                 looseBodies.Add(body);
                 go.GetComponent<Collider>().sharedMaterial = slippery;
+                slipperyPieces.Add(new SlipperyPiece { Body = body, Start = go.transform.position });
             }
             falling.Clear();
             fallingIds.Clear();

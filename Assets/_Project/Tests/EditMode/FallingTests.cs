@@ -77,6 +77,13 @@ namespace Unascended.Tests
             return result;
         }
 
+        /// <summary>One physics step, as in the game.</summary>
+        private void StepPhysics()
+        {
+            tower.RestoreFriction(Step);
+            Physics.Simulate(Step);
+        }
+
         private static ImpactTarget[] ChunksIn(Rigidbody body) => body.GetComponentsInChildren<ImpactTarget>();
 
         [Test]
@@ -157,11 +164,31 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void LoosePiecesGripAgainAMomentAfterTheyGotAway()
+        {
+            Hit(Front, Vector3.left, 4);
+            tower.FinishBuilding();
+            Rigidbody[] loose = tower.Bodies.Where(b => b.TryGetComponent(out Collider c) && c.sharedMaterial != null).ToArray();
+            Assert.Greater(loose.Length, 10);
+            bool Slippery(Rigidbody b) => b.GetComponent<Collider>().sharedMaterial != null;
+
+            // The first moves 0.6 m, the second 0.4 m, the rest stay. Physics does not run here.
+            loose[0].position += Vector3.right * 0.6f;
+            loose[1].position += Vector3.right * 0.4f;
+            tower.RestoreFriction(0.3f);
+            Assert.IsTrue(loose.All(Slippery), "0.3 s is too soon");
+            tower.RestoreFriction(0.3f);
+            Assert.IsFalse(Slippery(loose[0]), "Far enough for 0.6 s");
+            for (int i = 0; i < 100; i++) tower.RestoreFriction(1f);
+            Assert.IsTrue(loose.Skip(1).All(Slippery), "Still in place, so still slippery");
+        }
+
+        [Test]
         public void HitsOnFallenPiecesAreRecordedAndBreakNothing()
         {
             Hit(Front, Vector3.left, 4);
             tower.FinishBuilding();
-            for (int i = 0; i < 10; i++) Physics.Simulate(Step);
+            for (int i = 0; i < 10; i++) StepPhysics();
             int stand = tower.Live.Count, bodies = tower.Bodies.Count, recorded = log.Hits.Count;
             float before = (float)tower.LastBreak.Milliseconds;
             foreach (Rigidbody body in tower.Bodies)
@@ -198,7 +225,7 @@ namespace Unascended.Tests
                     cut.Report(result);
                 }
                 tower.ContinueBuilding(Time.frameCount + frame);
-                for (physicsTime += 1f / fps; physicsTime >= Step; physicsTime -= Step) Physics.Simulate(Step);
+                for (physicsTime += 1f / fps; physicsTime >= Step; physicsTime -= Step) StepPhysics();
             }
             return tower.Bodies.OrderByDescending(b => b.mass).FirstOrDefault();
         }
@@ -231,7 +258,7 @@ namespace Unascended.Tests
             float start = top.worldCenterOfMass.y, seconds = 0f;
             while (start - top.worldCenterOfMass.y < 1f && seconds < 6f)
             {
-                Physics.Simulate(Step);
+                StepPhysics();
                 seconds += Step;
             }
             TestContext.WriteLine($"Save {save}: dropped 1 m after {seconds:0.0} s");

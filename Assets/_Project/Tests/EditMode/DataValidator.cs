@@ -143,6 +143,8 @@ namespace Unascended.Tests
                         problems.Add($"{label}: build time per frame is {fracture.BuildMillisecondsPerFrame}, it must be above 0 and finite.");
                     if (!(fracture.LooseFriction >= 0f && fracture.LooseFriction <= 1f))
                         problems.Add($"{label}: loose friction is {fracture.LooseFriction}, it must be from 0 to 1.");
+                    CheckAtLeast(fracture.GripAfterDistance, "grip after distance", label, problems);
+                    CheckAtLeast(fracture.GripAfterSeconds, "grip after seconds", label, problems);
                     CheckAtLeast(fracture.BlockedWithin, "blocked within", label, problems);
                     if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))

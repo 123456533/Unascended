@@ -29,4 +29,6 @@ MonoBehaviour:
   grazeDepth: 0.05
   buildMillisecondsPerFrame: 8
   looseFriction: 0.05
+  gripAfterDistance: 0.5
+  gripAfterSeconds: 0.5
   blockedWithin: 1
