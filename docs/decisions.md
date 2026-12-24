@@ -448,15 +448,16 @@ Newest at the bottom. Add the date, the decision and the reason.
     - Furthest piece at power 1 and 2: 124 and 453 m before; 19 and 57 m now. The far ones are pieces that go off the edge of the floor, which are not removed until 4b.
   - Run once in Play mode by a temporary script (not kept): 5 of 6, 21 of 24, 47 of 53 and 38 of 41 pieces on the ground 7 s after the shot, furthest 15 m. After `B` the top dropped 2 m in 1 s, and 7.3 m by 7 s. Worst frame 18 to 22 ms during hits and collapse, without screenshots, but 107 ms at the first shot (for slice 4e).
   - Tests: EditMode 545 to 552.
+- Slice 4a2 closed (2026-12-24): the owner ran the fourth Play check and reported that it all looks good. The owner chose to go straight to 4b, so load-bearing failure is not added before it; it stays on the Revisit list.
 
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
-- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: ask the owner after the slice 4a2 Play check, before 4b, whether to add a slice for it.
+- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4a2 built, before the owner's Play check)
+## Work stopped here (2026-12-24, slice 4a2 closed, 4b not started)
 
-Slice 4a2 is built and committed: EditMode 552 of 552 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force, the second to normal friction coming back, the third to a wall that absorbs force, a speed limit and tugs (entries above). Next: the owner's fourth Play check. Then ask whether to add a slice for load-bearing failure before 4b.
+Slice 4a2 is built and committed: EditMode 552 of 552 passed, and one automatic run in Play mode. The owner's first look led to slippery rubble and icicle force, the second to normal friction coming back, the third to a wall that absorbs force, a speed limit and tugs (entries above). The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 4b, as in the approved Step 4 plan above (falling and landed pieces can be hit by the same rules as the wall, a body splits if its connection is cut, bodies that fall off the floor are removed). Nothing of 4b is built. Today a hit on a fallen piece is recorded and shoves it, but breaks nothing, and `LiveChunks` forgets fallen chunks once their bodies are made (`ForgetFallen`).
 
 Earlier note (slice 4a1 built), kept for the record:
 
