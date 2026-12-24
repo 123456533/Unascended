@@ -411,14 +411,22 @@ Newest at the bottom. Add the date, the decision and the reason.
   | Loose pieces almost without friction (0.05) | 0.5 to 2.8 s |
   | Loose pieces pass through the big group | 0.4 to 2.7 s |
 
+- Slice 4a2 jam fixed and key `B` connected (2026-12-24). The owner asked for velocity instead of slippery rubble, at 12 m/s; built as an outward kick for the rubble under a big falling group. Normal hits keep the 2 m/s push.
+  - Measured as before (8 cuts each), time until the top had dropped 1 m: kick 0.5 to 2.9 s; slippery rubble 0.5 to 2.8 s; both together 0.4 to 2.7 s, but then about 90% of the rubble slid off the floor (kick alone: about 4 to 13%).
+  - Rule (placeholders in the fracture file): a group of at least 20 m³ (`collapseLeastVolume`) kicks loose pieces below its balance point and within its width, down to 5 m under its lowest point (`collapseKickDepth`), away from its middle at 12 m/s (`collapseKickSpeed`).
+  - Tests: EditMode 533 to 542. With the built rule the top dropped 1 m in 0.5 to 1.3 s (4 save seeds, cut at 1.5 m).
+  - Run once in Play mode by a temporary script with a pretend mouse and keyboard (not kept), and seen in screenshots: `B` took off the top (602 t) in 0.43 s, it dropped 1.3 m in 0.7 s and 2.4 m in 7 s, and leaned on the rubble without falling over.
+  - Seen there, for the owner to judge: after one shot per tier, 90 of 93 fallen small pieces were still sitting in the wall. They are loose, but wedged between their neighbours.
+  - Seen there, for slice 4e: frames up to 54 ms during the collapse (limit 33 ms). The screenshots taken at the same time may be part of that. Not measured properly yet.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: ask the owner after the slice 4a2 Play check, before 4b, whether to add a slice for it.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-23, slice 4a2 waiting for a decision)
+## Work stopped here (2026-12-24, slice 4a2 built, before the owner's Play check)
 
-Bodies and falling are built and committed (EditMode 533 of 533 passed, not run in Play mode). The cut-off top jams on the rubble, and a stronger push alone is not enough (measurements above). Next: the owner chooses a fix. Then build it, connect key `B` (controls file, `BaselineCaster`, readout line, controls tests), try it in Play mode, and give the owner the Play check: press `B` and watch the top drop as one jagged piece; single shots at each tier, do small pieces fall out naturally?
+Slice 4a2 is built and committed: EditMode 542 of 542 passed, and one automatic run in Play mode. Next: the owner's Play check (press `B`: does the top drop as one jagged piece? Single shots at each tier: do small pieces fall out naturally? The automatic run says mostly not). Then ask whether to add a slice for load-bearing failure before 4b.
 
 Earlier note (slice 4a1 built), kept for the record:
 
