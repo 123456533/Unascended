@@ -26,7 +26,7 @@ namespace Unascended.Destruction
         /// <param name="pose">For a chunk that fell: where the structure would be now if it had moved along with the chunk.
         /// Leave out for one that stands.</param>
         public bool TryRecord(ImpactTarget target, float power, int tier, Vector3 worldPoint,
-            Vector3 worldDirection, out HitRecord record, Pose? pose = null)
+            Vector3 worldDirection, out HitRecord record, Pose? pose = null, Evaporation evaporation = default)
         {
             record = default;
             if (target == null || target.IsFloor) return false;
@@ -50,7 +50,7 @@ namespace Unascended.Destruction
                 localDirection = structure.InverseTransformDirection(direction);
             }
             record = new HitRecord(number, target.SlabId, power, tier, HitSeed.For(saveSeed, number),
-                worldPoint, direction, localPoint, localDirection);
+                worldPoint, direction, localPoint, localDirection, evaporation);
             hits.Add(record);
             return true;
         }

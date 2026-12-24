@@ -26,6 +26,10 @@ namespace Unascended.Destruction
         /// <summary>When it broke by landing: how strongly, from 1. 0 for a hit.</summary>
         public int LandingDepth;
 
+        /// <summary>Number of pieces that dissolved (slice 4e), and their volume in cubic metres.</summary>
+        public int EvaporatedCount;
+        public double EvaporatedVolume;
+
         /// <summary>How many parts large cracks split the body into (slice 4d). 0 or 1: none.</summary>
         public int LargeParts;
 
@@ -75,6 +79,8 @@ namespace Unascended.Destruction
         private NativeList<int> brokenIds;
         private NativeList<int> pieceIds;   // working space
         private NativeList<int> splitIds;   // working space
+        private ConvexPieces evaporated;
+        private float evaporatedWeight;     // of the latest break, each piece counted less the further away, like in ApplyBlows
 
         // One thing that fell: chunks that hold on to each other, or one loose piece.
         private sealed class FallenBody
@@ -98,6 +104,7 @@ namespace Unascended.Destruction
         {
             public Vector3 Point, Direction;
             public float Mass, Speed, Reach;
+            public float Absorbed;        // weight that takes a share of the force but does not fly: pieces that dissolved
             public FallenBody Carrier;    // when set, Point is among the shapes in the chunk list and moves along with this body
             public FallenBody[] Targets;  // what is left of the falling or fallen body that was hit, or null for the structure
         }
@@ -157,6 +164,7 @@ namespace Unascended.Destruction
             brokenIds = new NativeList<int>(32, Allocator.Persistent);
             pieceIds = new NativeList<int>(32, Allocator.Persistent);
             splitIds = new NativeList<int>(64, Allocator.Persistent);
+            evaporated = new ConvexPieces(Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
             this.material = material;
@@ -189,6 +197,7 @@ namespace Unascended.Destruction
             if (brokenIds.IsCreated) brokenIds.Dispose();
             if (pieceIds.IsCreated) pieceIds.Dispose();
             if (splitIds.IsCreated) splitIds.Dispose();
+            if (evaporated.Pieces.IsCreated) evaporated.Dispose();
             holds?.Dispose();
             holds = null;
             fallenHolds?.Dispose();
@@ -243,8 +252,10 @@ namespace Unascended.Destruction
         /// </summary>
         /// <param name="mass">Weight of the projectile in kilograms, for the shove. 0: no shove.</param>
         /// <param name="speed">Its speed in metres per second.</param>
+        /// <param name="evaporation">What dissolves. Leave out for nothing.</param>
         public static bool ApplyHit(HitLog log, ImpactTarget target, float power, int tier, Vector3 worldPoint,
-            Vector3 worldDirection, out HitRecord record, out BreakResult result, float mass = 0f, float speed = 0f)
+            Vector3 worldDirection, out HitRecord record, out BreakResult result, float mass = 0f, float speed = 0f,
+            Evaporation evaporation = default)
         {
             result = default;
             target = CurrentTarget(target, worldPoint);
@@ -254,9 +265,9 @@ namespace Unascended.Destruction
                 body = structure.BodyOf(target.SlabId);
             FallenBody carrier = Carrier(body);
             Pose? pose = carrier != null ? PoseOf(carrier) : null;
-            if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record, pose)) return false;
+            if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record, pose, evaporation)) return false;
             if (structure == null) return true;
-            bool broke = structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result);
+            bool broke = structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result, evaporation);
             FallenBody[] targets = body == null ? null : broke ? structure.remains.ToArray() : new[] { body };
             structure.Shove(worldPoint, worldDirection.normalized, tier, mass, speed, targets, carrier, record.LocalPosition);
             return true;
@@ -337,9 +348,11 @@ namespace Unascended.Destruction
         /// holds it together any more; the hit is where that spot was before it fell. Returns false, changing nothing,
         /// for missing chunks, hits too weak for the material, and when everything in reach is too small to break.
         /// </summary>
-        public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result)
+        public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result, Evaporation evaporation = default)
         {
             result = default;
+            evaporatedWeight = 0f;
+            if (evaporated.Pieces.IsCreated) evaporated.Clear();
             if (material == null || fracture == null || budgets == null) return false;
             int depth = FractureData.DepthFor(powerTier, material.HardnessTier, material.Indestructible);
             if (depth < 1) return false;
@@ -353,6 +366,7 @@ namespace Unascended.Destruction
                 budgets.SmallestToBreak, seed, brokenIds);
             int brokenCount = brokenIds.Length;
             AddWaiting(brokenIds, chunkId);
+            double evaporatedVolume = Evaporate(list, body, hit, count, evaporation);
             if (body != null && landingParts > 1)
             {
                 // The large cracks also go through pieces that this break just made.
@@ -375,11 +389,58 @@ namespace Unascended.Destruction
             {
                 PieceCount = count, BrokenCount = brokenCount, ChunksNow = Live.Count,
                 FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
+                EvaporatedCount = evaporated.Count, EvaporatedVolume = evaporatedVolume,
             };
             AddWork(start);
 
             result = lastBreak;
             return true;
+        }
+
+        /// <summary>
+        /// The pieces the latest hit dissolved, for the spell to draw. Among the shapes in the chunk list:
+        /// <see cref="EvaporatedPose"/> says where that is in the world. Read only, valid until the next hit.
+        /// </summary>
+        public ConvexPieces Evaporated => evaporated;
+
+        /// <summary>See <see cref="Evaporated"/>.</summary>
+        public Pose EvaporatedPose { get; private set; }
+
+        /// <summary>
+        /// Takes out the pieces that dissolve. Call right after the break and before finding what falls, so whatever
+        /// only they held up falls too, by the normal rule. They never get an object. Returns their volume.
+        /// </summary>
+        private double Evaporate(LiveChunks list, FallenBody body, float3 hit, int made, Evaporation evaporation)
+        {
+            list.FindEvaporating(hit, made, evaporation, pieceIds);
+            if (pieceIds.Length == 0) return 0.0;
+            FallenBody carrier = Carrier(body);
+            EvaporatedPose = carrier != null ? PoseOf(carrier) : new Pose(transform.position, transform.rotation);
+            var shape = new ConvexShape(Allocator.Temp);
+            double volume = 0.0;
+            foreach (int id in pieceIds)
+            {
+                int index = list.IndexOf(id);
+                list.Shapes.CopyTo(index, ref shape);
+                evaporated.Add(shape);
+                double one = list.VolumeOf(index);
+                volume += one;
+                evaporatedWeight += (float)one * material.Density * Share(math.distance(Centre(list.Shapes, index), hit));
+            }
+            shape.Dispose();
+            list.Remove(pieceIds.AsArray());
+            return volume;
+        }
+
+        private static readonly Collider[] around = new Collider[64];
+
+        /// <summary>Wakes bodies that lie on a chunk which is about to go. Unity lets still bodies sleep, and they would hang in the air.</summary>
+        private static void WakeWhatRestsOn(GameObject chunk)
+        {
+            Bounds bounds = chunk.GetComponent<Collider>().bounds;
+            int count = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents + 0.1f * Vector3.one, around);
+            for (int i = 0; i < count; i++)
+                if (around[i].attachedRigidbody != null) around[i].attachedRigidbody.WakeUp();
         }
 
         /// <summary>
@@ -773,7 +834,7 @@ namespace Unascended.Destruction
             blows.Add(new Blow
             {
                 Point = wait && carrier != null ? shapePoint : point, Carrier = wait ? carrier : null,
-                Direction = direction, Mass = mass, Speed = speed, Targets = targets,
+                Direction = direction, Mass = mass, Speed = speed, Targets = targets, Absorbed = evaporatedWeight,
                 Reach = fracture.AmountsFor(math.max(1, tier)).reach,
             });
             if (!wait) ApplyBlows();
@@ -792,7 +853,7 @@ namespace Unascended.Destruction
             foreach (Blow blow in blows)
             {
                 shoved.Clear();
-                float sum = 0f;
+                float sum = blow.Absorbed;
                 foreach (Rigidbody piece in looseBodies)
                 {
                     float distance = Vector3.Distance(piece.worldCenterOfMass, blow.Point);
@@ -878,6 +939,7 @@ namespace Unascended.Destruction
         {
             using var timing = BreakMarkers.Objects.Auto();
             waiting.Remove(brokenId);
+            if (evaporated.Count > 0) WakeWhatRestsOn(objects[brokenId]);
             RemoveObject(brokenId);
             Live.PiecesOf(brokenId, pieceIds, Fallen);
             AddPieceObjects(pieceIds);

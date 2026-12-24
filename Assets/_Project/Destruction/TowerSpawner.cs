@@ -119,7 +119,7 @@ namespace Unascended.Destruction
             {
                 if (live[i].Level == ChunkLevel.Slab) continue;
                 spot = Structure.ObjectFor(live[i].Id).transform.localPosition;
-                if (Structure.TryBreak(live[i].Id, spot, strongest, 2u, out _)) break;
+                if (Structure.TryBreak(live[i].Id, spot, strongest, 2u, out _, new Evaporation(1f, 0.5f))) break;
             }
             Structure.FinishBuilding();
             // And one on something that fell (Step 4 slice 4b).

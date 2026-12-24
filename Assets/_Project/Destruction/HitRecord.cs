@@ -40,9 +40,13 @@ namespace Unascended.Destruction
         /// <summary>Direction of travel relative to the tower, length 1. Turned back in the same way for something that fell.</summary>
         public readonly float3 LocalDirection;
 
-        public HitRecord(int number, int slabId, float power, int tier, uint seed,
-            float3 worldPosition, float3 worldDirection, float3 localPosition, float3 localDirection)
+        /// <summary>What dissolves (Step 4 slice 4e). Stored because it decides which chunks are left.</summary>
+        public readonly Evaporation Evaporation;
+
+        public HitRecord(int number, int slabId, float power, int tier, uint seed, float3 worldPosition, float3 worldDirection,
+            float3 localPosition, float3 localDirection, Evaporation evaporation = default)
         {
+            Evaporation = evaporation;
             Number = number;
             SlabId = slabId;
             Power = power;

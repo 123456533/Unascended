@@ -248,6 +248,12 @@ namespace Unascended.Tests
             StringAssert.Contains("icicle length at power 0", problems[0]);
         }
 
+        [TestCase("evaporation", -0.1f, "evaporation is -0.1")]
+        [TestCase("evaporation", 1.1f, "evaporation is 1.1")]
+        [TestCase("evaporation", float.NaN, "evaporation is NaN")]
+        [TestCase("dissolveSeconds", 0f, "dissolve seconds is 0")]
+        [TestCase("dissolveSeconds", float.PositiveInfinity, "dissolve seconds must be a finite")]
+        [TestCase("dissolveDrift", -1f, "dissolve drift is -1")]
         [TestCase("flightSpeed", 0f, "icicle flight speed is 0")]
         [TestCase("lifetimeSeconds", 0f, "icicle lifetime is 0")]
         [TestCase("lifetimeSeconds", -3f, "icicle lifetime is -3")]

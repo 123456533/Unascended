@@ -1,4 +1,5 @@
 using System;
+using Unascended.Destruction;
 using UnityEngine;
 
 namespace Unascended.Magic
@@ -63,6 +64,35 @@ namespace Unascended.Magic
         [Tooltip("Weight of the ice in kilograms per cubic metre. With the size and speed it decides how hard a hit shoves loose pieces.")]
         [Min(0.001f)]
         [SerializeField] private float density = 917f;
+
+        [Header("Evaporation (slice 4e, owner decisions 2026-12-24, placeholders: every spell will differ)")]
+        [Tooltip("Share of the directly hit stone that dissolves instead of becoming rubble. 0 = nothing, 1 = all of it.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float evaporation = 1f;
+
+        [Tooltip("Material of the small particles that dissolving pieces break into. None: the pieces just disappear.")]
+        [SerializeField] private Material dissolveMaterial;
+
+        [Tooltip("Particles per dissolving piece.")]
+        [Min(1)]
+        [SerializeField] private int dissolveParticles = 30;
+
+        [Tooltip("Seconds in which the particles shrink and fade to nothing.")]
+        [Min(0.01f)]
+        [SerializeField] private float dissolveSeconds = 0.4f;
+
+        [Tooltip("Speed at which the particles drift apart, in metres per second.")]
+        [Min(0f)]
+        [SerializeField] private float dissolveDrift = 0.5f;
+
+        public Material DissolveMaterial => dissolveMaterial;
+        public int DissolveParticles => dissolveParticles;
+        public float DissolveSeconds => dissolveSeconds;
+        public float DissolveDrift => dissolveDrift;
+
+        /// <summary>What a hit of this power dissolves: pieces within half the icicle's width of the impact.</summary>
+        public Evaporation EvaporationForPower(float power) =>
+            new Evaporation(evaporation, 0.5f * baseWidthPerLength * LengthForPower(power));
 
         public int Sides => sides;
         public float Density => density;

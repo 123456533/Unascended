@@ -24,3 +24,8 @@ MonoBehaviour:
   flightSpeed: 40
   lifetimeSeconds: 3
   density: 917
+  evaporation: 1
+  dissolveMaterial: {fileID: 0}
+  dissolveParticles: 30
+  dissolveSeconds: 0.4
+  dissolveDrift: 0.5

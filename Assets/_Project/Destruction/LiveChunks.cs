@@ -341,6 +341,42 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
+        /// Finds the pieces that dissolve after a break (Step 4 slice 4e), the nearest first: loose pieces it made that come
+        /// within the radius of the hit, and always the nearest one. Large leftovers never dissolve. With a share
+        /// below 1, stops once that share of their volume is reached. Changes nothing.
+        /// </summary>
+        /// <param name="made">Number of pieces the break made: the last ones in the list.</param>
+        public void FindEvaporating(float3 hit, int made, Evaporation evaporation, NativeList<int> ids)
+        {
+            ids.Clear();
+            if (!(evaporation.Share > 0f)) return;
+            var near = new NativeList<double2>(made, Allocator.Temp);   // distance, place in the list
+            double2 nearest = new double2(double.MaxValue, -1.0);
+            for (int i = chunks.Length - made; i < chunks.Length; i++)
+            {
+                if (!chunks[i].Loose) continue;
+                double distance = math.distance(SpreadFracture.ClosestPoint(shapes, i, hit), (double3)hit);
+                if (distance < nearest.x) nearest = new double2(distance, i);
+                if (distance <= evaporation.Radius) near.Add(new double2(distance, i));
+            }
+            if (near.Length == 0 && nearest.y >= 0.0) near.Add(nearest);
+            near.Sort(new NearestFirst());
+            double total = 0.0, gone = 0.0;
+            for (int n = 0; n < near.Length; n++) total += VolumeOf((int)near[n].y);
+            for (int n = 0; n < near.Length && (evaporation.Share >= 1f || gone < evaporation.Share * total); n++)
+            {
+                gone += VolumeOf((int)near[n].y);
+                ids.Add(chunks[(int)near[n].y].Id);
+            }
+            near.Dispose();
+        }
+
+        private struct NearestFirst : System.Collections.Generic.IComparer<double2>
+        {
+            public int Compare(double2 a, double2 b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y);
+        }
+
+        /// <summary>
         /// Runs a few large cracks through a whole fallen body (Step 4 slice 4d). Every spot belongs to the nearest of a
         /// few points; the cracks lie where that changes, whatever the seams between slabs. Every chunk they cross is
         /// cut, and each chunk gets the number of its part (<see cref="LiveChunk.Side"/>). Loose pieces are left alone.

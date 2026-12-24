@@ -205,6 +205,14 @@ namespace Unascended.Tests
                     CheckAbove(icicle.LifetimeSeconds, 0f, "icicle lifetime", label, problems);
                     CheckAbove(icicle.Density, 0f, "icicle density", label, problems);
                     if (float.IsInfinity(icicle.Density)) problems.Add($"{label}: icicle density must be a finite number.");
+                    float share = icicle.EvaporationForPower(0f).Share;
+                    if (!(share >= 0f && share <= 1f)) problems.Add($"{label}: evaporation is {share}, it must be from 0 to 1.");
+                    if (icicle.DissolveParticles < 1)
+                        problems.Add($"{label}: dissolve particles is {icicle.DissolveParticles}, it must be at least 1.");
+                    CheckAbove(icicle.DissolveSeconds, 0f, "dissolve seconds", label, problems);
+                    if (float.IsInfinity(icicle.DissolveSeconds)) problems.Add($"{label}: dissolve seconds must be a finite number.");
+                    CheckAtLeast(icicle.DissolveDrift, "dissolve drift", label, problems);
+                    if (float.IsInfinity(icicle.DissolveDrift)) problems.Add($"{label}: dissolve drift must be a finite number.");
                     // A finite check too, because "above 0" lets infinity through.
                     if (float.IsInfinity(icicle.FlightSpeed) || float.IsInfinity(icicle.LifetimeSeconds) ||
                         float.IsInfinity(icicle.SpawnDistance) || float.IsInfinity(icicle.BaseWidthPerLength))
