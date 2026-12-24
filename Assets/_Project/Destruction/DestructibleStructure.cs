@@ -23,6 +23,9 @@ namespace Unascended.Destruction
         /// <summary>When something that fell was hit: how many bodies it is now. 0 for a hit on the structure.</summary>
         public int BodiesNow;
 
+        /// <summary>When it broke by landing: how strongly, from 1. 0 for a hit.</summary>
+        public int LandingDepth;
+
         /// <summary>Time for the whole break so far: cutting, meshes, colliders and scene objects.</summary>
         public double Milliseconds;
 
@@ -42,7 +45,7 @@ namespace Unascended.Destruction
     /// they would stay wedged and big groups would jam on them. A hit also shoves the loose pieces around it, with the
     /// momentum (weight times speed) of the projectile.
     /// The bodies are let go only when every piece has its object: before that, new pieces would overlap
-    /// old objects and be thrown apart. Landing breaks nothing yet.
+    /// old objects and be thrown apart. Hard landings break them again (slice 4c, DestructibleStructure.Landing.cs).
     ///
     /// What fell breaks by the same rules (Step 4 slice 4b). It is kept in a second chunk list, <see cref="Fallen"/>, with
     /// the shapes where they were before they fell. A hit on a moved and turned body is turned back to there, so all the
@@ -61,7 +64,7 @@ namespace Unascended.Destruction
     /// and are drawn at full size, so the slab edges around them do not show. Every collider has the exact
     /// shape, so a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
     /// </summary>
-    public sealed class DestructibleStructure : MonoBehaviour
+    public sealed partial class DestructibleStructure : MonoBehaviour
     {
         private readonly Dictionary<int, GameObject> objects = new Dictionary<int, GameObject>();
         private readonly HashSet<Mesh> pieceMeshes = new HashSet<Mesh>();
@@ -76,6 +79,7 @@ namespace Unascended.Destruction
             public bool Loose;             // one small piece knocked loose by a hit
             public bool Slippery;          // for a loose piece: whether it starts slippery
             public Rigidbody Rb;           // null until it is let go
+            public LandingSensor Sensor;   // on the same object
             public FallenBody Source;      // until then: the body it splits off from, or null for the structure
             public Vector3 Centre;         // where the Rigidbody's origin is among the shapes in the chunk list
             public bool Gone;              // everything it was made of is in other bodies now
@@ -194,6 +198,8 @@ namespace Unascended.Destruction
             looseBodies.Clear();
             blows.Clear();
             slipperyPieces.Clear();
+            landings.Clear();
+            anyLanding = false;
             DestroySafely(slippery);
             slippery = null;
             if (fallenRoot != null)
@@ -373,12 +379,17 @@ namespace Unascended.Destruction
         /// <summary>True while a break still has objects to make or bodies to let go.</summary>
         public bool IsBuilding => waiting.Count > 0 || falling.Count > 0 || splitting.Count > 0 || blows.Count > 0;
 
-        private void Update() => ContinueBuilding(Time.frameCount);
+        private void Update()
+        {
+            do ContinueBuilding(Time.frameCount);
+            while (BreakNextLanding(Time.frameCount));
+        }
 
         private void FixedUpdate()
         {
             TendLoosePieces(Time.fixedDeltaTime);
             RemoveLostBody();
+            RememberMotion(Time.fixedDeltaTime);
         }
 
         /// <summary>
@@ -593,8 +604,10 @@ namespace Unascended.Destruction
                 keep = g;
             }
 
-            // Pieces of a loose piece that lies about already have nothing to slide out of.
-            bool slip = !body.Loose || (body.Rb == null ? body.Slippery : body.Rb.GetComponent<Collider>().sharedMaterial != null);
+            StopLandings(body);
+            // Pieces of a loose piece that lies about already have nothing to slide out of. Nor has what breaks by landing.
+            bool slip = !breakingLanding &&
+                (!body.Loose || (body.Rb == null ? body.Slippery : body.Rb.GetComponent<Collider>().sharedMaterial != null));
             FallenBody source = body.Rb != null ? body : body.Source;
             body.Chunks.Clear();
             remains.Clear();
@@ -682,6 +695,7 @@ namespace Unascended.Destruction
                 body.Rb.mass = MassOf(body);
                 body.Rb.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
                 bodies.Add(body.Rb);
+                AddSensor(body);
                 if (!body.Loose) continue;
                 looseBodies.Add(body.Rb);
                 if (!body.Slippery) continue;
@@ -703,6 +717,7 @@ namespace Unascended.Destruction
                     continue;
                 }
                 body.Rb.mass = MassOf(body);
+                StartPause(body);
                 MoveOn(body, body);
                 body.Rb.WakeUp();
             }

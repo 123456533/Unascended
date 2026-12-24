@@ -274,6 +274,9 @@ namespace Unascended.Tests
             var b = new BreakResult { PieceCount = 40, BrokenCount = 6, ChunksNow = 296, BodiesNow = 9, Milliseconds = 12.34, Frames = 3, LongestFrame = 7.89 };
             Assert.AreEqual("Last break: 40 pieces from 6 chunks   (now 9 bodies)\n   12.3 ms over 3 frames, longest 7.9 ms",
                 BaselineCaster.DescribeLastBreak(b));
+            b.LandingDepth = 2;
+            Assert.AreEqual("Last landing (depth 2): 40 pieces from 6 chunks   (now 9 bodies)\n   12.3 ms over 3 frames, longest 7.9 ms",
+                BaselineCaster.DescribeLastBreak(b));
         }
     }
 }

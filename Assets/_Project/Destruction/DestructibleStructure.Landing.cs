@@ -1,0 +1,158 @@
+using System.Collections.Generic;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Unascended.Destruction
+{
+    /// <summary>Everything about one break by landing. For the readout, debugging and tests.</summary>
+    public readonly struct LandingRecord
+    {
+        public readonly int Number, Chunk, Depth;
+        public readonly uint Seed;
+        public readonly float Speed, Mass;
+
+        /// <summary>The spot among the shapes in the chunk list, like <see cref="HitRecord.LocalPosition"/>.</summary>
+        public readonly float3 Point;
+
+        public LandingRecord(int number, in Landing landing, float3 point, int depth, uint seed, float mass)
+        {
+            Number = number;
+            Chunk = landing.Chunk;
+            Point = point;
+            Speed = landing.Speed;
+            Depth = depth;
+            Seed = seed;
+            Mass = mass;
+        }
+    }
+
+    /// <summary>
+    /// The part about landing damage (Step 4 slice 4c). When a fallen body touches something with more energy than its
+    /// material takes (<see cref="LandingDamage"/>), it breaks at that spot like from a hit. Only the falling body
+    /// breaks: the standing structure is never damaged by what lands on it (docs/decisions.md, Revisit list).
+    ///
+    /// Touches are noted during the physics step and carried out in Update, the hardest first, within the same time
+    /// per frame as other breaking. The spot is kept among the shapes, so waiting a few frames does not move it.
+    ///
+    /// Landings depend on Unity's physics, which is not exactly repeatable. So they have their own numbers and seeds
+    /// and are not in the hit log: otherwise they would change the seeds of later hits, and with them the standing tower.
+    /// </summary>
+    public sealed partial class DestructibleStructure
+    {
+        /// <summary>Stands in for the save seed, so landings do not repeat the patterns of the hits. Any number will do.</summary>
+        private const uint LandingSeed = 0x4C414E44u;
+
+        private readonly List<LandingRecord> landings = new List<LandingRecord>();
+        private bool anyLanding;       // some sensor has one waiting
+        private bool breakingLanding;  // the break going on now comes from a landing
+
+        /// <summary>Every break by landing so far, in order.</summary>
+        public IReadOnlyList<LandingRecord> Landings => landings;
+
+        private void AddSensor(FallenBody body)
+        {
+            body.Sensor = body.Rb.gameObject.AddComponent<LandingSensor>();
+            body.Sensor.Structure = this;
+            body.Sensor.Body = body.Rb;
+            body.Sensor.Centre = body.Centre;
+            StartPause(body);
+        }
+
+        /// <summary>What just broke, or broke off, cannot be broken by landing for a moment.</summary>
+        private void StartPause(FallenBody body)
+        {
+            body.Sensor.Pause = fracture.LandingPauseSeconds;
+            body.Sensor.HasLanding = false;
+        }
+
+        /// <summary>From the break until the parts are let go: what the body lands on in between does not count.</summary>
+        private static void StopLandings(FallenBody body)
+        {
+            if (body.Sensor == null) return;
+            body.Sensor.Pause = float.PositiveInfinity;
+            body.Sensor.HasLanding = false;
+        }
+
+        /// <summary>Lets every fallen body remember how it moves. Call just before every physics step.</summary>
+        private void RememberMotion(float seconds)
+        {
+            foreach (KeyValuePair<int, FallenBody> b in fallenBodies)
+                if (b.Value.Rb != null) b.Value.Sensor.Remember(seconds);
+        }
+
+        /// <summary>A fallen body touched something new. Notes it if that was hard enough to break the body.</summary>
+        internal void Touched(LandingSensor sensor, Collision collision)
+        {
+            if (sensor.Pause > 0f || material == null || material.Indestructible || Fallen == null) return;
+            Rigidbody other = collision.rigidbody;
+            LandingSensor otherSensor = null;
+            if (other != null) other.TryGetComponent(out otherSensor);
+
+            // The spot that came down fastest. The normal points away from the other surface.
+            float speed = 0f;
+            Vector3 point = default;
+            Collider part = null;
+            for (int i = 0; i < collision.contactCount; i++)
+            {
+                ContactPoint contact = collision.GetContact(i);
+                Vector3 toward = sensor.VelocityAt(contact.point);
+                if (otherSensor != null) toward -= otherSensor.VelocityAt(contact.point);
+                float into = -Vector3.Dot(toward, contact.normal);
+                if (into <= speed) continue;
+                speed = into;
+                point = contact.point;
+                part = contact.thisCollider;
+            }
+            if (speed <= LandingDamage.SafeSpeed(material.Strength, material.Density)) return;
+            if (part == null || !part.TryGetComponent(out ImpactTarget target)) return;
+
+            // What lies still rests on something, so it gives no more way than the ground.
+            bool ground = other == null || other.isKinematic ||
+                          otherSensor != null && otherSensor.VelocityAt(point).magnitude < fracture.LyingStillSpeed;
+            double energy = LandingDamage.Energy(sensor.Body.mass, ground ? double.PositiveInfinity : other.mass, speed);
+            if (energy <= material.Strength * (sensor.Body.mass / material.Density)) return;
+            if (sensor.HasLanding && energy <= sensor.Hardest.Energy) return;
+            sensor.HasLanding = true;
+            sensor.Hardest = new Landing { Chunk = target.SlabId, Point = sensor.AmongShapes(point), Energy = energy, Speed = speed };
+            anyLanding = true;
+        }
+
+        /// <summary>
+        /// Carries out the hardest landing that waits. Returns false when there is none, when a break is still being built,
+        /// or when this frame's time is used up.
+        /// </summary>
+        private bool BreakNextLanding(int frame)
+        {
+            if (!anyLanding || IsBuilding || frame == workFrame && workMilliseconds >= fracture.BuildMillisecondsPerFrame) return false;
+            FallenBody body = null;
+            foreach (KeyValuePair<int, FallenBody> b in fallenBodies)
+                if (b.Value.Sensor.HasLanding && (body == null || b.Value.Sensor.Hardest.Energy > body.Sensor.Hardest.Energy)) body = b.Value;
+            anyLanding = body != null;
+            if (body == null) return false;
+
+            Landing landing = body.Sensor.Hardest;
+            body.Sensor.HasLanding = false;
+            int index = Fallen.IndexOf(landing.Chunk);
+            if (index < 0 || body.Chunks.Count == 1 && Fallen[index].Level != ChunkLevel.Slab &&
+                Fallen.SizeOf(index) < budgets.SmallestToBreak) return true;   // too small, look at the next one
+
+            float mass = body.Rb.mass;
+            int depth = LandingDamage.DepthFor(landing.Energy, mass / material.Density, material.Strength, fracture);
+            uint seed = HitSeed.For(LandingSeed, landings.Count);
+            var point = (float3)SpreadFracture.ClosestPoint(Fallen.Shapes, index, (float3)landing.Point);
+            // The power tier that breaks this material this deep.
+            breakingLanding = true;
+            try
+            {
+                if (!TryBreak(landing.Chunk, point, material.HardnessTier + depth - 1, seed, out _)) return true;
+            }
+            finally
+            {
+                breakingLanding = false;
+            }
+            lastBreak.LandingDepth = depth;
+            landings.Add(new LandingRecord(landings.Count, landing, point, depth, seed, mass));
+            return true;
+        }
+    }
+}
