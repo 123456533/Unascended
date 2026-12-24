@@ -537,17 +537,41 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Extra debris is removed with the existing evaporation animation (`DissolveEffect`: particles that shrink and fade). To solve in the plan: that code is on the spell's side (`Magic/`), and the destruction code cannot call it directly.
   - The top sometimes staying in one piece is fine for now, see the Revisit list.
 
+- Step 5 plan (debris cap) approved by the owner (2026-12-24), with all recommended answers. Only slice 5a may be built first. A *body* is one object that Unity's physics moves; it holds one chunk (a loose piece) or many (the fallen top).
+  - Answers:
+    1. The cap counts bodies, 300, resting ones included. Chunks are shown but not capped.
+    2. Lying still goes first, oldest first; then moving, oldest first; bodies of 8 m³ and up last.
+    3. Bodies under 1 m³ stay whole when they land (tune in 5c). This changes the 4c rule that every size breaks from the same height. Spells still break small pieces.
+    4. Single pieces under 0.25 m dissolve as they break off, instead of becoming bodies.
+    5. Debris uses the Icicle's dissolve look, with about 10 particles per piece instead of 30.
+    6. Thin pillars that snap under weight wait until Step 6 works (Revisit list).
+  - Never exceeded: all bodies are made in `LetGo`, so room is made there before any new body exists. If one break makes more than the cap, its smallest new pieces dissolve without becoming bodies.
+  - Dissolving: body and collider go at once, only particles remain for 0.4 s, and they keep the piece's speed. A landing the body was waiting to carry out is dropped. Neighbours are woken, so what rested on it falls.
+  - The cap only touches the `Fallen` list, never `Live`, the hit log or the hit seeds.
+  - Slices, each committed as logic with tests, then scene, then a closing commit after the owner's Play check:
+    - 5a: counter on screen, more numbers in the measuring script, "before" numbers for 15 shots.
+    - 5b: the cap with the simplest rule (oldest first, big ones last, pieces just vanish). `SameTowerTests` also with a cap of 10. 15 and 50 shot numbers.
+    - 5c: small rubble stays whole on landing (value in the fracture file, validator check, rule in `destruction.md`).
+    - 5d: dissolve look for debris (`DissolveEffect` moves to `Destruction/`), then single pieces under 0.25 m dissolve.
+    - 5e: lying still first, then moving.
+    - 5f: measure, warm-up for removal, smooth, close Step 5. Only if a frame passes 33 ms: clear a few still pieces early.
+
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
-- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
+- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
+- Is settled debris saved? Decide when Step 6 is planned (owner, 2026-12-24). The owner wants destruction stored and leans toward saving debris up to the cap. `destruction.md` allows it; the Step 6 text in `baseline-test.md` only saves the tower, so rubble would be gone after loading.
+- The debris cap is per structure (Step 5 plan, 2026-12-24). With several structures the scene needs one shared cap.
+- Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judge in 5b and 5e.
+- Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
+- Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
+- Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 4f and Step 4 closed, Step 5 not started)
+## Work stopped here (2026-12-24, Step 5 plan approved, slice 5a next)
 
-Slice 4f (measure and smooth) is built, checked by the owner in Play mode and closed, and so is Step 4: EditMode 614 of 614 and PlayMode 8 of 8 passed. Next, in a fresh session: propose a plan for Step 5 (debris limit) in small slices and wait for approval; nothing of it is built. It must cover the cap of 300 bodies and rubble that breaks again on landing, and remove extra debris with the existing evaporation animation (entry "Step 4 closed" above). Numbers to beat: "Too many bodies" in `docs/spike-results.md`. Then the draw-call plan, before Step 7.
-
-Open question for the owner: load-bearing failure (Revisit list) was to be asked again when Step 4 closed.
+The Step 5 plan (debris cap) is approved, see the entry above the Revisit list. Next: slice 5a (counter), and only that, then the owner's Play check. Numbers to beat: "Too many bodies" in `docs/spike-results.md`. After Step 5 comes the draw-call plan, before Step 7.
 
 Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
 
