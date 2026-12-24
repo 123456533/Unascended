@@ -476,6 +476,16 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Measured in PlayMode tests: a 3.6 t block stays whole from 1.5 m, breaks at depth 2 from 4 m and depth 3 from 40 m. After a base cut (2 runs) the top (665 t) broke once, at 17.6 and 8.8 m/s, both depth 4, and lost 24 and 41 t; 22 and 34 small landings, all depth 1. Bodies went from 266 to 461 and 556 (the cap of 300 is Step 5). Longest frame 14 and 20 ms, but run without a window, so not a real frame rate. The warm-up does not practise landings.
   - Tests: EditMode 564 to 583. First PlayMode tests: 5 of 5 passed (`Tests/PlayMode/LandingTests.cs`). Two deliberate bugs (no pause, turning ignored) made the two tests for them fail.
 
+- Slice 4d built (2026-12-24, waiting for the owner's Play check): big landings split a body along a few large cracks. Code choices (not game rules), all values placeholders to tune:
+  - A few points are spread through the stone of the whole body, and every spot goes with the nearest one. The cracks are the flat planes in between. They cut through slabs and ignore the seams. The spot that touches still breaks as in 4c.
+  - Parts: 2 just over the limit, one more each time the energy grows by the limit again, at most 5 (`mostSplitParts`). Only bodies of at least 8 m³ (`splitLeastVolume`, about 20 t). Both in the fracture file. Parts that are still that big can split again when they land hard after the pause.
+  - `LiveChunk.Side` says which part a chunk is in; chunks on different sides let go of each other. A crack that goes less than 5 cm into a chunk (`grazeDepth`) does not cut it, and chunks under 0.5 m stay whole.
+  - Straight slab edges, as a share of the surface where large parts come apart (8 cases: 4 cuts, 2 and 5 parts): 0.0 to 0.2% in seven, 8.1% in one (limit 10%). This measures the large cracks only, not the whole outline of what stands or falls.
+  - Each split also leaves up to about 13 tiny splinters, which are bodies of their own.
+  - Measured in one PlayMode test run: the top (665 t) landed at 17.1 m/s and split in 5 (175, 161, 127, 121 and 60 t). Most break work in one frame 26 ms, longest frame 28 ms, without a window, so not a real frame rate. 539 bodies at the end.
+  - Tests: EditMode 583 to 600, PlayMode 5 of 5.
+  - If the owner finds the cracks too flat: zigzag cracks made from smaller cells, as the plan says.
+
 - Evaporation, a new design requirement (owner, 2026-12-24): most spells evaporate some of the matter they destroy (pieces crumble and dissolve). The amount varies per spell and is stored in each spell's data. For the Icicle test spell, the pieces it hits directly dissolve. Nothing is built yet.
   - It becomes Step 4 slice 4e, after 4d. The old 4e (measure, smooth, close Step 4) is now 4f, so the final numbers include evaporation. Older entries that said "for slice 4e" about measuring now say 4f.
 - Slice 4e plan, PROPOSED (2026-12-24). The requirement and the slice are the owner's; the details below wait for the owner's answers. Two parts as before: logic and tests, then the scene.
@@ -501,7 +511,11 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: not before 4b (owner, 2026-12-24). Ask again when Step 4 closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 
-## Work stopped here (2026-12-24, slice 4c closed, 4d is next)
+## Work stopped here (2026-12-24, slice 4d built, before the owner's Play check)
+
+Slice 4d (large cracks) is built and committed in two parts: EditMode 600 of 600 and PlayMode 5 of 5 passed. Nobody has seen it in a window yet. Next: the owner's Play check (the top splits into large parts; are the cracks too flat?), then close 4d, then slice 4e (evaporation), which first needs the owner's answers to the four questions under "Evaporation".
+
+Earlier note (slice 4c closed), kept for the record:
 
 Slice 4c (landing damage) is built and committed in two parts: EditMode 583 of 583 and PlayMode 5 of 5 passed. The owner checked it in Play mode and it is closed. Next: slice 4d (big landings split along a few large cracks). Before 4e, the owner still has to answer the four questions under "Evaporation".
 
