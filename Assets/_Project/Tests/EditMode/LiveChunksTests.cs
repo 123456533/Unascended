@@ -194,7 +194,7 @@ namespace Unascended.Tests
             try
             {
                 float3 hit = corners[slabs[5].CornerStart + 4];
-                int made = live.BreakAround(5, hit, new FractureAmounts(0.8f, 8, 2), 0.05f, Seed, broken);
+                int made = live.BreakAround(5, hit, new FractureAmounts(0.8f, 8, 2), 0.05f, float.PositiveInfinity, Seed, broken);
 
                 Assert.Greater(broken.Length, 2);
                 Assert.AreEqual(180 - broken.Length + made, live.Count);
@@ -228,7 +228,7 @@ namespace Unascended.Tests
             var ids = new NativeList<int>(Allocator.Persistent);
             try
             {
-                live.BreakAround(5, corners[slabs[5].CornerStart + 4], new FractureAmounts(2.5f, 30, 1), 0.05f, Seed, broken);
+                live.BreakAround(5, corners[slabs[5].CornerStart + 4], new FractureAmounts(2.5f, 30, 1), 0.05f, float.PositiveInfinity, Seed, broken);
 
                 var slabsOf = new Dictionary<int, int>();
                 var random = new HitRandom(1u);

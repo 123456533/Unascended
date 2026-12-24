@@ -179,6 +179,36 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void OldCracksStayCracksAndSeamsBesideThemStillJoin()
+        {
+            AddBox(new float3(0f, 0f, 0f), new float3(1f, 1f, 1f));
+            AddBox(new float3(1f, 0f, 0f), new float3(2f, 1f, 1f));
+            points.Add(new double3(1.0, 0.5, 0.5));
+            // The top of both blocks was made by an earlier hit: they still join, and the top is still a crack.
+            MarkAsCrack(new float3(0f, 1f, 0f));
+            CutAndJoin();
+            Assert.AreEqual(1, joined.Count);
+            Assert.AreEqual(8, joined.Corners.Length);
+            Assert.AreEqual(2.0, PieceChecks.Area(joined, true), 1e-6);
+
+            // Now an earlier hit also cracked them apart from each other.
+            MarkAsCrack(new float3(1f, 0f, 0f));
+            MarkAsCrack(new float3(-1f, 0f, 0f));
+            CutAndJoin();
+            Assert.AreEqual(2, joined.Count);
+        }
+
+        private void MarkAsCrack(float3 direction)
+        {
+            for (int f = 0; f < shapes.Faces.Length; f++)
+            {
+                ConvexFace face = shapes.Faces[f];
+                if (math.dot(face.Normal, direction) > 0.99f) face.Interior = true;
+                shapes.Faces[f] = face;
+            }
+        }
+
+        [Test]
         public void PartsMarkedMinusOneAreLeftOutAndWrongInputThrows()
         {
             AddBox(new float3(0f, 0f, 0f), new float3(1f, 1f, 1f));

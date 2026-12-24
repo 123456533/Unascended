@@ -17,6 +17,9 @@ namespace Unascended.Tests
     {
         private const float Graze = 0.05f;
 
+        /// <summary>Too big for any piece, so only whole slabs break. Pieces: RepeatBreakTests.</summary>
+        private const float PiecesStay = float.PositiveInfinity;
+
         // Owner decisions 2026-12-23: reach and small pieces per hit. Large ones: "1 or 2" per slab.
         private static readonly FractureAmounts[] Amounts =
         {
@@ -89,7 +92,7 @@ namespace Unascended.Tests
             Restore();
             slab = n * 37 % 180;
             hit = OuterFace(slab, 0.05f + n * 0.31f % 0.9f, 0.05f + n * 0.17f % 0.9f);
-            return live.BreakAround(slab, hit, Amounts[depth - 1], Graze, HitSeed.For(12345u, n), broken);
+            return live.BreakAround(slab, hit, Amounts[depth - 1], Graze, PiecesStay, HitSeed.For(12345u, n), broken);
         }
 
         private double DistanceToBox(int slab, float3 point)
@@ -199,10 +202,10 @@ namespace Unascended.Tests
             for (uint seed = 0; seed < 50; seed++)
             {
                 Restore();
-                live.BreakAround(12, OuterFace(12, 1f - gap / width, 0.5f), Amounts[depth - 1], Graze, seed, broken);
+                live.BreakAround(12, OuterFace(12, 1f - gap / width, 0.5f), Amounts[depth - 1], Graze, PiecesStay, seed, broken);
                 Assert.IsTrue(broken.AsArray().Contains(12) && broken.AsArray().Contains(13), $"Seed {seed}, upright seam");
                 Restore();
-                live.BreakAround(12, OuterFace(12, 0.5f, 1f - gap / 2f), Amounts[depth - 1], Graze, seed, broken);
+                live.BreakAround(12, OuterFace(12, 0.5f, 1f - gap / 2f), Amounts[depth - 1], Graze, PiecesStay, seed, broken);
                 Assert.IsTrue(broken.AsArray().Contains(12) && broken.AsArray().Contains(36), $"Seed {seed}, level seam");
             }
         }
@@ -217,7 +220,7 @@ namespace Unascended.Tests
             {
                 Restore();
                 float below = 0.4f - into;   // slabs are 2 m tall
-                live.BreakAround(12, OuterFace(12, 0.5f, 1f - below / 2f), Amounts[0], Graze, seed, broken);
+                live.BreakAround(12, OuterFace(12, 0.5f, 1f - below / 2f), Amounts[0], Graze, PiecesStay, seed, broken);
                 if (broken.AsArray().Contains(36)) count++;
             }
             TestContext.WriteLine($"{into} m into the slab: broke {count} of 50");
@@ -529,7 +532,7 @@ namespace Unascended.Tests
             float3[] Break(float along, uint seed)
             {
                 Restore();
-                live.BreakAround(12, OuterFace(12, along, 0.5f), Amounts[3], Graze, seed, broken);
+                live.BreakAround(12, OuterFace(12, along, 0.5f), Amounts[3], Graze, PiecesStay, seed, broken);
                 return live.Shapes.Corners.AsArray().ToArray();
             }
             float3[] first = Break(0.5f, 7u);
@@ -578,19 +581,19 @@ namespace Unascended.Tests
         public void ASecondHitLeavesPiecesAloneAndBadInputChangesNothing()
         {
             float3 hit = OuterFace(12, 0.9f, 0.5f);
-            live.BreakAround(12, hit, Amounts[1], Graze, 1u, broken);
+            live.BreakAround(12, hit, Amounts[1], Graze, PiecesStay, 1u, broken);
             int firstPieces = live.Count, next = live.NextId;
             int unbroken = 0;
             for (int i = 0; i < live.Count; i++) if (live[i].Level == ChunkLevel.Slab) unbroken++;
 
-            Assert.Throws<ArgumentException>(() => live.BreakAround(12, hit, Amounts[1], Graze, 1u, broken), "Already broken");
-            Assert.Throws<ArgumentException>(() => live.BreakAround(100, hit, new FractureAmounts(0f, 6, 2), Graze, 1u, broken));
-            Assert.Throws<ArgumentException>(() => live.BreakAround(100, float.NaN, Amounts[1], Graze, 1u, broken));
+            Assert.Throws<ArgumentException>(() => live.BreakAround(12, hit, Amounts[1], Graze, PiecesStay, 1u, broken), "Already broken");
+            Assert.Throws<ArgumentException>(() => live.BreakAround(100, hit, new FractureAmounts(0f, 6, 2), Graze, PiecesStay, 1u, broken));
+            Assert.Throws<ArgumentException>(() => live.BreakAround(100, float.NaN, Amounts[1], Graze, PiecesStay, 1u, broken));
             Assert.AreEqual(firstPieces, live.Count);
             Assert.AreEqual(next, live.NextId);
 
             // Slab 14 is next to 13. Its hit reaches old pieces, which do not break again until slice 3e.
-            int made = live.BreakAround(14, OuterFace(14, 0.1f, 0.5f), Amounts[3], Graze, 2u, broken);
+            int made = live.BreakAround(14, OuterFace(14, 0.1f, 0.5f), Amounts[3], Graze, PiecesStay, 2u, broken);
             Assert.AreEqual(firstPieces - broken.Length + made, live.Count);
             for (int id = 180; id < next; id++) Assert.GreaterOrEqual(live.IndexOf(id), 0, $"Piece {id} is still there");
             for (int i = live.Count - made; i < live.Count; i++) Assert.Less(live[i].ParentId, 180);

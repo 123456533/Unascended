@@ -10,8 +10,9 @@ namespace Unascended.Destruction
     /// how the tower was built, not a weak line in the stone, so those parts should be one piece.
     ///
     /// Two parts are joined only if the result has no dents (pieces must stay convex). They come from the
-    /// same crack point, so they share all their crack planes, and only slab planes matter: exactly one
-    /// must lie between the two parts, and both parts must be completely behind all the others. The joined
+    /// same crack point, so they share all the crack planes of this hit. Of the older planes, exactly one must
+    /// lie between the two parts, and both parts must be completely behind all the others. The plane between
+    /// them must be a seam: a crack from an earlier hit (slice 3e) stays a crack. The joined
     /// shape is then built from its planes and must have the volume of its parts, or it is thrown away.
     ///
     /// Parts at the inside of the tower's corners would make a dent, so a seam can stay visible there.
@@ -126,8 +127,8 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// True when the other shape is completely past exactly one of this shape's slab planes, and
-        /// completely behind all the others.
+        /// True when the other shape is completely past exactly one of this shape's planes, a slab
+        /// plane, and completely behind all the others.
         /// </summary>
         private static bool OnePlaneBetween(in ConvexShape shape, in ConvexShape other)
         {
@@ -135,9 +136,9 @@ namespace Unascended.Destruction
             for (int f = 0; f < shape.Faces.Length; f++)
             {
                 ConvexFace face = shape.Faces[f];
-                if (face.Interior) continue;
                 Range(shape, face, other, out double lowest, out double highest);
                 if (highest <= PlaneTolerance) continue;
+                if (face.Interior) return false;              // an old crack between them
                 if (lowest < -PlaneTolerance) return false;   // sticks out on both sides: a dent
                 between++;
             }
@@ -177,15 +178,15 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Builds the shape two parts make together: a box around both, cut by the slab planes that have both
-        /// parts behind them, then by the same crack planes that cut the parts. Holds reused working space.
+        /// Builds the shape two parts make together: a box around both, cut by the older planes (slab surfaces
+        /// and old cracks) that have both parts behind them, then by the same crack planes that cut the parts. Holds reused working space.
         /// </summary>
         private struct Builder : IDisposable
         {
             public ConvexShape Result;
             private ConvexShape outline, next;
             private ConvexClipper clipper;
-            private NativeList<double4> planes;   // direction and offset of the slab planes used so far
+            private NativeList<double4> planes;   // direction and offset of the planes used so far
 
             public Builder(Allocator allocator)
             {
@@ -209,25 +210,16 @@ namespace Unascended.Destruction
             {
                 SetToBoxAround(a, b);
                 planes.Clear();
-                if (!CutBySlabPlanes(a, b) || !CutBySlabPlanes(b, a)) return false;
-
-                // The cutter marks every new face as a crack. These are the original surface. If any side of
-                // the box is left at the end, the volume is far too big and the shape is thrown away.
-                for (int f = 0; f < outline.Faces.Length; f++)
-                {
-                    ConvexFace face = outline.Faces[f];
-                    face.Interior = false;
-                    outline.Faces[f] = face;
-                }
+                // If any side of the box is left at the end, the volume is far too big and the shape is thrown away.
+                if (!CutByOldPlanes(a, b, points, point) || !CutByOldPlanes(b, a, points, point)) return false;
                 return VoronoiFracture.CutCell(outline, points, point, ref Result, ref next, ref clipper);
             }
 
-            private bool CutBySlabPlanes(in ConvexShape shape, in ConvexShape other)
+            private bool CutByOldPlanes(in ConvexShape shape, in ConvexShape other, NativeArray<double3> points, int point)
             {
                 for (int f = 0; f < shape.Faces.Length; f++)
                 {
                     ConvexFace face = shape.Faces[f];
-                    if (face.Interior) continue;
                     Range(shape, face, other, out _, out double highest);
                     if (highest > PlaneTolerance) continue;   // the seam between the two
 
@@ -238,15 +230,32 @@ namespace Unascended.Destruction
                     for (int i = 0; i < planes.Length && !known; i++)
                         known = math.dot(planes[i].xyz, normal) > 1.0 - 1e-9 &&
                                 math.abs(math.dot(planes[i].xyz, onPlane) - planes[i].w) < PlaneTolerance;
-                    if (known) continue;
+                    if (known || (face.Interior && IsNewCrack(normal, onPlane, points, point))) continue;
 
                     double offset = math.dot(normal, onPlane);
                     planes.Add(new double4(normal, offset));
                     if (!ConvexClipper.Cuts(outline, normal, offset)) continue;
                     if (!clipper.Clip(outline, normal, offset, ref next)) return false;
+                    // The cutter puts the new face last and marks it as a crack. Keep what it really is.
+                    ConvexFace cut = next.Faces[next.Faces.Length - 1];
+                    cut.Interior = face.Interior;
+                    next.Faces[next.Faces.Length - 1] = cut;
                     (outline, next) = (next, outline);
                 }
                 return true;
+            }
+
+            /// <summary>True for a crack plane of this hit. The piece is cut by those exactly, at the end.</summary>
+            private static bool IsNewCrack(double3 normal, double3 onPlane, NativeArray<double3> points, int point)
+            {
+                for (int j = 0; j < points.Length; j++)
+                {
+                    if (j == point) continue;
+                    double3 direction = math.normalize(points[j] - points[point]);
+                    if (math.dot(direction, normal) > 1.0 - 1e-9 &&
+                        math.abs(math.dot(direction, onPlane - (points[j] + points[point]) * 0.5)) < PlaneTolerance) return true;
+                }
+                return false;
             }
 
             /// <summary>A box 1 m bigger than both shapes on every side, in slab corner order.</summary>

@@ -84,7 +84,7 @@ namespace Unascended.Tests
             using var live = new LiveChunks();
             TowerBuilder.Build(TowerShape.FromData(AssetDatabase.LoadAssetAtPath<TowerData>(TowerPath)), slabs, corners);
             for (int i = 0; i < slabs.Length; i++) live.AddSlab(slabs[i], corners.AsArray());
-            pieces = live.BreakAround(hit.SlabId, hit.LocalPosition, data.AmountsFor(depth), data.GrazeDepth, hit.Seed, broken);
+            pieces = live.BreakAround(hit.SlabId, hit.LocalPosition, data.AmountsFor(depth), data.GrazeDepth, float.PositiveInfinity, hit.Seed, broken);
             slabCount = broken.Length;
             return Corners(live);
         }

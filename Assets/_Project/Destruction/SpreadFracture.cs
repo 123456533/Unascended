@@ -90,8 +90,12 @@ namespace Unascended.Destruction
         /// completely within the reach gets no large one. The same input always gives the same points.
         /// </summary>
         /// <param name="hitShape">Which of the shapes was hit.</param>
+        /// <param name="loose">
+        /// Which shapes are already broken off (slice 3e), or nothing if none are. Only points inside a loose shape
+        /// break it (see <see cref="Cut"/>), so it gets a large point only if a small one landed in it.
+        /// </param>
         public static void Scatter(in ConvexPieces shapes, int hitShape, double3 hit, in FractureAmounts amounts,
-            uint seed, NativeList<double3> points)
+            uint seed, NativeList<double3> points, NativeArray<bool> loose = default)
         {
             if (!(amounts.reach > 0f) || !math.isfinite(amounts.reach))
                 throw new ArgumentException($"Reach is {amounts.reach}, it must be above 0.", nameof(amounts));
@@ -112,6 +116,7 @@ namespace Unascended.Destruction
                 int nearCount = points.Length;
                 for (int s = 0; s < shapes.Count; s++)
                 {
+                    if (loose.IsCreated && loose[s] && !HoldsAny(shapes, s, points, nearCount)) continue;
                     int most = s == hitShape ? amounts.largePieces : math.min(1, amounts.largePieces);
                     for (int i = 0; i < most; i++)
                     {
@@ -204,6 +209,13 @@ namespace Unascended.Destruction
             return false;
         }
 
+        private static bool HoldsAny(in ConvexPieces shapes, int shape, NativeList<double3> points, int count)
+        {
+            for (int i = 0; i < count; i++)
+                if (Outside(shapes, shape, points[i]) <= SeamTolerance) return true;
+            return false;
+        }
+
         private static double NearestSquared(double3 p, NativeList<double3> points, int from)
         {
             double nearest = 1e30;
@@ -276,12 +288,14 @@ namespace Unascended.Destruction
         // ---- Cutting ----
 
         /// <summary>
-        /// Cuts every shape by the same points. Replaces <paramref name="pieces"/> with the pieces of the
+        /// Cuts every shape by the same points, except loose ones: each of those is a separate body, so only the
+        /// points inside it cut it, and with fewer than two it stays whole. Without this, every new crack would run
+        /// through every old piece, and a strong hit on broken stone would make over 1000 pieces. Replaces <paramref name="pieces"/> with the pieces of the
         /// first shape, then of the second and so on, <paramref name="counts"/> with how many each made, and
         /// <paramref name="piecePoints"/> with the point each piece was cut around.
         /// </summary>
         public static void Cut(in ConvexPieces shapes, NativeArray<double3> points, ref ConvexPieces pieces,
-            NativeList<int> counts, NativeList<int> piecePoints)
+            NativeList<int> counts, NativeList<int> piecePoints, NativeArray<bool> loose = default)
         {
             VoronoiFracture.CheckPoints(points);
             pieces.Clear();
@@ -291,12 +305,38 @@ namespace Unascended.Destruction
             var current = new ConvexShape(Allocator.Temp);
             var next = new ConvexShape(Allocator.Temp);
             var clipper = new ConvexClipper(Allocator.Temp);
+            var inside = new NativeList<double3>(points.Length, Allocator.Temp);
+            var insideIndex = new NativeList<int>(points.Length, Allocator.Temp);
             try
             {
                 for (int s = 0; s < shapes.Count; s++)
                 {
                     shapes.CopyTo(s, ref shape);
                     int before = pieces.Count;
+                    if (loose.IsCreated && loose[s])
+                    {
+                        inside.Clear();
+                        insideIndex.Clear();
+                        for (int i = 0; i < points.Length; i++)
+                        {
+                            if (Outside(shapes, s, points[i]) > SeamTolerance) continue;
+                            inside.Add(points[i]);
+                            insideIndex.Add(i);
+                        }
+                        if (inside.Length < 2)
+                        {
+                            pieces.Add(shape);
+                            piecePoints.Add(-1);
+                        }
+                        else for (int i = 0; i < inside.Length; i++)
+                        {
+                            if (!VoronoiFracture.CutCell(shape, inside.AsArray(), i, ref current, ref next, ref clipper)) continue;
+                            pieces.Add(current);
+                            piecePoints.Add(insideIndex[i]);
+                        }
+                        counts.Add(pieces.Count - before);
+                        continue;
+                    }
                     for (int i = 0; i < points.Length; i++)
                     {
                         // Most points own nothing of most shapes. Finding that out first saves all their cuts.
@@ -314,6 +354,8 @@ namespace Unascended.Destruction
                 current.Dispose();
                 next.Dispose();
                 clipper.Dispose();
+                inside.Dispose();
+                insideIndex.Dispose();
             }
         }
 

@@ -150,7 +150,8 @@ namespace Unascended.Destruction
             if (index < 0 || Live[index].Level != ChunkLevel.Slab) return false;
 
             long start = Stopwatch.GetTimestamp();
-            int count = Live.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth, seed, brokenIds);
+            int count = Live.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
+                float.PositiveInfinity, seed, brokenIds);
             for (int i = 0; i < brokenIds.Length; i++)
                 if (brokenIds[i] != chunkId) waiting.Add(brokenIds[i]);
             // The slab that was hit goes first and right away, so a hit always shows at once.
