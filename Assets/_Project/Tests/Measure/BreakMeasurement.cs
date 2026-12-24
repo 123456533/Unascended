@@ -1,0 +1,339 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using Unascended.Destruction;
+using Unascended.Magic;
+using Unity.Profiling;
+using Unity.Profiling.LowLevel.Unsafe;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Unascended.Tests
+{
+    /// <summary>
+    /// Measures tier 4 breaks in real Play mode (Step 3 slice 3f). Not a test: it passes and fails nothing.
+    /// Started by tools/measure-breaks.ps1, which opens the Editor in a normal window so the scene is drawn.
+    /// It plays the baseline scene with a pretend mouse and keyboard, through the same controls as the player,
+    /// and reads the same counters the Profiler window shows. The game code knows nothing about it.
+    /// Writes Logs/measure/summary.txt and one file per session with a line per frame.
+    /// </summary>
+    public static class BreakMeasurement
+    {
+        private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
+        private const string OutDir = "Logs/measure";
+        private const int Sessions = 1;
+        private const int FrameCapacity = 30000;
+        private const double TimeLimitSeconds = 150.0;
+
+        // Name of each counter or marker, and what to divide by for a readable unit.
+        private static readonly (string name, double divide)[] Wanted =
+        {
+            ("PlayerLoop", 1e6), ("Main Thread", 1e6), ("GC.Collect", 1e6), ("GC Allocated In Frame", 1024),
+            ("SRP Batcher Draw Calls Count", 1), ("Standard Draw Calls Count", 1), ("SetPass Calls Count", 1), ("Triangles Count", 1),
+            ("Total Used Memory", 1048576), ("Mesh Memory", 1048576), ("GC Used Memory", 1048576),
+        };
+
+        private static readonly StringBuilder report = new StringBuilder();
+        private static readonly List<BreakResult> breaks = new List<BreakResult>();
+        private static ProfilerRecorder[] recorders;
+        private static Stack<IEnumerator> work;
+        private static int lastFrame;
+        private static double startedAt;
+        private static Mouse mouse;
+        private static Keyboard keyboard;
+        private static DestructibleStructure tower;
+        private static Vector2 cursor;
+
+        public static void Run()
+        {
+            Directory.CreateDirectory(OutDir);
+            EditorSceneManager.OpenScene(ScenePath);
+            startedAt = EditorApplication.timeSinceStartup;
+            work = new Stack<IEnumerator>();
+            work.Push(Everything());
+            EditorApplication.update += Step;
+        }
+
+        /// <summary>Runs one step per game frame. Any error ends the run with exit code 1.</summary>
+        private static void Step()
+        {
+            try
+            {
+                if (EditorApplication.timeSinceStartup - startedAt > TimeLimitSeconds)
+                    throw new TimeoutException("The measurement took too long.");
+                if (EditorApplication.isPlaying)
+                {
+                    if (Time.frameCount == lastFrame) return;
+                    lastFrame = Time.frameCount;
+                    WatchBreaks();
+                }
+                IEnumerator top = work.Peek();
+                if (top.MoveNext())
+                {
+                    if (top.Current is IEnumerator inner) work.Push(inner);
+                    return;
+                }
+                work.Pop();
+                if (work.Count == 0) Finish(0);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Line("FAILED: " + e.Message);
+                Finish(1);
+            }
+        }
+
+        private static void Finish(int code)
+        {
+            EditorApplication.update -= Step;
+            StopRecorders();
+            File.WriteAllText(Path.Combine(OutDir, "summary.txt"), report.ToString());
+            EditorApplication.Exit(code);
+        }
+
+        private static IEnumerator Everything()
+        {
+            PrepareGameView();
+            for (int s = 1; s <= Sessions; s++)
+            {
+                yield return Session(s, rapid: false);
+                yield return Session(s, rapid: true);
+            }
+        }
+
+        private static IEnumerator Session(int number, bool rapid)
+        {
+            string name = (rapid ? "rapid" : "single") + number;
+            EditorApplication.EnterPlaymode();
+            while (!EditorApplication.isPlaying) yield return null;
+            Application.runInBackground = true;
+            AddPretendDevices();
+            yield return Seconds(1f);
+
+            tower = UnityEngine.Object.FindAnyObjectByType<DestructibleStructure>();
+            var caster = UnityEngine.Object.FindAnyObjectByType<BaselineCaster>();
+            if (tower == null || caster == null) throw new InvalidOperationException("Tower or caster not found.");
+            breaks.Clear();
+            StartRecorders();
+            Line($"\n=== {name}   Game view {Screen.width} x {Screen.height}, vSyncCount {QualitySettings.vSyncCount}, " +
+                 $"target frame rate {Application.targetFrameRate}");
+            yield return Still("untouched tower");
+
+            AimAt(0f, 10f);
+            SendMouse(scroll: 40f);
+            yield return Frames(3);
+            SendMouse();
+            yield return Frames(3);
+            if (caster.Tier != 4) throw new InvalidOperationException($"Tier is {caster.Tier}, not 4.");
+
+            if (rapid)
+            {
+                yield return Rapid(15, 0);
+                yield return Still("after 15 rapid shots");
+                yield return Rapid(35, 15);
+                yield return Still("after 50 rapid shots");
+            }
+            else
+            {
+                float[] heights = { 2.5f, 7.5f, 12.5f, 17.5f, 7.5f, 12.5f, 10f };
+                for (int i = 0; i < heights.Length; i++)
+                {
+                    int from = Recorded, before = breaks.Count;
+                    AimAt(0f, heights[i]);
+                    yield return Shoot();
+                    yield return Seconds(1.7f);
+                    if (i < 4 && breaks.Count == before) throw new InvalidOperationException($"Shot {i + 1} broke nothing.");
+                    Line($"shot {i + 1} ({(i < 4 ? "undamaged" : "broken")} wall, height {heights[i]}): " +
+                         (breaks.Count > before ? Describe(breaks[breaks.Count - 1]) : "no break"));
+                    DescribeFrames(from, Recorded);
+                }
+                yield return Still("after 7 single shots");
+            }
+
+            WriteFrames(name);
+            StopRecorders();
+            tower = null;
+            InputSystem.RemoveDevice(mouse);
+            InputSystem.RemoveDevice(keyboard);
+            EditorApplication.ExitPlaymode();
+            while (EditorApplication.isPlayingOrWillChangePlaymode) yield return null;
+        }
+
+        private static IEnumerator Rapid(int shots, int first)
+        {
+            int from = Recorded, before = breaks.Count, frame = Time.frameCount;
+            float time = Time.realtimeSinceStartup;
+            for (int i = first; i < first + shots; i++)
+            {
+                // Up and down the side facing the camera, and from side to side.
+                AimAt(Mathf.Sin(i * 2.4f) * 1.8f, 10f + 8f * Mathf.Sin(i * 0.7f));
+                yield return Shoot();
+                yield return Seconds(0.52f);   // a full power cast takes 0.5 s
+            }
+            yield return Seconds(1.5f);
+            float seconds = Time.realtimeSinceStartup - time;
+            List<BreakResult> mine = breaks.Skip(before).ToList();
+            if (mine.Count == 0) throw new InvalidOperationException("The rapid shots broke nothing.");
+            Line($"{shots} rapid shots in {F(seconds)} s: {mine.Count} breaks, average {F((Time.frameCount - frame) / seconds)} fps");
+            foreach (BreakResult b in mine) Line("   " + Describe(b));
+            DescribeFrames(from, Recorded);
+        }
+
+        /// <summary>Refills flux, then clicks once.</summary>
+        private static IEnumerator Shoot()
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            yield return Frames(2);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            SendMouse(click: true);
+            yield return Frames(2);
+            SendMouse();
+        }
+
+        /// <summary>Two seconds with nothing happening: frame rate, draw calls and memory.</summary>
+        private static IEnumerator Still(string label)
+        {
+            int from = Recorded, frame = Time.frameCount;
+            float time = Time.realtimeSinceStartup;
+            yield return Seconds(1.7f);
+            float seconds = Time.realtimeSinceStartup - time;
+            Line($"{label}: average {F((Time.frameCount - frame) / seconds)} fps, {tower.Live.Count} chunks");
+            DescribeFrames(from, Recorded);
+            for (int r = 3; r < Wanted.Length; r++)
+                if (recorders[r].Valid)
+                    Line($"   {Wanted[r].name}: {F(Column(r, from, Recorded).OrderBy(v => v).ElementAt((Recorded - from) / 2))}");
+        }
+
+        private static IEnumerator Seconds(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end) yield return null;
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        /// <summary>Keeps the final numbers of every break: its times grow for a few frames.</summary>
+        private static void WatchBreaks()
+        {
+            if (tower == null || tower.LastBreak.PieceCount == 0) return;
+            BreakResult now = tower.LastBreak;
+            if (breaks.Count > 0 && breaks[breaks.Count - 1].ChunksNow == now.ChunksNow) breaks[breaks.Count - 1] = now;
+            else breaks.Add(now);
+        }
+
+        private static void AimAt(float x, float height)
+        {
+            cursor = Camera.main.WorldToScreenPoint(new Vector3(x, height, -3f));
+            SendMouse();
+        }
+
+        private static void SendMouse(float scroll = 0f, bool click = false)
+        {
+            var state = new MouseState { position = cursor, scroll = new Vector2(0f, scroll) };
+            InputSystem.QueueStateEvent(mouse, click ? state.WithButton(MouseButton.Left) : state);
+        }
+
+        /// <summary>Takes the real mouse and keyboard out of this Unity window while measuring. Switching them off is not enough:
+        /// the aim would stay at the real mouse's last position.</summary>
+        private static void AddPretendDevices()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            foreach (InputDevice device in InputSystem.devices.ToArray())
+                if (device is UnityEngine.InputSystem.Pointer || device is Keyboard) InputSystem.RemoveDevice(device);
+            mouse = InputSystem.AddDevice<Mouse>();
+            keyboard = InputSystem.AddDevice<Keyboard>();
+        }
+
+        /// <summary>Shows only the Game view, large, with VSync off so the real frame rate shows.</summary>
+        private static void PrepareGameView()
+        {
+            Type type = typeof(Editor).Assembly.GetType("UnityEditor.GameView");
+            EditorWindow view = EditorWindow.GetWindow(type);
+            view.Show();
+            view.maximized = true;
+            PropertyInfo vSync = type.GetProperty("vSyncEnabled",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (vSync != null && vSync.CanWrite) vSync.SetValue(view, false);
+            Line("Game view VSync: " + (vSync != null ? vSync.GetValue(view) : "unknown"));
+        }
+
+        private static int Recorded => recorders[0].Count;
+
+        private static void StartRecorders()
+        {
+            var handles = new List<ProfilerRecorderHandle>();
+            ProfilerRecorderHandle.GetAvailable(handles);
+            var byName = new Dictionary<string, ProfilerRecorderHandle>();
+            foreach (ProfilerRecorderHandle h in handles)
+                    byName.TryAdd(ProfilerRecorderHandle.GetDescription(h).Name, h);
+            recorders = new ProfilerRecorder[Wanted.Length];
+            for (int i = 0; i < Wanted.Length; i++)
+            {
+                if (!byName.TryGetValue(Wanted[i].name, out ProfilerRecorderHandle handle))
+                {
+                    Line("Not available: " + Wanted[i].name);
+                    continue;
+                }
+                recorders[i] = new ProfilerRecorder(handle, FrameCapacity);
+                recorders[i].Start();
+            }
+            if (!recorders[0].Valid) throw new InvalidOperationException("PlayerLoop cannot be recorded.");
+        }
+
+        private static void StopRecorders()
+        {
+            if (recorders == null) return;
+            foreach (ProfilerRecorder r in recorders) r.Dispose();
+            recorders = null;
+        }
+
+        private static double Value(int recorder, int row) =>
+            recorders[recorder].Valid && row < recorders[recorder].Count
+                ? recorders[recorder].GetSample(row).Value / Wanted[recorder].divide : 0.0;
+
+        private static IEnumerable<double> Column(int recorder, int from, int to) =>
+            Enumerable.Range(from, to - from).Select(row => Value(recorder, row));
+
+        private static void DescribeFrames(int from, int to)
+        {
+            int[] worst = Enumerable.Range(from, to - from).OrderByDescending(r => Value(0, r)).Take(3).ToArray();
+            Line($"   {to - from} frames, PlayerLoop average {F(Column(0, from, to).Average())} ms, whole main thread " +
+                 $"average {F(Column(1, from, to).Average())} max {F(Column(1, from, to).Max())} ms, " +
+                 $"over 33 ms: PlayerLoop {Column(0, from, to).Count(v => v > 33)}, main thread {Column(1, from, to).Count(v => v > 33)}");
+            foreach (int r in worst)
+                Line($"   worst: PlayerLoop {F(Value(0, r))} (main {F(Value(1, r))}, GC {F(Value(2, r))}) ms, " +
+                     $"allocated {F(Value(3, r))} KB");
+        }
+
+        private static string Describe(BreakResult b) =>
+            $"{b.PieceCount} pieces from {b.BrokenCount} chunks ({b.ChunksNow} in tower), {F(b.Milliseconds)} ms over " +
+            $"{b.Frames} frames, longest {F(b.LongestFrame)} ms";
+
+        private static void WriteFrames(string name)
+        {
+            var text = new StringBuilder("frame," + string.Join(",", Wanted.Select(w => w.name)) + "\n");
+            for (int row = 0; row < Recorded; row++)
+                text.Append(row).Append(',').Append(string.Join(",",
+                    Enumerable.Range(0, Wanted.Length).Select(r => F(Value(r, row))))).Append('\n');
+            File.WriteAllText(Path.Combine(OutDir, name + "-frames.csv"), text.ToString());
+        }
+
+        private static string F(double value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+
+        private static void Line(string text) => report.Append(text).Append('\n');
+    }
+}

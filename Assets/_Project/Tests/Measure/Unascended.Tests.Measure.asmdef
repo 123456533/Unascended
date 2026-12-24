@@ -1,0 +1,21 @@
+{
+    "name": "Unascended.Tests.Measure",
+    "rootNamespace": "Unascended.Tests",
+    "references": [
+        "Unascended.Destruction",
+        "Unascended.Magic",
+        "Unity.Collections",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
