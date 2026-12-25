@@ -497,3 +497,32 @@ Same script and settings, three runs, middle value. Before is D1. Ranges are the
 - **Look:** in the pictures of the untouched tower no colour differs by more than 2 of 255 steps from before. Broken stone was compared by eye only, because it lands differently every time.
 - Shadows are still about half of all draw calls, ambient occlusion about a quarter.
 - Not measured: a built game, a 3840 x 2160 view.
+
+### One mesh per fallen body (slice D3, 2026-12-25)
+
+Same script and settings, three runs, middle value. Ranges are the lowest and highest of the three runs.
+
+| D1 → D2 → D3 | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 782 → 782 → 782 | 3,322 → 1,768 → 953 (909 to 1,038) | 4,068 → 2,150 → 1,591 (1,377 to 1,665) |
+| expected | no change | about 900 | about 1,650 |
+| target at the end of the plan | 100 | 1,100 | 1,500 |
+| CPU preparing | 1.28 → 1.18 → 1.21 | 1.43 → 1.33 → 1.23 | 1.54 → 1.48 → 1.38 |
+| CPU sending | 0.86 → 0.72 → 0.74 | 2.61 → 1.96 → 0.93 | 3.72 → 2.64 → 1.79 |
+| CPU together | 2.14 → 1.90 → 1.95 | 4.04 → 3.29 → 2.16 | 5.26 → 4.12 → 3.17 (target 2.6) |
+| GPU | 1.06 → 0.43 → 0.42 | 1.35 → 0.69 → 0.58 | 1.52 → 0.77 → 1.18 (0.64 to 1.22) |
+| Average fps | 316 → 388 → 370 | 235 → 284 → 309 | 226 → 257 → 271 |
+| Standing chunks | 180 | 0 | 81 → 58 → 52 |
+| Fallen chunks, in bodies | 0 | 483 in 220 → the same → 499 in 230 | 407 in 300 → 460 in 300 → 421 in 300 |
+| Bodies drawn as one mesh | 0 | 7 (6 to 8) | 23 (16 to 24) |
+| Mesh memory (MB) | 0.73 → 0.79 → 0.79 | 2.71 → 2.90 → 3.50 | not compared → not compared → 3.62 |
+
+- **Draw calls came out as expected**, 46% fewer than D2 after `B` and 26% fewer after 50 shots. Only a few bodies have several chunks, but they hold more than half of the fallen chunks after `B`.
+- **The CPU time saved is real this time.** The untouched tower, which D3 does not change, took about as long as in D2 (1.95 and 1.90 ms).
+- **Targets:** after `B` reached. After 50 shots not yet: 1,591 draw calls of 1,500 and 3.17 ms of 2.6. The rest is loose pieces, which are bodies of one chunk (D3 can't help there), and the standing tower (D4).
+- **GPU after 50 shots:** the middle value is higher than in D2 (1.18, was 0.77) and lower than in D1 (1.52). The ranges of D2 and D3 are almost the same (0.68 to 1.32, and 0.64 to 1.22), so this looks like the graphics card's changing speed. Not proven.
+- **Merging is cheap:** at most 0.74 ms for one body, once per body, and at most 9.1 ms for a whole frame with a merge in it.
+- **The 36.3 ms frame did not repeat over the limit.** At the same shot (101 pieces from 27 chunks) the game's part of the frame took 29.7, 31.3 and 29.2 ms (D1: up to 36.3, D2: up to 33.3, limit 33). D3 did not make that break faster, no merging runs in it, and the difference is within what varies between runs. So it can come back. With the Editor's own work included, that frame was 33.08 ms in one run (D1: 38.0, D2: 35.2).
+- No other frame of the game was over 33 ms. In the first of the three runs three frames took 46 to 56 ms in the Editor, with 1 to 2 ms of game in them. They come where the script saves its pictures, which only the first run does.
+- **Mesh memory:** about 0.6 MB more after `B`, for the merged copies.
+- Not measured: a built game, a 3840 x 2160 view, loading (`L`) times.

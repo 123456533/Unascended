@@ -49,6 +49,7 @@ MonoBehaviour:
   splitLeastVolume: 8
   mostSplitParts: 5
   lyingStillSpeed: 0.5
+  mergeAfterSeconds: 0.5
   dissolveMaterial: {fileID: 2100000, guid: e0b75e9a991c1d864b159fefbd56ee40, type: 2}
   dissolveParticles: 10
   dissolveSeconds: 0.4

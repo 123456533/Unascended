@@ -126,6 +126,11 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float lyingStillSpeed = 0.5f;
 
+        [Header("Drawing")]
+        [Tooltip("Seconds after something fallen last broke or was hit until all its chunks are drawn as one mesh, which saves draw calls. It looks the same.")]
+        [Min(0f)]
+        [SerializeField] private float mergeAfterSeconds = 0.5f;
+
         [Header("Removed debris (Step 5 slice 5d). What spells dissolve has its look in the spell's file.")]
         [Tooltip("Material of the small particles that removed debris breaks into. None: it just disappears.")]
         [SerializeField] private Material dissolveMaterial;
@@ -185,6 +190,7 @@ namespace Unascended.Destruction
         public float BalanceLeastVolume => balanceLeastVolume;
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
+        public float MergeAfterSeconds => mergeAfterSeconds;
         public float LandingLeastVolume => landingLeastVolume;
         public float SplitLeastVolume => splitLeastVolume;
         public int MostSplitParts => mostSplitParts;

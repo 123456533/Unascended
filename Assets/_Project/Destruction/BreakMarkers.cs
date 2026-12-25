@@ -39,5 +39,8 @@ namespace Unascended.Destruction
 
         // Slice L3. Only working out what tips over; letting it go is part of Fall.
         public static readonly ProfilerMarker Balance = new ProfilerMarker(Prefix + "19 Balance");
+
+        // Draw-call slice D3. Not part of a break: done in a frame without one.
+        public static readonly ProfilerMarker Merge = new ProfilerMarker(Prefix + "20 Merge");
     }
 }

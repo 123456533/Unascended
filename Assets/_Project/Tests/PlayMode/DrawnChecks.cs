@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Unascended.Destruction;
 using UnityEngine;
 
 namespace Unascended.Tests
@@ -36,6 +37,65 @@ namespace Unascended.Tests
             Bounds bounds = merged.bounds;
             bounds.Expand(1e-3f);
             Assert.IsTrue(merged.vertices.All(bounds.Contains), "Unity would stop drawing it while it is still in view");
+        }
+
+        /// <summary>
+        /// Everything that can be hit is drawn exactly once: by itself, or as part of the merged drawing of its body. Looks at what is
+        /// switched on in the scene, not at what the tower says. Works at any moment, also while a break is still being built.
+        /// Returns the number of merged drawings.
+        /// </summary>
+        /// <param name="compared">Merged meshes whose triangles were compared before. Each is compared in full once, then only its size.</param>
+        public static int AssertEachChunkDrawnOnce(DestructibleStructure tower, HashSet<Mesh> compared, string when)
+        {
+            var times = new Dictionary<GameObject, int>();
+            void Drawn(GameObject chunk) => times[chunk] = times.TryGetValue(chunk, out int before) ? before + 1 : 1;
+            int merged = 0;
+            foreach (MeshRenderer renderer in Object.FindObjectsByType<MeshRenderer>())
+            {
+                if (!renderer.enabled || renderer.GetComponent<MeshFilter>() == null) continue;
+                if (renderer.TryGetComponent(out ImpactTarget _))
+                {
+                    Drawn(renderer.gameObject);
+                    continue;
+                }
+                var body = renderer.GetComponentInParent<Rigidbody>();
+                if (body == null) continue;   // an icicle or a marker
+                merged++;
+                CollectionAssert.Contains(tower.Bodies, body, when);
+                Assert.IsFalse(renderer.TryGetComponent(out Collider _), $"Only a drawing, {when}");
+                Transform t = renderer.transform;
+                Assert.IsTrue(t.parent == body.transform && t.localPosition == Vector3.zero && t.localRotation == Quaternion.identity && t.localScale == Vector3.one, when);
+                ImpactTarget[] chunks = body.GetComponentsInChildren<ImpactTarget>();
+                Assert.Greater(chunks.Length, 1, when);
+                foreach (ImpactTarget chunk in chunks)
+                {
+                    Transform c = chunk.transform;
+                    Assert.IsTrue(c.parent == t.parent && c.localRotation == Quaternion.identity && c.localScale == Vector3.one, when);
+                    Drawn(chunk.gameObject);
+                }
+                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                Mesh[] own = chunks.Select(c => c.GetComponent<MeshFilter>().sharedMesh).ToArray();
+                Assert.AreEqual(own.Sum(m => m.vertexCount), mesh.vertexCount, $"Still the same chunks, {when}");
+                Assert.AreEqual("Stone", renderer.sharedMaterial.name);
+                if (compared.Add(mesh)) AssertExactlyTheTrianglesOf(own, chunks.Select(c => c.transform.localPosition).ToArray(), mesh);
+            }
+            int solid = 0;
+            foreach (ImpactTarget target in Object.FindObjectsByType<ImpactTarget>())
+            {
+                // The object of a body that just broke keeps its label until the end of the frame, with its collider off.
+                if (!target.TryGetComponent(out Collider collider) || !collider.enabled) continue;
+                solid++;
+                Assert.IsTrue(times.TryGetValue(target.gameObject, out int count) && count == 1, $"{target.name} is drawn {count} times, {when}");
+            }
+            Assert.AreEqual(times.Count, solid, $"Nothing is drawn that is not there, {when}");
+            foreach (LiveChunks list in new[] { tower.Live, tower.Fallen })
+                for (int i = 0; i < list.Count; i++)
+                {
+                    GameObject go = tower.ObjectFor(list[i].Id);
+                    Assert.IsTrue(go != null ? times.ContainsKey(go) : tower.IsBuilding, $"Chunk {list[i].Id} is not drawn, {when}");
+                }
+            Assert.AreEqual(merged, tower.MergedNow, when);
+            return merged;
         }
 
         /// <summary>Every triangle, starting at its first corner in some fixed order, so only the winding matters.</summary>

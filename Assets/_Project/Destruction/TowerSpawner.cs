@@ -204,6 +204,7 @@ namespace Unascended.Destruction
             tipped = HitWithout(shape, cut, side => side >= (shape.Sides - 1) / 2, shape.Layers - 1).TippedCount;
             // Two pillars on opposite sides stay.
             gaveWay = HitWithout(shape, 0, side => side % (shape.Sides / 2) != 0, cut / 2).GaveWayCount;
+            Structure.WarmUpMerging();   // and drawing what fell as one mesh (slice D3)
         }
 
         /// <summary>Takes some sides of a layer away, then hits the first slab of another layer as weakly as still breaks it.</summary>

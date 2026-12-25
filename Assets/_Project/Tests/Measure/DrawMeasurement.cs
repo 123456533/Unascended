@@ -28,7 +28,7 @@ namespace Unascended.Tests
 
         private const string AsIs = "as it is", NoShadows = "no shadows", NoOcclusion = "no ambient occlusion", DepthOcclusion = "occlusion from depth only";
         private static readonly string[] DrawColumns =
-            { "fps", "draw calls", "SetPass calls", "CPU preparing", "CPU sending", "GPU", "standing chunks", "fallen chunks", "bodies" };
+            { "fps", "draw calls", "SetPass calls", "CPU preparing", "CPU sending", "GPU", "standing chunks", "fallen chunks", "bodies", "merged bodies", "mesh memory MB" };
 
         private static readonly List<(string what, double[] values)> drawRows = new List<(string, double[])>();
 
@@ -77,6 +77,7 @@ namespace Unascended.Tests
                 yield return Frames(5);
             }
 
+            Line($"{tower.MergesSoFar} merges so far, the slowest {F(Column(Index(MergeName), 0, Recorded).Max())} ms");
             yield return MeasureDrawing($"{moment}, {AsIs}");
 
             Light[] lights = UnityEngine.Object.FindObjectsByType<Light>().Where(l => l.shadows != LightShadows.None).ToArray();
@@ -118,7 +119,7 @@ namespace Unascended.Tests
             var values = new[]
             {
                 fps, calls, Typical("SetPass Calls Count"), Typical(DrawMainName), Typical(DrawThreadName), Typical(DrawGpuName),
-                tower.Live.Count, tower.Fallen.Count, tower.Bodies.Count,
+                tower.Live.Count, tower.Fallen.Count, tower.Bodies.Count, tower.MergedNow, Typical("Mesh Memory"),
             };
             drawRows.Add((what, values));
             Line($"{what} | {string.Join(" | ", values.Select(F))}");

@@ -115,6 +115,7 @@ namespace Unascended.Destruction
     /// Small pieces are drawn slightly smaller so cracks show. Large leftovers still look like part of the wall
     /// and are drawn at full size, so the slab edges around them do not show. Every collider has the exact
     /// shape, so a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
+    /// A fallen body of several chunks is drawn as one mesh while nothing happens to it (slice D3, DestructibleStructure.Merging.cs).
     /// </summary>
     public sealed partial class DestructibleStructure : MonoBehaviour
     {
@@ -148,6 +149,8 @@ namespace Unascended.Destruction
             public bool Gone;              // everything it was made of is in other bodies now, or was removed
             public float Mass;             // kilograms, worked out when it is let go or splits
             public readonly List<int> Chunks = new List<int>();
+            public GameObject Merged;      // draws all chunks at once (slice D3), or null while each draws itself
+            public float MergeAt;          // earliest time for that
 
             // How it moved just before it split, in world coordinates.
             public Vector3 Velocity, Turning, BalancePoint;
@@ -303,6 +306,8 @@ namespace Unascended.Destruction
             nextBody = 1;
             bodies.Clear();
             looseBodies.Clear();
+            toMerge.Clear();
+            MergedNow = MergesSoFar = 0;
             blows.Clear();
             slipperyPieces.Clear();
             landings.Clear();
@@ -416,6 +421,7 @@ namespace Unascended.Destruction
             Pose? pose = carrier != null ? PoseOf(carrier) : null;
             if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record, pose, evaporation)) return false;
             if (structure == null) return true;
+            if (body != null) structure.DrawSingly(body);
             bool broke = structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result, evaporation);
             FallenBody[] targets = body == null ? null : broke ? structure.remains.ToArray() : new[] { body };
             structure.Shove(worldPoint, worldDirection.normalized, tier, mass, speed, targets, carrier, record.LocalPosition);
@@ -514,6 +520,7 @@ namespace Unascended.Destruction
             if (list.IndexOf(chunkId) < 0) return false;
 
             long start = Stopwatch.GetTimestamp();
+            if (body != null) DrawSingly(body);
             EnsureObject(chunkId);
             int count = list.BreakAround(chunkId, hit, fracture.AmountsFor(depth), fracture.GrazeDepth,
                 budgets.SmallestToBreak, seed, brokenIds);
@@ -671,6 +678,7 @@ namespace Unascended.Destruction
         {
             do ContinueBuilding(Time.frameCount);
             while (BreakNextLanding(Time.frameCount));
+            MergeNext(Time.frameCount, Time.time);
             dissolving?.Tick(Time.deltaTime, stone);
         }
 
@@ -706,6 +714,7 @@ namespace Unascended.Destruction
         /// </summary>
         private void RemoveBody(FallenBody body)
         {
+            RemoveMerged(body);
             foreach (int id in body.Chunks) if (objects.ContainsKey(id)) RemoveObject(id);   // one that just broke off has none yet
             var ids = new NativeArray<int>(body.Chunks.Count, Allocator.Temp);
             for (int i = 0; i < ids.Length; i++) ids[i] = body.Chunks[i];
@@ -1182,6 +1191,7 @@ namespace Unascended.Destruction
             {
                 if (body.Source != null) MoveOn(body, body.Source);
                 body.Source = null;
+                MergeLater(body);
             }
             foreach (FallenBody body in splitting)
             {
@@ -1194,6 +1204,7 @@ namespace Unascended.Destruction
                 StartPause(body);
                 MoveOn(body, body);
                 body.Rb.WakeUp();
+                MergeLater(body);
             }
             falling.Clear();
             splitting.Clear();

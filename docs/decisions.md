@@ -825,10 +825,23 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the other save tests passed unchanged.
   - At closing, only the setup: `BrokenTowerSaveTests`, `FallingTests`, `GiveWayTests` and `TipOverTests` fill in `Stone` instead of the two old materials. No check in them changed.
 
+- Slice D3 built in two commits (2026-12-25), waiting for the owner's Play check. A fallen body of several chunks is drawn as one mesh. Numbers: `docs/spike-results.md`. Code choices (not game rules):
+  - `DrawnMeshMerger` puts the drawn meshes together (Unity's `CombineMeshes`). `DestructibleStructure.Merging.cs` decides when. The merged drawing is an object of its own under the body, without a collider. The chunks keep their object, collider and own mesh, and only stop drawing themselves meanwhile.
+  - When: 0.5 s after the body last broke or was hit (`Merge After Seconds`, fracture file, tune), one body per frame, and never in a frame with breaking work or while a break waits.
+  - Back to single chunks in the same frame: any hit on that body, even one too weak to break it, a landing that breaks it, and its removal. Other bodies stay merged.
+  - A bump that breaks nothing leaves the body merged. The plan says "when something touches that body", but resting rubble touches things all the time, so nothing would ever stay merged. It looks the same either way.
+  - The warm-up practises merging and switching back too (`TowerSpawner.PractiseChecks`).
+  - Rules, amounts, colliders and the save format did not change.
+- Tests changed by slice D3: none of the existing checks. The validator tests got 2 more cases (`mergeAfterSeconds`), and the EditMode tests now refer to the PlayMode test assembly, to share `DrawnChecks`.
+  - New, EditMode: `DrawnMeshMergerTests` (4: exactly the triangles of its chunks, full size for parts of the wall and 98% for small pieces, more than 65,535 corners, and that the check itself notices mistakes) and `MergedDrawingTests` (6: a collapse with shots checked after every hit and step, also with a cap of 25; switching back; removal; nothing else changes, a save included).
+  - New, PlayMode: `MergedDrawingPlayTests`: every chunk is drawn exactly once in every frame of a collapse with hits and landing splits, then after saving and loading.
+  - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged. EditMode 810 to 822, PlayMode 25 to 26.
+  - `measure-breaks.ps1 -Draw` also reports merged bodies, mesh memory and the slowest merge.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 and D2 are done.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 and D2 are done, D3 is built and waits for the owner's Play check.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -858,12 +871,12 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - The debris cap is per structure (Step 5 plan, 2026-12-24). With several structures the scene needs one shared cap.
 - Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judged in 5b; 5e was skipped.
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
-- Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). Slice D3 of the draw-call plan is meant to solve this.
+- Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). Since slice D3 each big body is one draw call while nothing hits it, so this only matters for a moment after a hit.
 - Up to 300 loose pieces are still drawn one by one, also after the draw-call plan: about 1,300 draw calls (estimate). Several buildings need the shared debris cap. When: with several structures.
-- During quick shots, areas that were just hit will be drawn piece by piece, so draw calls rise for a moment (draw-call plan, from D3 on).
-- Merged copies of the drawn meshes will use extra mesh memory (draw-call plan, from D3 on). Measure it in D3 and D4.
+- During quick shots, what was just hit is drawn piece by piece, so draw calls rise for a moment (fallen bodies since D3: about 0.5 s; the standing tower from D4 on).
+- Merged copies of the drawn meshes use extra mesh memory: about 0.6 MB after `B` (D3). Measure it again in D4.
 - One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
-- `TipOverTests.RealHitsOnOneSideTipItThatWay(5)` fails now and then in a full run (seen while closing D2): it lets a cut tower fall 8 times and allows 1 jam, and sometimes 2 jam. The code from before the cleanup does it too (1 of 2 full runs, the same two cuts). Run alone it passed 4 of 4 times. Cause: Unity's physics differs a little between runs, and about 5% of cuts jam (L3). The test was not loosened. When: the owner decides, or when jamming itself is fixed.
+- `TipOverTests.RealHitsOnOneSideTipItThatWay(5)` fails now and then in a full run (seen while closing D2): it lets a cut tower fall 8 times and allows 1 jam, and sometimes 2 jam. The code from before the cleanup does it too (1 of 2 full runs, the same two cuts). Run alone it passed 4 of 4 times. Cause: Unity's physics differs a little between runs, and about 5% of cuts jam (L3). The test was not loosened. Planned (owner, 2026-12-25), as a small cleanup before Step 7: rewrite the test so it checks the decision to tip (which part lets go, and toward which side) and allows jams. Not done yet.
 - All numbers are from the Editor. A built game is measured in Step 7.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
