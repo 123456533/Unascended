@@ -57,8 +57,7 @@ namespace Unascended.Tests
                 so.FindProperty(field).objectReferenceValue = asset;
             }
             Link("tower", "Data/Towers/BaselineTower.asset");
-            Link("slabMaterial", "Art/Materials/StoneExterior.mat");
-            Link("interiorMaterial", "Art/Materials/StoneInterior.mat");
+            Link("slabMaterial", "Art/Materials/Stone.mat");
             Link("floorMaterial", "Art/Materials/FloorPlaceholder.mat");
             if (withFracture) Link("fracture", "Data/Fracture/BaselineFracture.asset");
             Link("budgets", "Data/Budgets/BaselineBudgets.asset");

@@ -67,7 +67,7 @@ namespace Unascended.Tests
             so.FindProperty("fracture").objectReferenceValue = Load<FractureData>("Fracture/BaselineFracture");
             so.FindProperty("budgets").objectReferenceValue = Load<DestructionBudgets>("Budgets/BaselineBudgets");
             foreach ((string field, string file) in new[]
-                { ("slabMaterial", "StoneExterior"), ("interiorMaterial", "StoneInterior"), ("floorMaterial", "FloorPlaceholder") })
+                { ("slabMaterial", "Stone"), ("floorMaterial", "FloorPlaceholder") })
                 so.FindProperty(field).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Project/Art/Materials/{file}.mat");
             so.ApplyModifiedPropertiesWithoutUndo();
             return made;

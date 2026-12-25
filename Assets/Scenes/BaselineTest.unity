@@ -414,7 +414,6 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   tower: {fileID: 11400000, guid: a425450dc3974c1f80127bd398c24b74, type: 2}
   slabMaterial: {fileID: 2100000, guid: 830116b087feedd40abeca8d2e813612, type: 2}
-  interiorMaterial: {fileID: 0}
   floorMaterial: {fileID: 2100000, guid: da7e2edbf52bcc44296b8f63f9e57564, type: 2}
   floorSize: {x: 40, y: 40}
   floorThickness: 1

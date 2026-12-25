@@ -811,23 +811,24 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Found: ambient occlusion from depth only saves no draw calls, so that idea is dropped.
   - No test changed. EditMode 805 of 805, PlayMode 25 of 25.
 
-- Slice D2 built in two commits (2026-12-25), waiting for the owner's Play check. One material, `Art/Materials/Stone.mat`, draws all stone: slabs, pieces and debris that splits before it dissolves. Numbers: `docs/spike-results.md`.
+- Slice D2 built in two commits (2026-12-25), checked by the owner in Play mode and closed. One material, `Art/Materials/Stone.mat`, draws all stone: slabs, pieces and debris that splits before it dissolves. Numbers: `docs/spike-results.md`.
   - Every corner of a drawn mesh points at the middle of a colour square in `Art/Textures/StoneColours.png`, 2 x 1 pixels: left the outside colour, right the colour of broken faces. Point filtering, no mipmaps, not compressed (owner). The places are in `StoneColours`, and `ConvexMesher.AppendColours` picks one per face.
   - The image holds the two old colours rounded to 256 steps, at most half a step off. All other settings of the material are the old ones.
   - Drawn meshes have one part now instead of two. Colliders, chunks, saves and all rules are unchanged.
   - The dissolve particles keep their own see-through material (`DissolvingStone`).
-  - The old field `interiorMaterial` in `TowerSpawner` and the files `StoneExterior.mat` and `StoneInterior.mat` are not used by the game any more. They stay for now, because the setup of `BrokenTowerSaveTests` (a save test, to be left unchanged) and of `FallingTests`, `GiveWayTests` and `TipOverTests` fills them in. See the Revisit list.
+  - Removed at closing, with the owner's approval: the unused field `interiorMaterial` in `TowerSpawner`, `StoneExterior.mat` and `StoneInterior.mat`.
 - Tests changed by slice D2, the three that expected two materials:
   - `DestructibleStructureTests` (`EveryPieceHasItsNumberMaterialsAndExactCollider`): expected the outside and the interior material, or only the interior one. Now exactly one material, `Stone`, and one mesh part. Added, so nothing gets lost with the second part: every face is drawn, and has the right colour. The checks for 98% and full size are unchanged. Its setup, and the icicle test that borrowed the outside material, use `Stone`.
   - `BaselineSceneTests`: expected `StoneExterior` and `StoneInterior` in the scene. Now `Stone`, with its image, a white base colour and the image not shifted.
   - `SaveLoadTests` (the material check only): expected as many materials as mesh parts. Now exactly one part and one material, `Stone`. That is stricter.
   - New: `StoneColoursTests` (5): the image and how it is imported, and the colour of every face of whole slabs, standing and fallen pieces, pieces after loading, and splitting debris. EditMode 805 to 810, PlayMode 25.
   - `SamePiecesTests`, `SameTowerTests` and the other save tests passed unchanged.
+  - At closing, only the setup: `BrokenTowerSaveTests`, `FallingTests`, `GiveWayTests` and `TipOverTests` fill in `Stone` instead of the two old materials. No check in them changed.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 is done, D2 is built.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 and D2 are done.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -862,13 +863,23 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - During quick shots, areas that were just hit will be drawn piece by piece, so draw calls rise for a moment (draw-call plan, from D3 on).
 - Merged copies of the drawn meshes will use extra mesh memory (draw-call plan, from D3 on). Measure it in D3 and D4.
 - One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
-- Leftovers of the two old stone materials (D2): the unused field `interiorMaterial` in `TowerSpawner`, `StoneExterior.mat` and `StoneInterior.mat`. Removing them needs a small change in the setup of four test files, `BrokenTowerSaveTests` included. When: the owner decides.
+- `TipOverTests.RealHitsOnOneSideTipItThatWay(5)` fails now and then in a full run (seen while closing D2): it lets a cut tower fall 8 times and allows 1 jam, and sometimes 2 jam. The code from before the cleanup does it too (1 of 2 full runs, the same two cuts). Run alone it passed 4 of 4 times. Cause: Unity's physics differs a little between runs, and about 5% of cuts jam (L3). The test was not loosened. When: the owner decides, or when jamming itself is fixed.
 - All numbers are from the Editor. A built game is measured in Step 7.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, draw-call slice D1 built)
+## Work stopped here (2026-12-25, draw-call slice D2 closed)
+
+D2 (one stone material) is built, committed, checked by the owner in Play mode and closed: EditMode 810 of 810, PlayMode 25 of 25. The leftovers of the two old materials are removed. Next, when the owner says so and in a fresh session: D3 (one drawn mesh per fallen body), in two commits: the merging code with tests, then its use for falling groups. Nothing of D3 is built. Plan and rules: the draw-call entries above "Planned after the baseline test".
+- Now: 782 draw calls untouched, 1,768 after `B`, 2,150 after 50 quick shots. Expected after D3: about 900 after `B` and 1,650 after 50 shots.
+- CPU for drawing (preparing plus sending, as confirmed by the owner): 4.12 ms after 50 shots. The target at the end of the plan is 2.6.
+- For D3: every drawn mesh has one part and one material now, so chunk meshes can be put together directly. Each chunk keeps its own mesh, object and collider.
+- The biggest break of the 50 quick shots takes 33 to 36 ms in some runs. It is breaking work, not drawing (Revisit list).
+- `TipOverTests.RealHitsOnOneSideTipItThatWay(5)` fails now and then by chance (Revisit list). If it does, look at its output: two jams out of 8 are this known case, anything else is not.
+- Measurements and pictures: `Logs/measure/draw-before.txt` and `pictures-before-draw-plan/` (D1), `draw-after-d2.txt` and `pictures-after-d2/` (this machine only).
+
+### Before that (draw-call slice D1 built)
 
 D1 (measure the drawing) is built and committed: EditMode 805 of 805, PlayMode 25 of 25. The game itself did not change, so there is nothing to check in Play mode. Next, when the owner says so and in a fresh session: D2 (one stone material with a two-colour image), in two commits. Nothing of D2 is built. Plan and rules: the draw-call entry above "Planned after the baseline test".
 - Before: 782 draw calls untouched, 3,322 after `B`, 4,068 after 50 quick shots. Expected after D2: about 1,700 after `B` and 2,200 after 50 shots.

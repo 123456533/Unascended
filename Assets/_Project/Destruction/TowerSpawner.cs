@@ -32,10 +32,6 @@ namespace Unascended.Destruction
         [Tooltip("Render material for all stone, whole and broken (Art/Materials/Stone). Its image holds both colours.")]
         [SerializeField] private Material slabMaterial;
 
-        // Not used since draw-call slice D2: one material draws both colours. Kept only because the setup of some tests still fills it
-        // in, which the owner wanted unchanged in that slice (Revisit list in docs/decisions.md).
-        [HideInInspector, SerializeField] private Material interiorMaterial;
-
         [Tooltip("Render material for the floor (placeholder, darker than the stone).")]
         [SerializeField] private Material floorMaterial;
 
