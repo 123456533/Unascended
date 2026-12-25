@@ -623,7 +623,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Step 6 plan (save and reload) approved by the owner (2026-12-24), with one change: debris is not saved. A *snapshot* is a file that lists the chunks that exist now. Only slice 6a may be built first.
   - Answers:
     1. Debris is not saved, neither settled nor moving. Loading always clears existing debris and never restores any. Fallen sections, a fallen top included, do not exist after loading. Large fallen sections could be saved later if it feels wrong (Revisit list). This settles the open question from Step 5.
-    2. The hit log goes in a separate, optional file. Loading must work without it.
+    2. The hit log goes in a separate, optional file. Loading must work without it. (Narrowed on 2026-12-24: a debug tool only, see "Hit log is debug-only and capped" below.)
     3. Debug keys `K` (save) and `L` (load), one save slot, and loading only when `L` is pressed.
     4. Save files go in Windows' per-user game folder, outside the project, so they are never committed. The Console prints the path.
     5. If a save is damaged, say that a backup exists but do not load it automatically, so an older tower never appears unnoticed.
@@ -632,10 +632,17 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Slices:
     - 6a: thin version. Standing chunks to JSON and back, keys, readout.
     - 6b: broken towers. All marks, attachments, save seed, next chunk and hit numbers. The same next hit on the original and the loaded tower gives identical pieces. A second save and load changes nothing.
-    - 6c: hit log file, optional, with the separate determinism test.
+    - 6c: hit log as a debug tool (changed by the owner on 2026-12-24, reasons below). A debug setting that writes the hit log file, the cap on the list in memory, and the separate determinism test. Tests: the list never holds more than N hits and drops the oldest first; numbers and seeds carry on unchanged past the cap; the tower loads identically with the hit log file, without it, and after hits were dropped.
     - 6d: file safety and versions. Write to a temporary file and swap it in, keep a backup, clear errors for missing, damaged or wrong-tower files. Freeze the format as version 1, with a sample file that must always load.
     - 6e: measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6.
   - If the file is too big: zip the JSON first (built into C#), binary only after that.
+
+- Hit log is debug-only and capped (owner, 2026-12-24). It changes slice 6c. Nothing of it is built yet.
+  - The hit log is a development and testing tool, not part of normal saves.
+  - Writing the hit log file is a debug setting: on in development, off by default in a shipped game.
+  - The list of hits in memory keeps only the most recent N, so it can never grow without limit. Proposed N: 4,000 (tune, in a data file). One record is about 80 bytes, so that is about 0.3 MB, and it is 8 times the largest test in 6e (500 hits). The owner has not confirmed the number.
+  - The save snapshot keeps only the counters: save seed and next hit number. They are all that later hits need to get the right seeds.
+  - What follows from it: a hit's number is no longer its place in the list once old hits are dropped, so the next number must be counted separately. Replaying hits from an untouched tower (the determinism test) only works while none have been dropped.
 
 - Slice 6a built and closed (2026-12-24, the owner did the Play check and reported that it all seems to work): what stands of the tower is saved to a JSON file and loaded back. Code choices (not game rules):
   - `StructureSnapshot` (`Destruction/`) holds the chunks, turns them into JSON with one line per chunk, and fills an empty `LiveChunks`. `SaveFile` writes and reads the file. `TowerSpawner.TakeSnapshot` and `Load`, `DestructibleStructure.AddSaved`, and in `BaselineCaster` the keys `K` and `L` and a readout line with chunks, KB and milliseconds.
