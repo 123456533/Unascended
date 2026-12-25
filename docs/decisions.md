@@ -664,7 +664,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Size in the test: 310.2 KB after 50 mixed hits (271 chunks, 545 attachments). 6e measures properly.
   - Tests: EditMode 653 to 661, PlayMode 17 to 19. The 50-hit test loads without fracture data and without hit records.
 
-- Slice 6c built (2026-12-24, waits for the owner's Play check): the hit records go in a second file that no save needs. Code choices (not game rules):
+- Slice 6c built and closed (2026-12-24): the hit records go in a second file that no save needs. The owner asked Claude to do the Play check. A temporary script did it in a normal Unity window with a pretend mouse and keyboard and the real save file: 4 shots, `K`, 2 more shots, `L`, Play stopped, hit file deleted, Play started, `L`, one more shot. Both loads gave exactly the saved tower, the second with one warning, and the next hit got the right number. Claude also compared the screenshots. Code choices (not game rules):
   - `HitFile` (`Destruction/`) writes `baseline.hits.json` beside `baseline.json` each time `K` saves, one line per hit, and `L` reads it back into the debug list. The tower itself only ever comes from the save.
   - Two saves can have the same save seed and number of hits (the test scene always uses 12345). So the hit file holds a *fingerprint* of its save: one number worked out from every byte of that file.
   - Missing, damaged or from another save: one warning in the Console, an empty hit list, and the tower loads as always. Hits go on with the numbers and seeds from the save.
@@ -686,9 +686,13 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6c waits for the Play check)
+## Work stopped here (2026-12-24, Step 6 slice 6c closed)
 
-Slice 6c (hit log as a debug tool) is built and committed in two parts: EditMode 674 of 674, PlayMode 20 of 20. The owner still has to check it in Play mode: delete the hit file, load, and the tower is still right. After that, in a fresh session: slice 6d only (file safety, format fixed as version 1), nothing of it is built. Then 6e (measure, close Step 6), then raise load-bearing failure.
+Slice 6c (hit log as a debug tool) is built and committed in two parts: EditMode 674 of 674, PlayMode 20 of 20. It is closed. The owner asked Claude to do the Play check, so the owner has not looked at it. Next, in a fresh session: slice 6d only (file safety and versions). Nothing of it is built.
+- Build: write the save to a temporary file and swap it in, keep a backup, clear errors for missing, damaged and wrong-tower files. For a damaged save, say that a backup exists but do not load it automatically (owner). Fix the format as version 1, with a sample file that must always load.
+- Watch: `HitFile` holds a fingerprint of the exact bytes of `baseline.json`, so write it after the swap. After going back to a backup the hit file no longer matches: one warning, which is fine. `StructureSnapshot.FromJson` does not check every value yet, and `BaselineCaster.LoadTower` lets its exceptions through to the Console.
+- Then 6e (measure, close Step 6), then raise load-bearing failure.
+- Seen in the Play check, not fixed: the readout box cuts off the end of long "Last break" lines ("14 dissolve|d"). Only looks.
 
 ### Before that (Step 6 slice 6b closed)
 
