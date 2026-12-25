@@ -159,7 +159,13 @@ namespace Unascended.Tests
                     if (fracture.MostTugs < 0) problems.Add($"{label}: most tugs is {fracture.MostTugs}, it must be 0 or more.");
                     CheckAtLeast(fracture.BlockedWithin, "blocked within", label, problems);
                     if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
-                    if (fracture.PillarPieces < 1) problems.Add($"{label}: pillar pieces is {fracture.PillarPieces}, it must be at least 1.");
+                    FractureAmounts cracks = fracture.PillarCracks;
+                    if (!(cracks.reach > fracture.GrazeDepth) || float.IsInfinity(cracks.reach))
+                        problems.Add($"{label}: pillar cracks reach is {cracks.reach}, it must be above the graze depth and finite.");
+                    if (cracks.nearPieces < 1 || cracks.largePieces < 0 || cracks.nearPieces + cracks.largePieces < 2)
+                        problems.Add($"{label}: pillar cracks make {cracks.nearPieces} near and {cracks.largePieces} large pieces, " +
+                                     "they need at least 1 near piece and 2 in total.");
+                    if (fracture.MostPillarSpots < 0) problems.Add($"{label}: most pillar spots is {fracture.MostPillarSpots}, it must not be negative.");
                     CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
                     if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
                     CheckAtLeast(fracture.LandingLeastVolume, "landing least volume", label, problems);

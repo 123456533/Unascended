@@ -36,7 +36,8 @@ Owner requirement (2026-12-24). Structures should break under stress, not only w
 
 1. Simple, load-bearing (being built, slices L1 to L4 in `docs/decisions.md`). Each connection between chunks, and between a chunk and the floor, carries at most its contact area x the material's `loadStrength`. All weight must find a way to the floor. What cannot be carried falls, and the overloaded pillars break into pieces.
    - Built (L1): with damage spread around the base, the top falls when about 60% of the base is gone (owner, tune). Pillars break at once, without a warning.
-   - Planned: pillars that break along proper cracks (L2). A balance check (L3): a part of at least 8 m³ (tune) whose center of mass is not over its remaining support tips over, so a tower cut from one side falls when just over half of its base is gone.
+   - Built (L2, waits for the owner's Play check): an overloaded pillar cracks like from a hit, starting where the weight was too much, in the smaller of the two chunks there. At most 6 spots crack per hit (tune); other overloaded pillars come loose in one piece. The cracks run on into the part that falls, never into sound wall.
+   - Planned: a balance check (L3): a part of at least 8 m³ (tune) whose center of mass is not over its remaining support tips over, so a tower cut from one side falls when just over half of its base is gone.
    - It is checked at each hit, never when loading.
 2. Full: later, after the baseline test. Stress concentrates and spreads through a structure, and cracks form along the lines of stress.
 

@@ -16,7 +16,7 @@ namespace Unascended.Tests
     public class PillarBreakTests
     {
         private const float Graze = 0.05f, Smallest = 0.5f;
-        private static readonly FractureAmounts Cracks = new FractureAmounts(1.5f, 16, 1);
+        private static readonly FractureAmounts Cracks = new FractureAmounts(2.5f, 16, 1);
 
         private LiveChunks live;
         private Attachments holds;
@@ -220,7 +220,30 @@ namespace Unascended.Tests
             Assert.GreaterOrEqual(live.IndexOf(0), 0, "The base is in reach of the cracks, but sound");
             Assert.GreaterOrEqual(live.IndexOf(3), 0);
             Assert.Less(live.IndexOf(1), 0);
-            Assert.Greater(Fall(), 50.0, "The top falls");
+            Fall();
+            double falling = Volume(falls.AsArray().ToArray());
+            Assert.AreEqual(102.0, falling, 102.0 * 1e-5, "The neck and the top fall, and nothing else");
+        }
+
+        /// <summary>The cracks of the first only nick the second. Without a spot of its own most of that would stand on as a leg.</summary>
+        [Test]
+        public void PillarsSideBySideEachGetTheirOwnSpot([Values(1u, 2u, 3u, 4u)] uint seed)
+        {
+            OverloadedTower(0, 1, 6, 7);
+            double all = Volume();
+            PillarBreakResult result = Break(seed: seed);
+            Assert.AreEqual(4, result.Spots);
+            CollectionAssert.IsSubsetOf(new[] { 0, 1, 6, 7 }, broken.AsArray().ToArray());
+            var pieces = new HashSet<int>();
+            using var ids = new NativeList<int>(Allocator.Persistent);
+            foreach (int id in broken)
+            {
+                Assert.Less(id, 180, "Only chunks that were there before");
+                live.PiecesOf(id, ids);
+                pieces.UnionWith(ids.AsArray().ToArray());
+            }
+            Assert.AreEqual(result.Pieces, pieces.Count, "Pieces that broke again are not counted");
+            Assert.AreEqual(all, Volume(), all * 1e-6);
         }
 
         // ----- The limit -----

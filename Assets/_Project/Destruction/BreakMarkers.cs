@@ -33,5 +33,8 @@ namespace Unascended.Destruction
 
         // Load-bearing failure, slice L1. Only working out what is too heavy; what falls then is part of Fall.
         public static readonly ProfilerMarker Load = new ProfilerMarker(Prefix + "17 Load");
+
+        // Slice L2. All cracks of the pillars that give way. Parts 1 to 7 count inside it too.
+        public static readonly ProfilerMarker Pillars = new ProfilerMarker(Prefix + "18 Pillars");
     }
 }

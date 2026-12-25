@@ -294,5 +294,29 @@ namespace Unascended.Tests
             Assert.Less(seconds, 6f, "Jammed");
             Assert.AreEqual(chunks, ChunksIn(top).Length, "Still one piece");
         }
+
+        /// <summary>
+        /// Load-bearing failure, slice L2: no shot at the base, only its pillars fail. Pairs side by side are the hard case: with
+        /// cracks that reach only 1.5 or 2 m, the top hung on their pieces in about half of the runs. With 2.5 m in none of 40.
+        /// </summary>
+        [Test]
+        public void TheTopDoesNotHangOnTheRubbleOfItsPillars([Values("0 3 6 9", "3 4 9 10", "4 5 6 7")] string left, [Values(1u, 2u)] uint seed)
+        {
+            int[] gone = Enumerable.Range(0, 12).Except(left.Split(' ').Select(int.Parse)).ToArray();
+            foreach (int id in gone) tower.ObjectFor(id).SetActive(false);
+            using (var ids = new Unity.Collections.NativeArray<int>(gone, Unity.Collections.Allocator.Temp)) tower.Live.Remove(ids);
+            Assert.IsTrue(tower.TryBreak(170, tower.ObjectFor(170).transform.localPosition, 1, seed, out BreakResult result));
+            Assert.AreEqual(4, result.Pillars.Spots);
+            tower.FinishBuilding();
+            Rigidbody top = tower.Bodies.OrderByDescending(b => b.mass).First();
+            float start = top.worldCenterOfMass.y, seconds = 0f;
+            while (start - top.worldCenterOfMass.y < 1f && seconds < 3f)
+            {
+                StepPhysics();
+                seconds += Step;
+            }
+            TestContext.WriteLine($"Slabs {left}: {result.Pillars.Pieces} pieces, dropped 1 m after {seconds:0.0} s");
+            Assert.Less(seconds, 3f, "It hangs");
+        }
     }
 }

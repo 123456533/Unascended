@@ -1,4 +1,5 @@
 using Unity.Collections;
+using Unity.Mathematics;
 
 namespace Unascended.Destruction
 {
@@ -37,19 +38,32 @@ namespace Unascended.Destruction
             broken.Clear();
             var result = new PillarBreakResult();
             live.LetGo(tooHeavy);
+            int firstPiece = live.NextId;
             var now = new NativeList<int>(16, Allocator.Temp);
+            // Chunks that get a spot of their own. The cracks of a spot leave those alone whose turn comes later: a pillar that is
+            // only nicked from the side would break into a few big slabs, and the top would stand on them.
+            var turns = new NativeList<int>(math.max(1, mostSpots), Allocator.Temp);
+            foreach (OverloadedSpot spot in spots)
+                if (!spot.Other && turns.Length < mostSpots && !turns.AsArray().Contains(spot.Chunk)) turns.Add(spot.Chunk);
             foreach (OverloadedSpot spot in spots)
             {
                 if (result.Spots >= mostSpots) break;
-                if (live.IndexOf(spot.Chunk) < 0) continue;   // the cracks of a spot before went through it
+                int turn = turns.AsArray().IndexOf(spot.Chunk);
+                if (turn >= 0) turns.RemoveAt(turn);
+                if (live.IndexOf(spot.Chunk) < 0) continue;   // broken already
                 int made = live.BreakAround(spot.Chunk, spot.Point, amounts, grazeDepth, smallestToBreak,
-                    HitSeed.For(seed, firstSpot + result.Spots), now, pillars);
+                    HitSeed.For(seed, firstSpot + result.Spots), now, pillars, turns.AsArray());
                 if (made == 0) continue;
                 result.Spots++;
                 result.Pieces += made;
-                broken.AddRange(now.AsArray());
+                foreach (int id in now)
+                {
+                    if (id < firstPiece) broken.Add(id);
+                    else result.Pieces--;   // a piece that these cracks made and broke again
+                }
             }
             now.Dispose();
+            turns.Dispose();
             foreach (int id in pillars)
             {
                 if (live.IndexOf(id) < 0) continue;

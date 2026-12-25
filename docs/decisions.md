@@ -745,6 +745,24 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Numbers in `docs/spike-results.md` for collapses and for many hits (Steps 4 to 6) are from before L1. They are measured again in L4.
   - New: 26 EditMode tests (`LoadCheckTests`, `GiveWayTests`, validator).
 
+- Slice L2 built (2026-12-25): the pillar breaks well. Not closed yet: it waits for the owner's Play check. Code choices (not game rules):
+  - `PillarBreak` (`Destruction/`) uses the crack code of a hit (`LiveChunks.BreakAround`). The spot is the middle of the overloaded contact, in the smaller of the two chunks there, or at the floor when that is where it is overloaded (`LoadCheck.Spots`, the most weight first). The other chunk gets a spot only when L1's rule says it gives way too and the first cracks left it whole.
+  - At most 6 spots per hit (`Most Pillar Spots`), counted over all rounds of looking. Overloaded pillars beyond that, and pillars too small to break, come loose in one piece. What is too heavy also lets go of the floor, so it always falls.
+  - The cracks run on into the part that falls, so its underside is jagged. They never go into sound wall beside the pillar.
+  - A pillar whose own spot is still to come is left alone by the spots before it. Without this, pillars side by side broke into a few big slabs and the top hung on them.
+  - The cracks have their own amounts (`Pillar Cracks`, fracture file), so tuning them does not change hits: reach 2.5 m, 16 small pieces, 1 large. Tried 10 settings on towers with only 1 to 4 pillars left. With a reach of 1.5 or 2 m the top often hung on pairs side by side (not down 1 m after 6 s). With 2.5 m it was down 1 m within 0.8 s in all 40 runs.
+  - `pillarPieces` (L1, 8 even pieces) is gone, `Pillar Cracks` replaces it.
+  - Tuning during Play, counting from the next hit: `Load Strength` in `Data/Materials/Stone.asset`; `Pillar Cracks` and `Most Pillar Spots` in `Data/Fracture/BaselineFracture.asset`.
+  - Readout: a line under the load line, "cracked at 4 spots into 108 pieces", and "1 came loose whole" when that happens.
+  - The save format did not change.
+  - Not measured in Play: frame times. In tests a weak hit that fells the top takes about 20 to 27 ms, all in one frame. The limit is 33 ms, so a strong hit that also breaks pillars may pass it. That is L4.
+- Tests changed by slice L2:
+  - `DestructibleStructureTests.EveryPieceHasItsNumberMaterialsAndExactCollider`: the limit of 4 trimmed pieces stays, but a corner that looks trimmed is now measured on the collider alone, without its body. Reason: it reported 13 trimmed pieces, and alone all 13 were exact (0.0 mm). Unity had placed a body of 189 chunks 0.2 mm off, and rays that graze sharp edges made 10 to 14 mm of that. The other limits (3 mm gap, 5 cm along the ray) are still checked on the body.
+  - `LandingTests.TheTopSplitsWhereItLandsAndThenComesToRest`: the floor is 160 m wide in this test instead of 40 m. No check changed. Reason: the top still splits into 5 large parts, but with the new cracks they rolled over the edge of the floor and were removed before the end (5 of 5 runs).
+  - `GiveWayTests.ThePillarsSnapAndTheTopFallsAsOneBody`: also checks 4 spots, and the text of one check changed. `ReadoutShows...`: two more lines.
+  - The validator checks the new values instead of `pillarPieces`.
+  - New: `PillarBreakTests`, and more in `GiveWayTests`, `FallingTests` and the validator tests. EditMode 722 to 760, PlayMode 24.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4.

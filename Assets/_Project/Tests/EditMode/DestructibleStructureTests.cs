@@ -267,7 +267,7 @@ namespace Unascended.Tests
                 Mesh drawn = go.GetComponent<MeshFilter>().sharedMesh;
                 Vector3[] vertices = drawn.vertices;
                 bool anyOutside = false;
-                float pieceWorst = 0f;
+                float offAlone = 0f;
                 // Rays slide past pieces thinner than 2 mm, so for those the real distance is measured instead.
                 bool sliver = PieceChecks.Thickness(all, i) < 2e-3;
                 if (sliver) slivers++;
@@ -283,12 +283,12 @@ namespace Unascended.Tests
                         float gap, atCorner = 0f;
                         if (sliver) gap = NearestSurface(collider, corner, centre);
                         else atCorner = RayError(collider, corner, (corner - centre).normalized, out gap);
+                        if (atCorner > 1e-2f) offAlone = math.max(offAlone, ErrorAlone(collider, corner, centre));
                         // Unity trims corners a little (measured: 2.2 mm at most). Along a very sharp tip that looks like
                         // more: measured up to 4.4 cm, for a real gap of 0.7 mm.
                         worstGap = math.max(worstGap, gap);
                         if (gap > 3e-3f) Assert.Fail($"{go.name}: collider surface is {gap} m from a corner");
                         if (atCorner > 5e-2f) Assert.Fail($"{go.name}: collider is {atCorner} m off at a corner");
-                        pieceWorst = math.max(pieceWorst, atCorner);
                         worstCorner = math.max(worstCorner, atCorner);
                         // Small pieces are drawn 2% smaller around the object's position, leftovers at full size.
                         float wrong = Vector3.Distance((corner - centre) * (chunks[i].PartOfWall ? 1f : Scale), vertices[faceCorner]);
@@ -303,7 +303,7 @@ namespace Unascended.Tests
                     worstFace = math.max(worstFace, atFace);
                     if (atFace > 1e-3f) Assert.Fail($"{go.name}: collider is {atFace} m off on a face");
                 }
-                if (pieceWorst > 1e-2f) trimmed++;
+                if (offAlone > 1e-2f) trimmed++;
                 if (chunks[i].PartOfWall) fullSize++;
                 Assert.AreEqual(vertices.Length, faceCorner, go.name);
 
@@ -343,6 +343,23 @@ namespace Unascended.Tests
             bool met = collider.Raycast(new Ray(point + outward, -outward), out RaycastHit hit, 5f);
             gap = met ? math.abs(Vector3.Dot(hit.normal, point - hit.point)) : float.MaxValue;
             return met ? math.abs(hit.distance - 1f) : float.MaxValue;
+        }
+
+        /// <summary>
+        /// The same for this collider's shape without the body it is on. Unity places a body of many chunks a fraction of a
+        /// millimetre off, and a ray that grazes a sharp edge makes over 1 cm of that. It is not a trimmed corner.
+        /// </summary>
+        private static float ErrorAlone(MeshCollider collider, Vector3 corner, Vector3 centre)
+        {
+            var copy = new GameObject("Alone");
+            copy.transform.position = centre;
+            var alone = copy.AddComponent<MeshCollider>();
+            alone.convex = true;
+            alone.sharedMesh = collider.sharedMesh;
+            Physics.SyncTransforms();
+            float error = RayError(alone, corner, (corner - centre).normalized, out _);
+            Object.DestroyImmediate(copy);
+            return error;
         }
 
         /// <summary>Distance from a corner to the nearest spot found on the collider, with rays from all sides.</summary>

@@ -191,6 +191,8 @@ namespace Unascended.Tests
         [TestCase("landingLeastVolume", 8.5f, "landing least volume is 8.5, above the split")]
         [TestCase("landingLeastVolume", float.PositiveInfinity, "above the split")]
         [TestCase("blockedWithin", float.PositiveInfinity, "blocked within must be a finite")]
+        [TestCase("pillarCracks.reach", 0.01f, "pillar cracks reach is 0.01")]
+        [TestCase("pillarCracks.reach", float.NaN, "pillar cracks reach is NaN")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
@@ -204,6 +206,9 @@ namespace Unascended.Tests
         [TestCase("depths.Array.size", 3, "amounts for 3 depths, but there are 4 power tiers")]
         [TestCase("mostSplitParts", 0, "most split parts is 0")]
         [TestCase("mostBodiesInBusyFrame", -1, "most bodies in a busy frame is -1")]
+        [TestCase("mostPillarSpots", -1, "most pillar spots is -1")]
+        [TestCase("pillarCracks.nearPieces", 0, "pillar cracks make 0 near")]
+        [TestCase("pillarCracks.largePieces", -1, "and -1 large pieces")]
         public void BadFractureCountIsCaught(string field, int value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.intValue = value);

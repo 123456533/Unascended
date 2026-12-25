@@ -261,8 +261,9 @@ namespace Unascended.Destruction
         /// (<see cref="LetGo"/>) break, so sound wall beside the pillar stays whole. Pieces that are loose already stay
         /// as they are. Leave out for a hit, which breaks everything in reach.
         /// </param>
+        /// <param name="leave">With <paramref name="only"/>: chunks that stay whole all the same.</param>
         public int BreakAround(int hitId, float3 hit, in FractureAmounts amounts, float grazeDepth, float smallestToBreak,
-            uint seed, NativeList<int> brokenIds, NativeArray<int> only = default)
+            uint seed, NativeList<int> brokenIds, NativeArray<int> only = default, NativeArray<int> leave = default)
         {
             brokenIds.Clear();
             int hitIndex = IndexOf(hitId);
@@ -282,7 +283,8 @@ namespace Unascended.Destruction
                 }
                 if (i != hitIndex && !Reaches(i, hit, amounts.reach - grazeDepth)) continue;
                 if (chunks[i].Level != ChunkLevel.Slab && SizeOf(i) < smallestToBreak) continue;
-                if (only.IsCreated && i != hitIndex && (chunks[i].Loose || chunks[i].Side == 0 && !only.Contains(chunks[i].Id))) continue;
+                if (only.IsCreated && i != hitIndex && (chunks[i].Loose || leave.Contains(chunks[i].Id) ||
+                                                        chunks[i].Side == 0 && !only.Contains(chunks[i].Id))) continue;
                 if (i == hitIndex) hitShape = inReach.Count;
                 shapes.CopyTo(i, ref shape);
                 inReach.Add(shape);

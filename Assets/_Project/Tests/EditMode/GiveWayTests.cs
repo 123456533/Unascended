@@ -99,7 +99,9 @@ namespace Unascended.Tests
             TakeAway(tower, KeepEveryThird);
             BreakResult result = Hit(tower, 170, 1, 5u);   // a weak hit at the top is only the moment of looking
             Assert.AreEqual(4, result.GaveWayCount);
-            Assert.Greater(result.PieceCount, 32, "8 pieces each, and those of the hit");
+            Assert.AreEqual(4, result.Pillars.Spots);
+            Assert.AreEqual(0, result.Pillars.Whole);
+            Assert.Greater(result.PieceCount, 32, "The pillars', and those of the hit");
             Assert.AreEqual(0, tower.Live.Count, "Nothing was left to stand on");
             Assert.Greater(result.LargestFall, 150);
             Assert.IsTrue(new[] { 0, 3, 6, 9 }.All(tower.Live.WasBroken));
@@ -202,12 +204,47 @@ namespace Unascended.Tests
             Assert.Greater(tower.Bodies.Max(b => b.mass), 500000f, "The top goes last");
         }
 
+        /// <summary>Slice L2: at most so many spots per hit, over all rounds of looking together, whatever the limit is.</summary>
+        [Test]
+        public void NoHitCracksMoreSpotsThanTheLimit([Values(0, 1, 2, 6)] int most)
+        {
+            var original = AssetDatabase.LoadAssetAtPath<FractureData>(Data + "Fracture/BaselineFracture.asset");
+            FractureData copy = Object.Instantiate(original);
+            var so = new SerializedObject(copy);
+            Assert.AreEqual(6, so.FindProperty("mostPillarSpots").intValue, "In the data file");
+            so.FindProperty("mostPillarSpots").intValue = most;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var use = new SerializedObject(spawner);
+            use.FindProperty("fracture").objectReferenceValue = copy;
+            use.ApplyModifiedPropertiesWithoutUndo();
+            foreach (int[] gone in new[] { KeepEveryThird, new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, new[] { 0, 1, 3, 4, 6, 7, 9, 10, 11 } })
+            {
+                spawner.Spawn();
+                tower = spawner.Structure;
+                tower.MostBodies = int.MaxValue;
+                TakeAway(tower, gone);
+                double all = Volume(tower.Live);
+                BreakResult result = Hit(tower, 170, 1, 5u);
+                Assert.LessOrEqual(result.Pillars.Spots, most);
+                Assert.Greater(result.GaveWayCount, 0);
+                Assert.Greater(result.LargestFall, 140, "The top falls anyway");
+                tower.FinishBuilding();
+                Assert.AreEqual(all, Volume(tower.Live) + Volume(tower.Fallen) + tower.Dissolved.Volume, all * 1e-6, "Nothing lost");
+            }
+            spawner.Clear();
+            Object.DestroyImmediate(copy);
+        }
+
         [Test]
         public void ReadoutShowsTheShareAndWhatGaveWay()
         {
             Assert.AreEqual(0.4, tower.BaseShareNeeded, 0.005);
             Assert.AreEqual("Load: falls below 40% of the base", BaselineCaster.DescribeLoad(tower.BaseShareNeeded, 0));
             Assert.AreEqual("Load: falls below 25% of the base   gave way: overload (4)", BaselineCaster.DescribeLoad(0.25, 4));
+            Assert.AreEqual("Load: falls below 25% of the base   gave way: overload (4)\n   cracked at 4 spots into 70 pieces",
+                BaselineCaster.DescribeLoad(0.25, 4, new PillarBreakResult { Spots = 4, Pieces = 70 }));
+            Assert.AreEqual("Load: falls below 25% of the base   gave way: overload (2)\n   cracked at 1 spot into 20 pieces, 1 came loose whole",
+                BaselineCaster.DescribeLoad(0.25, 2, new PillarBreakResult { Spots = 1, Pieces = 20, Whole = 1 }));
         }
     }
 }

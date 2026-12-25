@@ -233,6 +233,10 @@ namespace Unascended.Tests
         [UnityTest]
         public IEnumerator TheTopSplitsWhereItLandsAndThenComesToRest()
         {
+            // A wide floor: which way the large parts roll depends on how the pillars cracked, and over the edge they are removed.
+            typeof(TowerSpawner).GetField("floorSize", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(spawner, new Vector2(160f, 160f));   // the next test loads the scene again
+            Respawn();
             var cut = new BaseCut(Resources.FindObjectsOfTypeAll<BaselineCasterData>().First());
             cut.Start(tower);
             while (cut.IsRunning || tower.IsBuilding)

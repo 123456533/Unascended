@@ -442,7 +442,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 394f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 418f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -479,7 +479,7 @@ namespace Unascended.Magic
                       DescribeCast(shownCastPercent) + "\n" +
                       DescribeLastHit(hits.Hits) + "\n" +
                       DescribeLastBreak(lastBreak) + "\n" +
-                      DescribeLoad(baseShareNeeded, lastBreak.GaveWayCount) + "\n" +
+                      DescribeLoad(baseShareNeeded, lastBreak.GaveWayCount, lastBreak.Pillars) + "\n" +
                       DescribeDebris(debris, mostBodies) +
                       "\n" + saveLine +
                       "\nScroll: power   [ ]: mastery   R: refill   B: cut base\nK: save   L: load";
@@ -558,10 +558,15 @@ namespace Unascended.Magic
 
         /// <summary>
         /// The readout's load line: "Load: falls below 40% of the base", and "   gave way: overload (4)" when the last break
-        /// overloaded 4 chunks. The share follows the material's load strength, also when it is changed during Play.
+        /// overloaded 4 chunks, then a line with what they broke into: "   cracked at 4 spots into 70 pieces, 1 came loose whole".
+        /// The share follows the material's load strength, also when it is changed during Play.
         /// </summary>
-        public static string DescribeLoad(double shareNeeded, int gaveWay)
+        public static string DescribeLoad(double shareNeeded, int gaveWay, PillarBreakResult pillars = default)
         {
+            if (pillars.Spots + pillars.Whole > 0)
+                return DescribeLoad(shareNeeded, gaveWay) + string.Format(CultureInfo.InvariantCulture,
+                    "\n   cracked at {0} spot{1} into {2} pieces", pillars.Spots, pillars.Spots == 1 ? "" : "s", pillars.Pieces) +
+                    (pillars.Whole > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} came loose whole", pillars.Whole) : "");
             return string.Format(CultureInfo.InvariantCulture, "Load: falls below {0:0}% of the base", 100.0 * shareNeeded) +
                    (gaveWay > 0 ? string.Format(CultureInfo.InvariantCulture, "   gave way: overload ({0})", gaveWay) : "");
         }

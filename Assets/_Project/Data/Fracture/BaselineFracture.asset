@@ -37,7 +37,11 @@ MonoBehaviour:
   tugSpeed: 3
   mostTugs: 8
   blockedWithin: 1
-  pillarPieces: 8
+  pillarCracks:
+    reach: 2.5
+    nearPieces: 16
+    largePieces: 1
+  mostPillarSpots: 6
   landingPauseSeconds: 0.25
   landingLeastVolume: 1
   splitLeastVolume: 8
