@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Unascended.Destruction;
@@ -221,6 +222,78 @@ namespace Unascended.Tests
         {
             ConvexPiece piece = list.Shapes.Pieces[index];
             return list.Shapes.Corners.AsArray().GetSubArray(piece.CornerStart, piece.CornerCount).ToArray();
+        }
+
+        [Test]
+        public void DroppingOldHitsChangesNothingInTheSave()
+        {
+            BreakTheOriginal();
+            string all = Save(original, log);
+            original.Spawn();
+            original.Structure.MostBodies = int.MaxValue;
+            log = new HitLog(12345u, 0, 10);
+            BreakTheOriginal();
+            Assert.AreEqual(10, log.Hits.Count);
+            Assert.AreEqual(all, Save(original, log));
+        }
+
+        /// <summary>
+        /// The determinism test of docs/design/baseline-test.md, apart from saving: only the hit records go over, through their
+        /// file, to a tower nobody has touched. Loading never does this.
+        /// </summary>
+        [Test]
+        public void ReplayingTheHitFileOnAFreshTowerGivesTheSameStandingChunks()
+        {
+            BreakTheOriginal();
+            // Hits on what fell use up numbers and seeds too, so they must be in the file. The biggest ones really break.
+            LiveChunks fallen = original.Structure.Fallen;
+            int[] big = Enumerable.Range(0, fallen.Count).OrderByDescending(i => fallen.SizeOf(i)).Take(3).Select(i => fallen[i].Id).ToArray();
+            int broke = 0;
+            foreach (int id in big)
+            {
+                if (original.Structure.ObjectFor(id) == null) continue;   // an earlier one of these broke it too
+                Vector3 middle = original.Structure.ObjectFor(id).GetComponent<Collider>().bounds.center;
+                if (Apply(original, log, id, 4, middle, Vector3.forward, out _).PieceCount > 0) broke++;
+            }
+            Assert.Greater(broke, 0, "Something that fell was broken");
+            int beforeCut = log.NextNumber;
+            Assert.Greater(original.Structure.Live.Count, 100, "Enough stands to compare");
+            string before = Save(original, log);
+            var cut = new BaseCut(AssetDatabase.LoadAssetAtPath<BaselineCasterData>("Assets/_Project/Data/Caster/BaselineCaster.asset"));
+            cut.Start(original.Structure);
+            while (cut.TryNextShot(10f, out RaycastHit hit, out Vector3 way))
+                cut.Report(Apply(original, log, hit.collider.GetComponent<ImpactTarget>().SlabId, 4, hit.point, way, out _));
+            Assert.Greater(log.NextNumber, beforeCut);
+            string after = Save(original, log);
+
+            string path = Path.Combine(Application.temporaryCachePath, "BrokenTowerSaveTests.json");
+            HitRecord[] records;
+            try
+            {
+                SaveFile.Write(path, original.TakeSnapshot(log));
+                HitFile.Write(path, log);
+                Assert.IsTrue(HitFile.TryRead(path, log.NextNumber, out records, out string problem), problem);
+                TestContext.WriteLine($"{records.Length} hits, {new FileInfo(HitFile.PathFor(path)).Length / 1024f:0.0} KB, " +
+                                      $"{original.Structure.Live.Count} chunks stand");
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(HitFile.PathFor(path));
+            }
+
+            TowerSpawner fresh = MakeSpawner(withFracture: true);
+            fresh.Spawn();
+            fresh.Structure.MostBodies = int.MaxValue;
+            Assert.AreEqual(180, fresh.Structure.Live.Count);
+            Assert.AreEqual(log.NextNumber, records.Length);
+            foreach (HitRecord r in records)
+            {
+                fresh.Structure.TryBreak(r.SlabId, r.LocalPosition, r.Tier, r.Seed, out _, r.Evaporation);
+                fresh.Structure.FinishBuilding();
+                if (r.Number == beforeCut - 1) Assert.AreEqual(before, Save(fresh, new HitLog(12345u, beforeCut)), "Before the cut");
+            }
+            Assert.AreEqual(after, Save(fresh, new HitLog(12345u, records.Length)), "After the cut");
         }
 
         [Test]

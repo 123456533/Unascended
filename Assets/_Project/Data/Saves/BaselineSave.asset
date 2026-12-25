@@ -13,3 +13,5 @@ MonoBehaviour:
   m_Name: BaselineSave
   m_EditorClassIdentifier:
   saveSeed: 12345
+  hitFile: 0
+  mostHits: 4000

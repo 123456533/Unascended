@@ -65,6 +65,25 @@ namespace Unascended.Tests
             var save = AssetDatabase.LoadAssetAtPath<BaselineSaveData>(DataValidator.DataFolder + "/Saves/BaselineSave.asset");
             Assert.IsNotNull(save);
             Assert.AreEqual(12345u, save.SaveSeed);
+            Assert.AreEqual(4000, save.MostHits);
+            Assert.IsTrue(save.UsesHitFile, "On in the Editor");
+        }
+
+        [Test]
+        public void HitFileIsOffInAShippedGameUnlessSetToAlways()
+        {
+            Assert.IsTrue(BaselineSaveData.Uses(HitFileUse.DevelopmentOnly, development: true));
+            Assert.IsFalse(BaselineSaveData.Uses(HitFileUse.DevelopmentOnly, development: false));
+            Assert.IsTrue(BaselineSaveData.Uses(HitFileUse.Always, development: false));
+            Assert.IsFalse(BaselineSaveData.Uses(HitFileUse.Never, development: true));
+        }
+
+        [Test]
+        public void HitListWithoutRoomIsCaught()
+        {
+            var problems = ValidateEdited<BaselineSaveData>("mostHits", p => p.intValue = 0);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("most hits is 0", problems[0]);
         }
 
         [Test]

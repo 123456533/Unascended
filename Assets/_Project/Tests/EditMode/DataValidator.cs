@@ -177,6 +177,8 @@ namespace Unascended.Tests
                 case BaselineSaveData save:
                     if (save.SaveSeed == 0)
                         problems.Add($"{label}: save seed is 0, which counts as not set.");
+                    if (save.MostHits < 1)
+                        problems.Add($"{label}: most hits is {save.MostHits}, it must be at least 1.");
                     break;
 
                 case TowerData tower:

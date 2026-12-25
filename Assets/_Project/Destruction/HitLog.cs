@@ -9,28 +9,37 @@ namespace Unascended.Destruction
     /// 0, 1, 2 and so on, gives each its seed, and works out its place relative to the structure hit.
     /// Floor hits are not recorded and do not use up a number (owner decision).
     /// A save keeps only <see cref="SaveSeed"/> and <see cref="NextNumber"/> (Step 6 slice 6b), so after loading the hits
-    /// go on with the same seeds, but the hits from before are not in the list.
+    /// go on with the same seeds. The hits themselves are a debug tool (slice 6c): only the most recent ones are kept, and
+    /// those from before loading are only there if <see cref="HitFile"/> had them.
     /// </summary>
     public sealed class HitLog
     {
-        private readonly int firstNumber;
+        private readonly int mostHits;
         private readonly List<HitRecord> hits = new List<HitRecord>();
 
-        /// <param name="firstNumber">Number of the first hit in this list. Above 0 after loading a save.</param>
-        public HitLog(uint saveSeed, int firstNumber = 0)
+        /// <param name="nextNumber">Number of the next hit. Above 0 after loading a save.</param>
+        /// <param name="mostHits">The list never holds more than this: the oldest are dropped. Numbers and seeds go on.</param>
+        /// <param name="earlier">Hits from before, oldest first, if they are known. The last one comes right before the next number.</param>
+        public HitLog(uint saveSeed, int nextNumber = 0, int mostHits = int.MaxValue, IReadOnlyList<HitRecord> earlier = null)
         {
-            if (firstNumber < 0) throw new ArgumentOutOfRangeException(nameof(firstNumber), firstNumber, "Must be 0 or more.");
+            if (nextNumber < 0) throw new ArgumentOutOfRangeException(nameof(nextNumber), nextNumber, "Must be 0 or more.");
+            if (mostHits < 1) throw new ArgumentOutOfRangeException(nameof(mostHits), mostHits, "Must be 1 or more.");
             SaveSeed = saveSeed;
-            this.firstNumber = firstNumber;
+            NextNumber = nextNumber;
+            this.mostHits = mostHits;
+            if (earlier == null || earlier.Count == 0) return;
+            if (earlier[earlier.Count - 1].Number != nextNumber - 1)
+                throw new ArgumentException($"The last hit must have number {nextNumber - 1}.", nameof(earlier));
+            for (int i = Math.Max(0, earlier.Count - mostHits); i < earlier.Count; i++) hits.Add(earlier[i]);
         }
 
         /// <summary>Mixed into the seed of every hit. See <see cref="HitSeed"/>.</summary>
         public uint SaveSeed { get; }
 
         /// <summary>The number the next hit will get. Numbers are never reused.</summary>
-        public int NextNumber => firstNumber + hits.Count;
+        public int NextNumber { get; private set; }
 
-        /// <summary>The hits recorded in this list, oldest first.</summary>
+        /// <summary>The most recent hits, oldest first. Not the number of hits ever made: that is <see cref="NextNumber"/>.</summary>
         public IReadOnlyList<HitRecord> Hits => hits;
 
         /// <summary>
@@ -65,7 +74,9 @@ namespace Unascended.Destruction
             }
             record = new HitRecord(number, target.SlabId, power, tier, HitSeed.For(SaveSeed, number),
                 worldPoint, direction, localPoint, localDirection, evaporation);
+            if (hits.Count == mostHits) hits.RemoveAt(0);
             hits.Add(record);
+            NextNumber = number + 1;
             return true;
         }
     }

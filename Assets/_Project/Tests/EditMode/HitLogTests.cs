@@ -143,5 +143,35 @@ namespace Unascended.Tests
             Assert.AreEqual(9, loaded.NextNumber);
             Assert.AreEqual(2, loaded.Hits.Count);
         }
+
+        [Test]
+        public void TheOldestHitsAreDroppedAndNumbersAndSeedsGoOn()
+        {
+            var capped = new HitLog(12345u, 0, 5);
+            for (int i = 0; i < 23; i++)
+            {
+                Assert.AreEqual(i, capped.NextNumber);
+                Assert.IsTrue(capped.TryRecord(slab, 0.5f, 3, new Vector3(i, 0f, 0f), Vector3.forward, out HitRecord record));
+                Assert.AreEqual(i, record.Number);
+                Assert.AreEqual(HitSeed.For(12345u, i), record.Seed);
+                int kept = Math.Min(i + 1, 5);
+                Assert.AreEqual(kept, capped.Hits.Count);
+                for (int k = 0; k < kept; k++) Assert.AreEqual(i + 1 - kept + k, capped.Hits[k].Number, "The most recent, oldest first");
+            }
+        }
+
+        [Test]
+        public void EarlierHitsAreTakenOverUpToTheCap()
+        {
+            for (int i = 0; i < 6; i++) log.TryRecord(slab, 0.5f, 3, new Vector3(i, 0f, 0f), Vector3.forward, out _);
+            var next = new HitLog(12345u, 6, 4, log.Hits);
+            Assert.AreEqual(6, next.NextNumber);
+            Assert.AreEqual(4, next.Hits.Count);
+            Assert.AreEqual(2, next.Hits[0].Number);
+            next.TryRecord(slab, 0.5f, 3, Vector3.zero, Vector3.forward, out HitRecord record);
+            Assert.AreEqual(6, record.Number);
+            Assert.AreEqual(4, next.Hits.Count);
+            Assert.Throws<ArgumentException>(() => new HitLog(12345u, 9, 4, log.Hits), "Hits 6 to 8 are missing");
+        }
     }
 }

@@ -9,7 +9,7 @@ namespace Unascended.Destruction
     /// </summary>
     public readonly struct HitRecord
     {
-        /// <summary>Position in the list of recorded hits, counting from 0.</summary>
+        /// <summary>Which recorded hit this is, counting from 0. Not its place in the list, which drops old hits.</summary>
         public readonly int Number;
 
         /// <summary>The slab or piece that was hit (its chunk number, <see cref="LiveChunk.Id"/>).</summary>

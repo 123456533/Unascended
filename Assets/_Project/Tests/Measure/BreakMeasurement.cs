@@ -245,7 +245,7 @@ namespace Unascended.Tests
             }
             int off = Recorded;
             float time = Time.realtimeSinceStartup;
-            Line($"the top came off: {hitLog.Hits.Count} cutting hits");
+            Line($"the top came off: {hitLog.NextNumber} cutting hits");
             for (int i = 0; i < shots; i++)
             {
                 AimAt(tower.Bodies.Where(b => b != null).OrderByDescending(b => b.mass).First().worldCenterOfMass);
@@ -267,8 +267,8 @@ namespace Unascended.Tests
         private static void WatchCollapse()
         {
             if (tower == null || hitLog == null || recorders == null) return;
-            if (hitLog.Hits.Count > hitsSeen) events.Add((Recorded, $"hit {hitLog.Hits.Count - 1}"));
-            hitsSeen = hitLog.Hits.Count;
+            if (hitLog.NextNumber > hitsSeen) events.Add((Recorded, $"hit {hitLog.NextNumber - 1}"));
+            hitsSeen = hitLog.NextNumber;
             for (; landingsSeen < tower.Landings.Count; landingsSeen++)
             {
                 LandingRecord l = tower.Landings[landingsSeen];
@@ -487,7 +487,7 @@ namespace Unascended.Tests
             var state = (BaselineCasterState)Field("state");
             return $"Cursor sent {cursor}, last click seen in frame {clickSeen} with aim {aimSeen}, casts started {castsSeen}, " +
                    $"flux {F(state.Flux.Current)}, casting {state.IsCasting}, flying {((IcicleProjectiles)Field("icicles")).FlyingCount}, " +
-                   $"hits {((HitLog)Field("hits")).Hits.Count}, frame {Time.frameCount}, focused {Application.isFocused}, " +
+                   $"hits {((HitLog)Field("hits")).NextNumber}, frame {Time.frameCount}, focused {Application.isFocused}, " +
                    $"devices: {string.Join(", ", InputSystem.devices.Select(d => d.name + (d.enabled ? "" : " (off)")))}";
         }
 
