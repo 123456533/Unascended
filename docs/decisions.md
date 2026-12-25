@@ -745,7 +745,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Numbers in `docs/spike-results.md` for collapses and for many hits (Steps 4 to 6) are from before L1. They are measured again in L4.
   - New: 26 EditMode tests (`LoadCheckTests`, `GiveWayTests`, validator).
 
-- Slice L2 built (2026-12-25): the pillar breaks well. Not closed yet: it waits for the owner's Play check. Code choices (not game rules):
+- Slice L2 built (2026-12-25): the pillar breaks well. Closed: the owner did the Play check and reported that everything looks good. Code choices (not game rules):
   - `PillarBreak` (`Destruction/`) uses the crack code of a hit (`LiveChunks.BreakAround`). The spot is the middle of the overloaded contact, in the smaller of the two chunks there, or at the floor when that is where it is overloaded (`LoadCheck.Spots`, the most weight first). The other chunk gets a spot only when L1's rule says it gives way too and the first cracks left it whole.
   - At most 6 spots per hit (`Most Pillar Spots`), counted over all rounds of looking. Overloaded pillars beyond that, and pillars too small to break, come loose in one piece. What is too heavy also lets go of the floor, so it always falls.
   - The cracks run on into the part that falls, so its underside is jagged. They never go into sound wall beside the pillar.
@@ -798,7 +798,14 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): 60 ms with 405 chunks, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, load-bearing slice L1 built)
+## Work stopped here (2026-12-25, load-bearing slice L2 closed)
+
+L2 (overloaded pillars crack at the overloaded spot, at most 6 spots per hit) is built and committed in two parts: EditMode 760 of 760, PlayMode 24 of 24. The owner checked it in Play mode and it is closed. Next, in a fresh session: L3 (balance: a tower cut from one side tips over). Nothing of L3 is built. Plan and the owner's answers: the load-bearing entry above "Planned after the baseline test". The order of work after that is in that section.
+- For L3: `LiveChunks.LetGo` now also takes away the hold on the floor, so whatever is let go falls for certain. `DestructibleStructure.GiveWay` is where the load check repeats until the rest holds.
+- For L4: frame times in Play are not measured since L1. All cracks of a hit's pillars happen in the frame of the hit (profiler marker "18 Pillars"), and the warm-up does not practise them.
+- Running tests while the owner's Unity is open: use a temporary copy of the project (without `.git`, `Logs` and `Temp`) and delete `Library/EditorInstance.json` in the copy, or the CLI thinks the copy is open too.
+
+### Before that (load-bearing slice L1 closed)
 
 L1 (thin pillars give way, the top falls) is built and committed in two parts: EditMode 722 of 722, PlayMode 24 of 24. The owner checked it in Play mode (2026-12-25) and it is closed. Next, in a fresh session: L2 (the pillar breaks along proper cracks at the overloaded spot, at most 6 spots per hit). Nothing of L2 is built. Plan: entry above the Revisit list.
 - Not measured: frame times with the load check. That is L4.
