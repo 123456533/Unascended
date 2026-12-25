@@ -43,6 +43,8 @@ Snapshot-first (owner decision 2026-12-23): a save stores the result of the dest
 - Every hit still makes a hit record with a deterministic random seed. The seed gives fracture its variety, and the records are used for debugging and for a determinism test (same hits and seeds on a fresh structure give the same chunks). A save must load correctly without them. The hit log is a development and testing tool, not part of normal saves: writing it to a file is a debug setting (off by default in a shipped game), and only the most recent hits are kept in memory. The snapshot keeps only the save seed and the next hit number (owner decision 2026-12-24, built in Step 6 slice 6c).
 - Exception, planet-scale events far away: these are stored as parametric event records (a short description of the event: what, where, how big, and its seed). Their detail is regenerated on demand when the player comes near. This is the only case where a save relies on regeneration.
 - The shared world (baked terrain and cities) is never saved per player. Only the player's destruction is.
+- A damaged save is never loaded, and the tower that stands stays (built in Step 6 slice 6d). The save before is kept as a backup. The game says that it exists but does not load it by itself (owner decision 2026-12-24), so an older state never appears unnoticed.
+- Old saves keep working when the format changes: they are upgraded version by version. A save from a newer game is refused with a message.
 
 Reasons for not replaying an event log:
 - Load time: replaying redoes every fracture and collapse, so loading gets slower with every hit ever made. Loading a snapshot depends only on what is left.

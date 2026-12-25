@@ -674,6 +674,19 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Size: 21.4 KB for 57 hits.
   - Tests: EditMode 661 to 674, PlayMode 19 to 20.
 
+- Slice 6d built (2026-12-24, waits for the owner's Play check): safe saves, and the format fixed as version 1. Code choices (not game rules):
+  - `SaveFile.Write` writes `baseline.new.json`, makes Windows put it really on the disk, and swaps it in. The save before becomes `baseline.backup.json`. A damaged save never replaces the backup: the older, good backup stays, or `K` after damage would destroy the last good copy.
+  - If saving fails (disk full, file open in another program), the message is "Not saved!", both old files stay, and an `L` that waited for this save is dropped, so no older tower appears.
+  - The file ends with a *checksum*: one number worked out from everything before it (`Checksum`, also used for the hit file's fingerprint). Any changed or missing character shows. It finds accidents, it does not stop cheating.
+  - `SaveFile.TryRead` gives a reason instead of an exception: missing, cannot be opened, damaged, another tower, newer game. All are checked before the old tower is removed, so it stays, with its debris and hit list. One warning in the Console with the details and paths. For a missing or damaged save it says that a backup exists and how to use it by hand. A backup that cannot be loaded is not called good.
+  - A save with the right checksum but impossible contents (written wrongly by the game itself) counts as damaged too (`StructureSnapshot.FindNonsense`).
+  - "Another tower" goes by the name of the tower's data file.
+  - Saves from before 6d have no checksum and are refused as damaged. They are not kept as a backup either.
+  - Version 1 is fixed. A change of format needs the next number, an upgrade step (`SaveUpgrades`, from each version to the next, so old steps never change) and a sample file. `EveryVersionHasASampleAndAnUpgrade` fails if one is missing. In every version the file stays JSON with a "version" number and ends with this checksum, so an older game can tell "newer" from "damaged". Zipping the file in 6e would need a decision about that.
+  - The sample is `Tests/EditMode/SampleSaves/save-v1.json`: 208 chunks after 5 hits, 178.7 KB. Never change it. `.gitattributes` keeps its line endings, because the checksum counts them.
+  - The upgrade tests use made-up formats numbered -1 and 0, since there never was a version before 1.
+  - Tests: EditMode 674 to 695, PlayMode 20 to 22.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes.
@@ -686,7 +699,14 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6c closed)
+## Work stopped here (2026-12-24, Step 6 slice 6d built, Play check open)
+
+Slice 6d (file safety and versions) is built and committed in two parts: EditMode 695 of 695, PlayMode 22 of 22. The owner's Play check is still open: load with no file, then with a file cut in half in Notepad. Next, after that and in a fresh session: slice 6e only (measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6). Nothing of it is built.
+- Watch: saving now also reads the old save to check it, and waits for the disk. Measure that with the save time.
+- If 6e zips the file, read the note about versions in the 6d entry above first.
+- Then raise load-bearing failure.
+
+### Before that (Step 6 slice 6c closed)
 
 Slice 6c (hit log as a debug tool) is built and committed in two parts: EditMode 674 of 674, PlayMode 20 of 20. It is closed. The owner asked Claude to do the Play check, so the owner has not looked at it. Next, in a fresh session: slice 6d only (file safety and versions). Nothing of it is built.
 - Build: write the save to a temporary file and swap it in, keep a backup, clear errors for missing, damaged and wrong-tower files. For a damaged save, say that a backup exists but do not load it automatically (owner). Fix the format as version 1, with a sample file that must always load.

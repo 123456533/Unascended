@@ -15,6 +15,8 @@ namespace Unascended.Destruction
         Damaged,
         /// <summary>A good save, but of another structure.</summary>
         OtherStructure,
+        /// <summary>A good save, but from a newer version of the game.</summary>
+        TooNew,
     }
 
     /// <summary>What there is beside the save, for the message about a missing or damaged one.</summary>
@@ -99,6 +101,11 @@ namespace Unascended.Destruction
                 detail = e.Message;
                 return SaveProblem.Damaged;
             }
+            catch (NewerSaveException e)
+            {
+                detail = e.Message;
+                return SaveProblem.TooNew;
+            }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 detail = e.Message;
@@ -135,6 +142,7 @@ namespace Unascended.Destruction
                         : "No save to load. Press K first.";
                 case SaveProblem.CannotOpen: return "The save cannot be opened. Nothing was loaded.";
                 case SaveProblem.OtherStructure: return "The save is of another tower. Nothing was loaded.";
+                case SaveProblem.TooNew: return "The save is from a newer version of the game.\nNothing was loaded.";
                 default:
                     return "The save is damaged. Nothing was loaded.\n" +
                            (backup == BackupState.Good ? "A backup exists (not loaded, see Console)." :

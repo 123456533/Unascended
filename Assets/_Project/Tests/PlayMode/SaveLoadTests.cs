@@ -138,6 +138,8 @@ namespace Unascended.Tests
             string good = File.ReadAllText(path), backup = SaveFile.BackupPathFor(path), older = File.ReadAllText(backup);
             StructureSnapshot other = spawner.TakeSnapshot(caster.Hits);
             other.structure = "OtherTower";
+            StructureSnapshot newer = spawner.TakeSnapshot(caster.Hits);
+            newer.version++;
             StructureSnapshot nonsense = spawner.TakeSnapshot(caster.Hits);
             nonsense.chunks[5].loops[0] = 99;
             Hit(RayFrom(new Vector3(10f, 14f, 0.25f)), 4);
@@ -165,6 +167,7 @@ namespace Unascended.Tests
                     ("empty", "", "The save is damaged. Nothing was loaded. A backup exists"),
                     ("nonsense", nonsense.ToJson(), "The save is damaged. Nothing was loaded. A backup exists"),
                     ("other tower", other.ToJson(), "The save is of another tower. Nothing was loaded."),
+                    ("newer game", newer.ToJson(), "The save is from a newer version of the game. Nothing was loaded."),
                 })
                 {
                     Assert.AreNotEqual(good, file, name);
@@ -176,7 +179,7 @@ namespace Unascended.Tests
                     Assert.AreEqual(1, warnings.Count, $"{name}: {string.Join("\n", warnings)}");
                     StringAssert.StartsWith(warning, warnings[0], name);
                     StringAssert.Contains(path, warnings[0], name);
-                    Assert.AreEqual(name != "other tower", warnings[0].Contains(backup), "Says where the backup is");
+                    Assert.AreEqual(name != "other tower" && name != "newer game", warnings[0].Contains(backup), "Says where the backup is");
                     Assert.AreSame(tower, spawner.Structure, name);
                     Assert.AreSame(hits, caster.Hits, name);
                     Assert.AreEqual(standing, spawner.TakeSnapshot(hits).ToJson(), name);

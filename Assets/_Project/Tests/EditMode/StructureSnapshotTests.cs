@@ -166,14 +166,6 @@ namespace Unascended.Tests
         }
 
         [Test]
-        public void ASaveOfAnotherVersionIsRefused()
-        {
-            StructureSnapshot snapshot = Take();
-            snapshot.version++;
-            Assert.Throws<FormatException>(() => StructureSnapshot.FromJson(snapshot.ToJson()));
-        }
-
-        [Test]
         public void OnlyAnEmptyListCanBeFilled()
         {
             StructureSnapshot snapshot = Take();

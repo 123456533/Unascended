@@ -41,7 +41,10 @@ namespace Unascended.Destruction
     [Serializable]
     public sealed class StructureSnapshot
     {
-        /// <summary>Goes up when the file's layout changes, so old saves can be recognised.</summary>
+        /// <summary>
+        /// Version 1 is fixed since slice 6d: any change to what is in the file or how it is laid out needs the next number and an
+        /// upgrade step. See <see cref="SaveUpgrades"/>.
+        /// </summary>
         public const int CurrentVersion = 1;
 
         public int version;
@@ -197,23 +200,25 @@ namespace Unascended.Destruction
                 : "Something in the file was changed: its checksum does not match.";
         }
 
-        /// <summary>Reads a file's text. Throws a FormatException for text that is damaged or not a save of this version.</summary>
-        public static StructureSnapshot FromJson(string json)
+        /// <summary>
+        /// Reads a file's text, of this version or an older one. Throws a FormatException for a damaged one and a
+        /// <see cref="NewerSaveException"/> for one from a newer game.
+        /// </summary>
+        /// <param name="upgrades">Only for tests: other steps than <see cref="SaveUpgrades.Steps"/>.</param>
+        public static StructureSnapshot FromJson(string json, IReadOnlyDictionary<int, Func<string, string>> upgrades = null)
         {
-            string problem = FindDamage(json);
+            string problem = FindDamage(json);   // of the file as it was written, so before any upgrade
             if (problem != null) throw new FormatException(problem);
             StructureSnapshot snapshot;
             try
             {
-                snapshot = JsonUtility.FromJson<StructureSnapshot>(json);
+                snapshot = JsonUtility.FromJson<StructureSnapshot>(SaveUpgrades.ToCurrent(json, upgrades ?? SaveUpgrades.Steps));
             }
             catch (ArgumentException e)
             {
                 throw new FormatException($"The file is not proper JSON ({e.Message}).", e);
             }
             if (snapshot == null) throw new FormatException("The file holds no save.");
-            if (snapshot.version != CurrentVersion)
-                throw new FormatException($"The save has version {snapshot.version}, this game reads version {CurrentVersion}.");
             problem = snapshot.FindNonsense();
             if (problem != null) throw new FormatException(problem);
             return snapshot;

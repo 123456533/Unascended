@@ -29,3 +29,6 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.mp3 filter=lfs diff=lfs merge=lfs -text
 *.ogg filter=lfs diff=lfs merge=lfs -text
+
+# Sample saves for tests end with a checksum over the exact characters, so the line endings must stay
+Assets/_Project/Tests/EditMode/SampleSaves/*.json text eol=lf

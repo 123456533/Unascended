@@ -297,6 +297,21 @@ namespace Unascended.Tests
             Assert.AreEqual(after, Save(fresh, new HitLog(12345u, records.Length)), "After the cut");
         }
 
+        /// <summary>A real save from when version 1 was fixed, in the real tower: it stands complete, saves the same again and can be broken.</summary>
+        [Test]
+        public void TheVersion1SampleBecomesATowerThatCanBeBroken()
+        {
+            StructureSnapshot snapshot = StructureSnapshot.FromJson(File.ReadAllText(SaveUpgradeTests.SampleFolder + "/save-v1.json"));
+            loaded = MakeSpawner(withFracture: true);
+            loaded.Load(snapshot);
+            Assert.AreEqual(snapshot.chunks.Length, loaded.TowerRoot.childCount);
+            var hits = new HitLog(snapshot.saveSeed, snapshot.nextHit);
+            Assert.AreEqual(snapshot.ToJson(), Save(loaded, hits));
+            Assert.IsTrue(Aim(loaded, 6, out RaycastHit hit, out Vector3 way, out _));
+            BreakResult result = Apply(loaded, hits, hit.collider.GetComponent<ImpactTarget>().SlabId, 4, hit.point, way, out _);
+            Assert.Greater(result.PieceCount, 10);
+        }
+
         [Test]
         public void ATowerOfWhichNothingStandsComesBackEmpty()
         {
