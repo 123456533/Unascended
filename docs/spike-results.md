@@ -416,7 +416,23 @@ A hit that fells something now takes two frames: the hit's own cracks in the fir
 | 51 to 100 | 554 | 2.9 ms | 9.3 ms | 18.6 ms |
 | 101 to 200, the tower falls at hit 170 | 150 | 6.7 ms | 11.9 ms | **84.8 and 82.6 ms** |
 
-- **A tower worn down by about 170 weak hits makes two frames over the limit when it falls:** 83 to 85 ms, and 39 ms when the bodies are let go. It had 674 chunks. 49 ms of the first frame is taking the 493 chunks that fall out of the list, 20 ms the pillar cracks, 7 ms the load check. Not solved, see the Revisit list.
+- **A tower worn down by about 170 weak hits makes two frames over the limit when it falls:** 83 to 85 ms, and 39 ms when the bodies are let go. It had 674 chunks. 49 ms of the first frame is taking the 493 chunks that fall out of the list, 20 ms the pillar cracks, 7 ms the load check. Fixed, see below.
 - Checking only near the damage did not solve this one either: 76.3 ms, and 46.8 ms for letting go (1 run).
 - The top falls at hit 170 now, before L1 it was hit 343.
 - Not measured: a built game, a 3840 x 2160 view, more than one tower.
+
+### The worn-down tower, fixed (2026-12-25)
+
+Same settings, `-Checks -Part worn`: fixed weak hits until the tower falls (hit 170, 673 chunks before, 493 fall in one body).
+
+| Longest frame | Before | After, 3 runs |
+|---|---|---|
+| What gives way | 83 to 85 ms | 25.8, 27.8 and 31.5 ms |
+| Letting go of the bodies | 39 ms | 21.0 ms (1 run read) |
+
+- Taking chunks out of the list one by one moved everything behind them every time. Now they go in one pass (49 ms became 4).
+- Unity worked out the balance point of the big body again for each of its 493 colliders. Now once, at the end (25 ms became 3).
+- Smaller savings: debris is removed in one batch, and the crack code asks the quick questions first.
+- The pieces and the tower are the same to the last bit: compared by a fingerprint before and after the one-pass change, and by the existing tests.
+- 31.5 ms leaves little room. The limit is kept with one tower of this size, not with bigger ones.
+- All other cases again with the final code, 1 run: no frame over 33 ms except loading (39.2 ms). `B` 17.4 ms, cut from one side 16.2 ms, first hit after starting Unity 25.6 ms.
