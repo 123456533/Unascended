@@ -640,7 +640,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Hit log is debug-only and capped (owner, 2026-12-24). It changes slice 6c. Nothing of it is built yet.
   - The hit log is a development and testing tool, not part of normal saves.
   - Writing the hit log file is a debug setting: on in development, off by default in a shipped game.
-  - The list of hits in memory keeps only the most recent N, so it can never grow without limit. Proposed N: 4,000 (tune, in a data file). One record is about 80 bytes, so that is about 0.3 MB, and it is 8 times the largest test in 6e (500 hits). The owner has not confirmed the number.
+  - The list of hits in memory keeps only the most recent N, so it can never grow without limit. N: 4,000 (tune, in a data file). One record is about 80 bytes, so that is about 0.3 MB, and it is 8 times the largest test in 6e (500 hits). Proposed together with the 6b Play check; the owner answered "everything looks good", taken as a yes.
   - The save snapshot keeps only the counters: save seed and next hit number. They are all that later hits need to get the right seeds.
   - What follows from it: a hit's number is no longer its place in the list once old hits are dropped, so the next number must be counted separately. Replaying hits from an untouched tower (the determinism test) only works while none have been dropped.
 
@@ -655,7 +655,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - First sizes, from tests: untouched tower 114.9 KB (180 chunks), after one tier 4 hit 144.2 KB (199 chunks). Already over the old 100 KB guess. 6e measures properly.
   - Tests: EditMode 645 to 653, PlayMode 14 to 17.
 
-- Slice 6b built (2026-12-24, waits for the owner's Play check): a broken tower comes back complete, and later hits do the same as without saving. Code choices (not game rules):
+- Slice 6b built and closed (2026-12-24, the owner did the Play check and reported that everything looks good): a broken tower comes back complete, and later hits do the same as without saving. Code choices (not game rules):
   - Each chunk's line in the file lists the earlier chunks it holds on to and the area they touch over. Loading takes these as they are (`Attachments.SetSaved`) and no longer works them out from the shapes. Only new pieces are compared with their neighbours after that.
   - The first line also has the save seed and the next hit number. After loading, the caster starts a new, empty hit list that goes on with them (`HitLog.SaveSeed`, `NextNumber`), so the next hit gets the seed it would have had.
   - `K` during a break waits until every piece has its object and the falling parts are let go (3 frames in the test), then saves the tower as it is then. `L` pressed meanwhile waits for that save. A waiting save goes before the hits of its frame, so quick shots cannot hold it up.
@@ -676,9 +676,13 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6b built, waits for the owner's Play check)
+## Work stopped here (2026-12-24, Step 6 slice 6b closed)
 
-Slice 6b (broken towers) is built and committed in two parts: EditMode 661 of 661, PlayMode 19 of 19. The owner's Play check is still open. After it, in a fresh session: slice 6c (hit log as a debug tool, capped; see "Hit log is debug-only and capped"). Its cap of 4,000 hits is proposed and needs the owner's answer. Nothing of 6c is built.
+Slice 6b (broken towers) is built and committed in two parts: EditMode 661 of 661, PlayMode 19 of 19. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 6c only (hit log as a debug tool). Nothing of it is built.
+- Build: a debug setting that writes the hit log to its own file (on in development, off by default in a shipped game), and a cap of the 4,000 most recent hits in memory (tune, in a data file). Details: "Hit log is debug-only and capped" and 6c in the Step 6 plan, both above.
+- Watch: `HitLog.NextNumber` is now the first number plus the length of the list. Once old hits are dropped it must be counted separately. `BreakMeasurement` also uses the length of the list as a count.
+- Tests: never more than N, oldest dropped first; numbers and seeds carry on past the cap; the tower loads identically with the hit log file, without it, and after hits were dropped; the separate determinism test (the same hit records on a fresh tower give the same chunks).
+- Then 6d (file safety, format fixed), 6e (measure, close Step 6), then raise load-bearing failure.
 
 ### Before that (Step 6 slice 6a closed)
 
