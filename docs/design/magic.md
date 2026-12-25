@@ -33,6 +33,28 @@ Source: the owner's game idea document (2026-12-20). This file records what the 
 - Some spells can be held with the mouse button and repeat. Example: a beam spell fires multiple times.
 - Lower power can mean a higher fire rate, and higher power a lower fire rate, but this depends on the spell.
 
+## Planned spells (owner decision 2026-12-25, not built)
+Built after the baseline test. The order of work and the tests are in `docs/decisions.md`, "Planned after the baseline test". Basic graphics are fine at first; prettier ones come later.
+
+Beam:
+- Click and hold to cast.
+- Power scales its size and its destruction power.
+- It only incinerates what it touches: that matter is removed. It makes no cracks and no fragments.
+- Damage is applied a few times per second, or spread over frames.
+
+Slice:
+- Click to start the cast. Moving the mouse while holding rotates the slice.
+- Power scales its depth and penetration.
+- It cuts along a thin physical plane. It makes no cracks, and the cut faces are flat and clean.
+
+Explosion:
+- Shoots a slow impact ball that flies in an arc, pulled down by gravity.
+- Power scales its speed slightly, and the size of the explosion more.
+
+After the Beam or the Slice removed matter, the existing rules apply: what is no longer connected falls as one body, and overloaded pillars fail under the load check (`destruction.md`).
+
+Open: what happens on release for the Slice, how flux drains for the Beam, and whether incineration leaves any tiny leftovers.
+
 ## Toggle spells
 - Some spells stay active until turned off. While active, a portion of the flux bar is shaded and unusable.
 - The player can switch to other spells and books while a toggle spell is active.

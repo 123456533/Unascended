@@ -745,6 +745,23 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Numbers in `docs/spike-results.md` for collapses and for many hits (Steps 4 to 6) are from before L1. They are measured again in L4.
   - New: 26 EditMode tests (`LoadCheckTests`, `GiveWayTests`, validator).
 
+## Planned after the baseline test
+Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
+1. Thin pillars (load-bearing failure), slices L1 to L4.
+2. Draw-call plan (approved 2026-12-23).
+3. Step 7: final measurements.
+4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
+5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
+6. The Icicle as a solid object: high density, penetration and impact worked out from its mass and speed. The pieces it hits directly dissolve. See "Penetration" in `docs/design/destruction.md`.
+7. Three spells: Beam, Slice and Explosion. Details: `docs/design/magic.md`, "Planned spells".
+   - Beam and Slice use the existing rules after they remove matter: what is no longer connected falls as one body, and overloaded pillars fail under the load check.
+   - Tests for these two: volume before = volume after + volume removed.
+   - Measure the Beam early. Holding it is a performance risk, so its damage is applied a few times per second or spread over frames.
+   - Prettier graphics come later.
+   - Open, to settle then: what happens on release for the Slice, how flux drains for the Beam, and whether incineration leaves any tiny leftovers.
+8. Full stress-based fracturing. See "Material-based stress fracturing" in `docs/design/destruction.md`.
+9. City repair: last, much later, after worldbuilding.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Crack and dust warning before failure (owner, 2026-12-25): an overloaded pillar gives way at once. Wanted later: it cracks and sheds dust first. It puts an "about to fail" state into saves, so it needs a new save version. When: not set.
