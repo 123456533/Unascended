@@ -505,9 +505,24 @@ namespace Unascended.Tests
                    $"devices: {string.Join(", ", InputSystem.devices.Select(d => d.name + (d.enabled ? "" : " (off)")))}";
         }
 
+        private static Action inGame;
+
+        /// <summary>Does something inside the next game frame, so its time counts in that frame. This script itself runs between frames.</summary>
+        private static IEnumerator InGame(Action what)
+        {
+            inGame = what;
+            while (inGame != null) yield return null;
+        }
+
         /// <summary>Follows input as the game receives it, in the game's own input updates.</summary>
         private static void WatchInput()
         {
+            if (inGame != null && InputState.currentUpdateType == InputUpdateType.Dynamic)
+            {
+                Action now = inGame;
+                inGame = null;
+                now();
+            }
             if (watched == null || InputState.currentUpdateType == InputUpdateType.Editor) return;
             if (mouse.leftButton.wasPressedThisFrame)
             {

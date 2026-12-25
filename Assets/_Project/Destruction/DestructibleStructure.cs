@@ -196,7 +196,17 @@ namespace Unascended.Destruction
         private Transform fallenRoot;
         private int workFrame = -1;
         private double workMilliseconds;   // spent in frame workFrame
-        private BreakResult lastBreak;
+        private BreakResult lastBreak, lastHitBreak;
+
+        // The second half of a hit on the structure: what is too heavy or off balance now still has to give way.
+        private struct GivingWay
+        {
+            public bool Waits;
+            public uint Seed;
+            public int Blow;   // place in blows of this hit's shove, if it has one
+        }
+
+        private GivingWay giving;
         private Material[] outsideAndInterior;
         private Material[] interiorOnly;
         private Material[] outsideOnly;
@@ -299,6 +309,7 @@ namespace Unascended.Destruction
             BodiesFromLandings = 0;
             anyLanding = false;
             wide = default;
+            giving = default;
             DestroySafely(slippery);
             slippery = null;
             if (fallenRoot != null)
@@ -308,7 +319,7 @@ namespace Unascended.Destruction
             }
             fallenRoot = null;
             waiting.Clear();
-            lastBreak = default;
+            lastBreak = lastHitBreak = default;
             objects.Clear();
             foreach (Mesh mesh in pieceMeshes) DestroySafely(mesh);
             pieceMeshes.Clear();
@@ -393,8 +404,11 @@ namespace Unascended.Destruction
             Evaporation evaporation = default)
         {
             result = default;
-            target = CurrentTarget(target, worldPoint);
             DestructibleStructure structure = null;
+            // First finish the hit before, so what this one meets does not depend on the frame rate.
+            if (!(target is null) && !target.IsFloor && target.Structure != null && target.Structure.TryGetComponent(out structure)) structure.FinishGivingWay();
+            structure = null;
+            target = CurrentTarget(target, worldPoint);
             FallenBody body = null;
             if (target != null && target.Structure != null && target.Structure.TryGetComponent(out structure))
                 body = structure.BodyOf(target.SlabId);
@@ -486,6 +500,8 @@ namespace Unascended.Destruction
         public bool TryBreak(int chunkId, float3 hit, int powerTier, uint seed, out BreakResult result, Evaporation evaporation = default)
         {
             result = default;
+            FinishGivingWay();
+            if (landingParts == 0) lastHitBreak = default;
             evaporatedWeight = 0f;
             breakPoint = hit;
             tooSmallCount = 0;
@@ -506,8 +522,7 @@ namespace Unascended.Destruction
             AddWaiting(brokenIds, crackWide ? Chunk.NoParent : chunkId);
             double evaporatedVolume = Evaporate(list, body, hit, count, evaporation);
             if (count == 0 && !crackWide) return false;
-            int largest = 0, fell = 0, bodiesNow = 0, gaveWay = 0, brokeToo = 0, tipped = 0;
-            var cracked = new PillarBreakResult();
+            int largest = 0, fell = 0, bodiesNow = 0;
             if (crackWide)
             {
                 StopLandings(body);
@@ -519,18 +534,19 @@ namespace Unascended.Destruction
             {
                 largest = TakeOutWhatFalls();
                 fell = fallIds.Length - tooSmallCount;
-                gaveWay = GiveWay(seed, ref cracked, ref brokeToo, ref fell, ref largest, ref tipped);
-                count += cracked.Pieces + cracked.Whole;
+                giving = new GivingWay { Waits = true, Seed = seed, Blow = blows.Count };
             }
-            // The chunk that was hit goes first and right away, so a hit shows at once.
-            if (!crackWide && list.WasBroken(chunkId)) SwapForPieces(chunkId);
-            Physics.SyncTransforms();
             lastBreak = new BreakResult
             {
-                PieceCount = count, BrokenCount = brokenIds.Length + brokeToo, GaveWayCount = gaveWay, TippedCount = tipped, Pillars = cracked, ChunksNow = Live.Count,
+                PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
                 FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
                 EvaporatedCount = evaporated.Count, EvaporatedVolume = evaporatedVolume, TooSmallCount = tooSmallCount,
             };
+            if (landingParts == 0) lastHitBreak = lastBreak;
+            if (!GivesWayInNextFrame) ContinueGivingWay();
+            // The chunk that was hit goes first and right away, so a hit shows at once.
+            if (!crackWide && list.WasBroken(chunkId)) SwapForPieces(chunkId);
+            Physics.SyncTransforms();
             AddWork(start);
 
             result = lastBreak;
@@ -597,11 +613,59 @@ namespace Unascended.Destruction
         /// <summary>The latest break. Its times grow until every piece has its object.</summary>
         public BreakResult LastBreak => lastBreak;
 
+        /// <summary>
+        /// What the latest hit did, landings left out, default when it broke nothing. Without its times. Complete once
+        /// <see cref="IsBuilding"/> is false.
+        /// </summary>
+        public BreakResult LastHitBreak => lastHitBreak;
+
+        /// <summary>
+        /// True: what is too heavy or off balance after a hit gives way in a frame of its own, because together with the hit it is
+        /// too much for one frame (slice L4). The results of <see cref="TryBreak"/> then do not include it yet. Set in Play mode.
+        /// Either way the same hits leave the same structure.
+        /// </summary>
+        public bool GivesWayInNextFrame { get; set; }
+
+        /// <summary>Finishes the hit before, if what gives way after it is still to come. Before anything else can be hit or broken.</summary>
+        private void FinishGivingWay()
+        {
+            if (!giving.Waits) return;
+            long start = Stopwatch.GetTimestamp();
+            ContinueGivingWay();
+            Physics.SyncTransforms();
+            AddWork(start);
+        }
+
+        /// <summary>The second half of a hit: see <see cref="GiveWay"/>. Adds to its results.</summary>
+        private void ContinueGivingWay()
+        {
+            if (!giving.Waits) return;
+            GivingWay now = giving;
+            giving = default;
+            float weightBefore = evaporatedWeight;
+            int broke = 0, tipped = 0;
+            var cracked = new PillarBreakResult();
+            int gaveWay = GiveWay(now.Seed, ref cracked, ref broke, ref lastBreak.FallenCount, ref lastBreak.LargestFall, ref tipped);
+            lastBreak.PieceCount += cracked.Pieces + cracked.Whole;
+            lastBreak.BrokenCount += broke;
+            lastBreak.GaveWayCount = gaveWay;
+            lastBreak.TippedCount = tipped;
+            lastBreak.Pillars = cracked;
+            lastBreak.ChunksNow = Live.Count;
+            lastBreak.TooSmallCount = tooSmallCount;
+            lastHitBreak = lastBreak;
+            // What dissolved just now takes its share of the shove too, which may have been noted already.
+            if (now.Blow >= blows.Count) return;
+            Blow blow = blows[now.Blow];
+            blow.Absorbed += evaporatedWeight - weightBefore;
+            blows[now.Blow] = blow;
+        }
+
         /// <summary>Number of broken chunks still waiting to be swapped for their pieces.</summary>
         public int WaitingCount => waiting.Count;
 
         /// <summary>True while a break still has objects to make or bodies to let go.</summary>
-        public bool IsBuilding => wide.Body != null || waiting.Count > 0 || falling.Count > 0 || splitting.Count > 0 || blows.Count > 0;
+        public bool IsBuilding => giving.Waits || wide.Body != null || waiting.Count > 0 || falling.Count > 0 || splitting.Count > 0 || blows.Count > 0;
 
         private void Update()
         {
@@ -838,12 +902,12 @@ namespace Unascended.Destruction
         /// Swaps waiting chunks for their pieces until this frame's time is used up, counting what hits already
         /// used in the same frame, then lets go what falls. A new frame always does at least one step, so it finishes
         /// even on a slow computer. Letting go is one step that cannot be cut up and can take as long as all others in a
-        /// frame together, so letting go many bodies waits for a frame of its own.
+        /// frame together, so letting go many bodies waits for a frame of its own. So does what gives way after a hit.
         /// </summary>
         public void ContinueBuilding(int frame)
         {
             while (IsBuilding && (frame != workFrame ||
-                                  workMilliseconds < fracture.BuildMillisecondsPerFrame &&
+                                  !giving.Waits && workMilliseconds < fracture.BuildMillisecondsPerFrame &&
                                   (wide.Body != null || waiting.Count > 0 || falling.Count <= fracture.MostBodiesInBusyFrame)))
                 DoNextStep(frame);
         }
@@ -857,7 +921,8 @@ namespace Unascended.Destruction
         private void DoNextStep(int frame)
         {
             long start = Stopwatch.GetTimestamp();
-            if (wide.Body != null) ContinueWideCracks();
+            if (giving.Waits) ContinueGivingWay();
+            else if (wide.Body != null) ContinueWideCracks();
             else if (waiting.Count > 0) SwapForPieces(waiting[0]);
             else LetGo();
             // So raycasts made before the next physics step already see the new colliders.

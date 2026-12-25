@@ -245,7 +245,6 @@ namespace Unascended.Tests
                 {
                     DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), BaseCut.Power, 4, hit.point,
                         direction, out _, out BreakResult result);
-                    cut.Report(result);
                 }
                 yield return null;
             }

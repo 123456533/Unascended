@@ -378,16 +378,15 @@ namespace Unascended.Tests
             // Cut the base, as key B does: the top must come off and come down.
             var cut = new BaseCut(Resources.FindObjectsOfTypeAll<BaselineCasterData>().First());
             cut.Start(spawner.Structure);
-            int standing = spawner.Structure.Live.Count, largest = 0;
+            int standing = spawner.Structure.Live.Count;
             for (int frame = 0; cut.IsRunning; frame++)
             {
                 Assert.Less(frame, 5000);
                 yield return null;
                 if (!cut.TryNextShot(Time.deltaTime, out RaycastHit at, out Vector3 way)) continue;
                 Hit(at, 4, way, false);
-                largest = math.max(largest, spawner.Structure.LastBreak.LargestFall);
-                cut.Report(spawner.Structure.LastBreak);
             }
+            int largest = spawner.Structure.LastHitBreak.LargestFall;
             Assert.Greater(largest, standing / 4);
             while (spawner.Structure.IsBuilding) yield return null;
             Rigidbody top = spawner.Structure.Bodies.OrderByDescending(b => b.mass).First();

@@ -46,7 +46,15 @@ namespace Unascended.Magic
             direction = default;
             if (!IsRunning) return false;
             wait -= deltaSeconds;
-            if (wait > 0f || tower.IsBuilding) return false;
+            if (tower.IsBuilding) return false;
+            // Stop when one group fell that holds more than half of the tower.
+            BreakResult last = tower.LastHitBreak;
+            if (shot > 0 && 2 * last.LargestFall > last.ChunksNow + last.FallenCount)
+            {
+                tower = null;
+                return false;
+            }
+            if (wait > 0f) return false;
             wait = data.BaseCutSecondsPerShot;
 
             // Where there is nothing left to hit, go straight on to the next spot.
@@ -64,12 +72,6 @@ namespace Unascended.Magic
             }
             tower = null;
             return false;
-        }
-
-        /// <summary>Tell it what the shot did. Stops when one group fell that holds more than half of the tower.</summary>
-        public void Report(in BreakResult result)
-        {
-            if (2 * result.LargestFall > result.ChunksNow + result.FallenCount) tower = null;
         }
     }
 }

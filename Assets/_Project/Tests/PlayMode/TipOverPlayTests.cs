@@ -46,7 +46,14 @@ namespace Unascended.Tests
                     Time.captureFramerate = perSecond(frame);
                     yield return null;
                     wait -= Time.deltaTime;
-                    if (wait > 0f || tower.IsBuilding) continue;
+                    if (tower.IsBuilding) continue;
+                    if (log.Hits.Count > standing.Count)
+                    {
+                        // The hit before is complete now, with what gave way after it.
+                        last = tower.LastHitBreak;
+                        standing.Add(Describe(tower.Live));
+                    }
+                    if (wait > 0f || last.TippedCount > 0) continue;
                     wait = 0.5f;
                     // From the middle of the side outward: 0, 1, -1, 2, -2 steps of 18 degrees, 1 m above the floor and then lower.
                     Vector3 outward = Quaternion.Euler(0f, 18f * ((shot % 10 + 1) / 2) * (shot % 2 == 0 ? 1f : -1f), 0f) * CutSide;
@@ -54,8 +61,7 @@ namespace Unascended.Tests
                     shot++;
                     if (!tower.RaycastStanding(from, -outward, 18.5f, out RaycastHit wall)) continue;
                     Assert.IsTrue(DestructibleStructure.ApplyHit(log, wall.collider.GetComponent<ImpactTarget>(), 0.75f, 3, wall.point, -outward,
-                        out _, out last, spell.MassForPower(0.75f), spell.FlightSpeed, spell.EvaporationForPower(0.75f)));
-                    standing.Add(Describe(tower.Live));
+                        out _, out _, spell.MassForPower(0.75f), spell.FlightSpeed, spell.EvaporationForPower(0.75f)));
                 }
                 Assert.Greater(last.LargestFall, 100, name);
                 Assert.Greater(tower.Live.Count, 0, "Something still stands to compare");

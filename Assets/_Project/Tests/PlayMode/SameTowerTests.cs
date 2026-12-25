@@ -23,7 +23,7 @@ namespace Unascended.Tests
         private sealed class Run
         {
             /// <summary>One number for everything that stands, after each hit.</summary>
-            public readonly List<uint> AfterHit = new List<uint>();
+            public readonly List<uint> BeforeHit = new List<uint>();
             public int[] Ids;
             public float3[] Corners;
             public int BeforeCut, Landings, Dissolved;
@@ -62,7 +62,7 @@ namespace Unascended.Tests
             {
                 var run = new Run();
                 yield return Collapse(perSecond, cap, run);
-                Debug.Log($"{name} frames per second: {run.AfterHit.Count} hits, {run.BeforeCut} chunks before the cut, {run.Ids.Length} stand, " +
+                Debug.Log($"{name} frames per second: {run.BeforeHit.Count} hits, {run.BeforeCut} chunks before the cut, {run.Ids.Length} stand, " +
                           $"{run.Landings} landings, {run.Dissolved} dissolved, most bodies {run.Counter.Most} in {run.Counter.Steps} physics steps");
                 Assert.Greater(run.Counter.Steps, 100);
                 Assert.LessOrEqual(run.Counter.Most, cap, $"Never over the cap, {name}");
@@ -71,7 +71,7 @@ namespace Unascended.Tests
                 Assert.Greater(run.Dissolved, 0);
                 Assert.Greater(run.Ids.Length, 0, "Something still stands to compare");
                 first ??= run;
-                CollectionAssert.AreEqual(first.AfterHit, run.AfterHit, $"What stands after each hit, {name}");
+                CollectionAssert.AreEqual(first.BeforeHit, run.BeforeHit, $"What stands before each hit, {name}");
                 CollectionAssert.AreEqual(first.Ids, run.Ids, $"Chunk numbers, {name}");
                 CollectionAssert.AreEqual(first.Corners, run.Corners, $"Shapes, {name}");
             }
@@ -93,10 +93,10 @@ namespace Unascended.Tests
 
             BreakResult Hit(Collider at, Vector3 point, Vector3 direction, float power, int tier)
             {
+                run.BeforeHit.Add(Fingerprint(tower.Live));
                 Assert.IsTrue(DestructibleStructure.ApplyHit(log, at.GetComponent<ImpactTarget>(), power, tier, point, direction,
                     out _, out BreakResult result, spell.MassForPower(power), spell.FlightSpeed, spell.EvaporationForPower(power)));
                 run.Dissolved += result.EvaporatedCount;
-                run.AfterHit.Add(Fingerprint(tower.Live));
                 return result;
             }
 
@@ -124,7 +124,7 @@ namespace Unascended.Tests
                 else if (stage == 1)
                 {
                     if (cut.TryNextShot(Time.deltaTime, out RaycastHit wall, out Vector3 way))
-                        cut.Report(Hit(wall.collider, wall.point, way, BaseCut.Power, 4));
+                        Hit(wall.collider, wall.point, way, BaseCut.Power, 4);
                     if (cut.IsRunning || tower.IsBuilding) continue;
                     stage = 2;
                     shot = 0;

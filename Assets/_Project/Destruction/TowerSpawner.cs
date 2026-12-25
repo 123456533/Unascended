@@ -130,6 +130,7 @@ namespace Unascended.Destruction
             Structure = root.AddComponent<DestructibleStructure>();
             Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture, budgets);
             Structure.Height = tower.Height;
+            Structure.GivesWayInNextFrame = Application.isPlaying;
         }
 
         /// <summary>
@@ -230,9 +231,9 @@ namespace Unascended.Destruction
             int target = FirstSlab(shape, hitLayer);
             GameObject slab = Structure.ObjectFor(target);
             if (slab == null) return default;
-            Structure.TryBreak(target, slab.transform.localPosition, tower.Material.HardnessTier, 6u, out BreakResult result);
+            Structure.TryBreak(target, slab.transform.localPosition, tower.Material.HardnessTier, 6u, out _);
             Structure.FinishBuilding();
-            return result;
+            return Structure.LastHitBreak;
         }
 
         /// <summary>Destroys the spawned objects and their meshes.</summary>

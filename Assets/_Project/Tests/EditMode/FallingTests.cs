@@ -251,7 +251,6 @@ namespace Unascended.Tests
                     shots++;
                     DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), BaseCut.Power, 4, hit.point,
                         direction, out _, out BreakResult result, Icicle.MassForPower(BaseCut.Power), Icicle.FlightSpeed);
-                    cut.Report(result);
                 }
                 tower.ContinueBuilding(Time.frameCount + frame);
                 for (physicsTime += 1f / fps; physicsTime >= Step; physicsTime -= Step) StepPhysics();

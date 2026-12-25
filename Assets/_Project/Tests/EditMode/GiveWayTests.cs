@@ -174,6 +174,46 @@ namespace Unascended.Tests
             }
         }
 
+        /// <summary>As in Play mode (slice L4): what gives way waits for the next frame. A second hit in between changes nothing.</summary>
+        [Test]
+        public void GivingWayInTheNextFrameLeavesTheSameTowerAlsoWithAHitInBetween()
+        {
+            var results = new List<string>();
+            foreach (string way in new[] { "at once", "next frame", "hit in between" })
+            {
+                TowerSpawner other = Make();
+                other.Spawn();
+                DestructibleStructure s = other.Structure;
+                s.MostBodies = int.MaxValue;
+                s.GivesWayInNextFrame = way != "at once";
+                var log = new HitLog(7u);
+                TakeAway(s, 1, 2, 4, 5, 7, 8);   // four pillars and two more: the first hit takes some of them
+                ImpactTarget foot = s.ObjectFor(9).GetComponent<ImpactTarget>(), upper = s.ObjectFor(12).GetComponent<ImpactTarget>();
+                Vector3 at = foot.transform.position, above = upper.transform.position;
+                Assert.IsTrue(DestructibleStructure.ApplyHit(log, foot, 1f, 4, at, Vector3.forward, out _, out BreakResult first, 1000f, 40f));
+                Assert.IsTrue(s.IsBuilding);
+                if (way == "next frame")
+                {
+                    Assert.AreEqual(0, first.GaveWayCount + first.TippedCount, "Not yet");
+                    s.ContinueBuilding(Time.frameCount);
+                    Assert.AreEqual(0, s.LastHitBreak.GaveWayCount + s.LastHitBreak.TippedCount, "Not in the frame of the hit");
+                    s.ContinueBuilding(Time.frameCount + 1);
+                }
+                if (way != "hit in between")
+                {
+                    Assert.Greater(s.LastHitBreak.GaveWayCount + s.LastHitBreak.TippedCount, 0, way);
+                    Assert.Greater(s.LastHitBreak.LargestFall, 100, way);
+                }
+                Assert.IsTrue(DestructibleStructure.ApplyHit(log, upper, 1f, 4, above, Vector3.forward, out _, out _, 1000f, 40f));
+                s.FinishBuilding();
+                BreakResult last = s.LastHitBreak;
+                results.Add($"{last.PieceCount} {last.BrokenCount} {last.FallenCount} {last.BodiesNow}\n" + Everything(s));
+                other.Clear();
+            }
+            Assert.AreEqual(results[0], results[1]);
+            Assert.AreEqual(results[0], results[2]);
+        }
+
         /// <summary>Owner decision: loading checks nothing, so an overloaded tower from an older save stands until its next hit.</summary>
         [Test]
         public void AnOverloadedSaveStandsUntilTheNextHitThatBreaksSomething()

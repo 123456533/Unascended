@@ -88,9 +88,12 @@ namespace Unascended.Tests
                 Vector3 from = 20f * outward + (shot < 10 ? 1f : 0.4f) * Vector3.up;
                 if (!tower.RaycastStanding(from, -outward, 18.5f, out RaycastHit hit)) continue;
                 var arguments = new object[] { hit.collider.GetComponent<ImpactTarget>(), 0.75f, hit.point, -outward, null };
-                if (!(bool)applyHit.Invoke(caster, arguments)) throw new InvalidOperationException("A hit was not recorded.");
-                last = (BreakResult)arguments[4];
+                bool recorded = false;
+                yield return InGame(() => recorded = (bool)applyHit.Invoke(caster, arguments));
+                if (!recorded) throw new InvalidOperationException("A hit was not recorded.");
                 yield return Seconds(0.5f);
+                while (tower.IsBuilding) yield return null;
+                last = tower.LastHitBreak;
             }
             Line($"tipped after {hitLog.NextNumber} hits: {last.TippedCount} parts, {last.GaveWayCount} overloaded, {last.Pillars.Spots} spots cracked");
             yield return Seconds(CollapseSeconds);

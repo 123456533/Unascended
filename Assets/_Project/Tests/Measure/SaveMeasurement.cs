@@ -113,8 +113,11 @@ namespace Unascended.Tests
                         break;
                     }
                     var arguments = new object[] { hit.collider.GetComponent<ImpactTarget>(), powers[hits % powers.Length], hit.point, direction, null };
-                    if (!(bool)applyHit.Invoke(caster, arguments)) throw new InvalidOperationException("A hit was not recorded.");
-                    var broke = (BreakResult)arguments[4];
+                    bool recorded = false;
+                    yield return InGame(() => recorded = (bool)applyHit.Invoke(caster, arguments));
+                    if (!recorded) throw new InvalidOperationException("A hit was not recorded.");
+                    while (tower.IsBuilding) yield return null;
+                    BreakResult broke = tower.LastHitBreak;
                     hits++;
                     if (broke.LargestFall > largestFall) (largestFall, largestFallAt) = (broke.LargestFall, hits);
                     yield return null;
@@ -125,6 +128,7 @@ namespace Unascended.Tests
                 Line($"most standing chunks so far: {mostChunks} after {mostChunksAt} hits; largest save so far: {Kb(largestFile)} KB after {largestFileAt} hits");
                 Line($"in these hits, most in one frame: whole frame {F(MostInAFrame("PlayerLoop", first, Recorded))}, load check {F(MostInAFrame(LoadName, first, Recorded))}, " +
                      $"balance check {F(MostInAFrame(BalanceName, first, Recorded))}, pillar cracks {F(MostInAFrame(PillarsName, first, Recorded))} ms");
+                DescribeCollapse(first, Recorded);
                 yield return MeasureSaving(caster, run, $"{pattern} {hits} hits");
                 if (hits < stage) break;   // nothing left to hit
             }

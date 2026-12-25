@@ -215,8 +215,7 @@ namespace Unascended.Magic
             if (cutBaseAction.WasPressedThisFrame()) baseCut.Start(FindAnyObjectByType<DestructibleStructure>());
             if (baseCut.TryNextShot(Time.deltaTime, out RaycastHit cut, out Vector3 cutDirection))
             {
-                changed |= ApplyHit(cut.collider.GetComponent<ImpactTarget>(), BaseCut.Power, cut.point, cutDirection, out BreakResult broke);
-                baseCut.Report(broke);
+                changed |= ApplyHit(cut.collider.GetComponent<ImpactTarget>(), BaseCut.Power, cut.point, cutDirection, out _);
             }
 
             if (saveAction.WasPressedThisFrame()) SaveTower();

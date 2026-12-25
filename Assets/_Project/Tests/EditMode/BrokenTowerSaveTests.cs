@@ -240,7 +240,6 @@ namespace Unascended.Tests
             {
                 BreakResult result = HitBoth(hit, way, 4, loadedLog);
                 largest = math.max(largest, result.LargestFall);
-                cut.Report(result);
             }
             TestContext.WriteLine($"Base cut: {before} chunks before, {loaded.Structure.Live.Count} after, biggest group {largest}");
             Assert.Greater(largest, before / 4, "The top fell as one group");
@@ -318,7 +317,7 @@ namespace Unascended.Tests
             var cut = new BaseCut(AssetDatabase.LoadAssetAtPath<BaselineCasterData>("Assets/_Project/Data/Caster/BaselineCaster.asset"));
             cut.Start(original.Structure);
             while (cut.TryNextShot(10f, out RaycastHit hit, out Vector3 way))
-                cut.Report(Apply(original, log, hit.collider.GetComponent<ImpactTarget>().SlabId, 4, hit.point, way, out _));
+                Apply(original, log, hit.collider.GetComponent<ImpactTarget>().SlabId, 4, hit.point, way, out _);
             Assert.Greater(log.NextNumber, beforeCut);
             string after = Save(original, log);
 
