@@ -637,7 +637,7 @@ Newest at the bottom. Add the date, the decision and the reason.
     - 6e: measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6.
   - If the file is too big: zip the JSON first (built into C#), binary only after that.
 
-- Slice 6a built (2026-12-24), waiting for the owner's Play check: what stands of the tower is saved to a JSON file and loaded back. Code choices (not game rules):
+- Slice 6a built and closed (2026-12-24, the owner did the Play check and reported that it all seems to work): what stands of the tower is saved to a JSON file and loaded back. Code choices (not game rules):
   - `StructureSnapshot` (`Destruction/`) holds the chunks, turns them into JSON with one line per chunk, and fills an empty `LiveChunks`. `SaveFile` writes and reads the file. `TowerSpawner.TakeSnapshot` and `Load`, `DestructibleStructure.AddSaved`, and in `BaselineCaster` the keys `K` and `L` and a readout line with chunks, KB and milliseconds.
   - The marks of each chunk and the next chunk number are saved already, because a loaded tower cannot be broken properly without them. Still for 6b: attachments (worked out from the shapes for now), the save seed and the hit number. So the first shot after a restart does not yet break the same as it would have without one.
   - Unity's own JSON tool (`JsonUtility`) gives every number back exactly, except that it turns -0 into 0. That is the same number, so 0 is written from the start.
@@ -660,9 +660,12 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6a built)
+## Work stopped here (2026-12-24, Step 6 slice 6a closed)
 
-Slice 6a waits for the owner's Play check. After that comes 6b (broken towers), in a fresh session.
+Slice 6a (thin save and load) is done: EditMode 653 of 653, PlayMode 17 of 17, checked by the owner in Play mode. Next, in a fresh session: slice 6b (broken towers) of the approved Step 6 plan above, in two commits (logic, then scene). Nothing of 6b is built.
+- Build: save the attachments, the save seed and the next hit number, and use them when loading. Each chunk's marks and the next chunk number are saved already.
+- Tests: about 50 mixed hits, save, load, compare every chunk, mark ("still part of the wall" included) and attachment. Load without fracture data or hit records. Attachments from the file equal those worked out from the shapes. A second save and load gives the same file. The same next hit on the original and the loaded tower gives identical pieces.
+- Owner's Play check: break the tower, note the count, take a screenshot, `K`, stop, Play, `L`, compare. Shoot it, and press `B`: the top must fall. Save and load again: the fallen top and all rubble are gone, and the stump is right.
 
 ### Before that (slice 5f closed, Step 5 closed)
 
