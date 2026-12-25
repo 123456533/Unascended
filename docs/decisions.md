@@ -665,6 +665,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 Slice 6a (thin save and load) is done: EditMode 653 of 653, PlayMode 17 of 17, checked by the owner in Play mode. Next, in a fresh session: slice 6b (broken towers) of the approved Step 6 plan above, in two commits (logic, then scene). Nothing of 6b is built.
 - Build: save the attachments, the save seed and the next hit number, and use them when loading. Each chunk's marks and the next chunk number are saved already.
 - Tests: about 50 mixed hits, save, load, compare every chunk, mark ("still part of the wall" included) and attachment. Load without fracture data or hit records. Attachments from the file equal those worked out from the shapes. A second save and load gives the same file. The same next hit on the original and the loaded tower gives identical pieces.
+- Also test a tower of which nothing stands. The owner's save after the 6a check held 0 chunks (next chunk number 630), probably saved after everything had fallen; not confirmed. No test covers saving or loading that yet.
 - Owner's Play check: break the tower, note the count, take a screenshot, `K`, stop, Play, `L`, compare. Shoot it, and press `B`: the top must fall. Save and load again: the fallen top and all rubble are gone, and the stump is right.
 
 ### Before that (slice 5f closed, Step 5 closed)
