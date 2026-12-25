@@ -611,6 +611,15 @@ Newest at the bottom. Add the date, the decision and the reason.
 
 - Slice 5e skipped (owner decision 2026-12-24): only size decides which debris goes, not whether it lies still or moves. Reason: 5e would let a big stone lying still vanish before a small moving one, against the rule that big parts go last, and removed debris now fades, which hides the removal. If it ever bothers in a bigger scene: size first, and among pieces of about the same size the still one goes first.
 
+- Slice 5f built and closed, and with it Step 5 (2026-12-24, the owner did the Play check and reported that it seems good): removal in the hidden warm-up, everything measured again. Numbers: `docs/spike-results.md`, "Step 5". Code choices (not game rules):
+  - `TowerSpawner.WarmUp` also breaks one slab while no bodies are allowed, so all debris is removed, and splits one large cube through all its rounds (`DestructibleStructure.WarmUpDissolving`, `DissolveEffect.WarmUp`). The practice itself is now `TowerSpawner.Practise`, so a test can look at it.
+  - The first removal of a scene took 4.0 to 6.2 ms before and 0.5 to 2.1 ms after.
+  - No frame of the game's own part over 33 ms (longest 31.0), so clearing still pieces early was not built.
+  - Little room: the first hit after starting Unity takes about 30 to 31 ms. Old code varied from 22.6 to 32.6 ms, so a small slowdown by this slice cannot be ruled out.
+  - Measure only with other programs closed: with a game running everything took about twice as long and four frames passed 33 ms.
+  - `CuttingABodyAllAroundSplitsItInTwo` failed once: since 5d it did not count tiny pieces that dissolve. Repeated 30 times on the old code, it would have failed 5 times. It and two other tests now count them.
+  - Tests: EditMode 643 to 645, PlayMode 14.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
@@ -623,7 +632,15 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5d closed, 5e skipped, slice 5f next)
+## Work stopped here (2026-12-24, slice 5f closed, Step 5 closed)
+
+Step 5 (debris cap) is done: EditMode 645 of 645 and PlayMode 14 of 14 passed, no measured frame over 33 ms, never more than 300 bodies. The owner checked slice 5f in Play mode. Next, in a fresh session, propose a plan and wait for approval:
+1. The approved draw-call plan. It was set for after Step 5 and before Step 7; ask the owner whether it comes before or after Step 6.
+2. Step 6 (save and reload). When planning it, ask whether settled debris is saved. Right after it, before Step 7, ask about load-bearing failure. Nothing of Step 6 is built.
+
+Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
+
+Earlier note (slice 5d closed, 5e skipped), kept for the record:
 
 Slice 5d (removed debris dissolves, tiny pieces never become bodies, large chunks split first) is built and committed in three parts: EditMode 643 of 643 and PlayMode 14 of 14 passed. The owner checked all of it in Play mode and it is closed. Next, in a fresh session:
 1. Slice 5f, the last of Step 5 (5e is skipped, owner decision). Propose a short plan first: measure, warm-up for removal and for the first large split, smooth, close Step 5. Known: single frames of 34.7 ms (first hit after starting Unity) and 36.6 ms (many bodies let go and removed at once, 13 ms of it `MakeRoom`), neither seen again in the last run.
