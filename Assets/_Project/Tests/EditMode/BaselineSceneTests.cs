@@ -19,8 +19,8 @@ namespace Unascended.Tests
     {
         private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
         private const string TowerPath = "Assets/_Project/Data/Towers/BaselineTower.asset";
-        private const string SlabMaterialPath = "Assets/_Project/Art/Materials/StoneExterior.mat";
-        private const string InteriorMaterialPath = "Assets/_Project/Art/Materials/StoneInterior.mat";
+        private const string SlabMaterialPath = "Assets/_Project/Art/Materials/Stone.mat";
+        private const string StoneImagePath = "Assets/_Project/Art/Textures/StoneColours.png";
         private const string FloorMaterialPath = "Assets/_Project/Art/Materials/FloorPlaceholder.mat";
         private const string ControlsPath = "Assets/_Project/Core/BaselineControls.inputactions";
         private const string CasterPath = "Assets/_Project/Data/Caster/BaselineCaster.asset";
@@ -67,8 +67,12 @@ namespace Unascended.Tests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(SlabMaterialPath)), "Slab Material");
             Assert.That(so.FindProperty("floorMaterial").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(FloorMaterialPath)), "Floor Material");
-            Assert.That(so.FindProperty("interiorMaterial").objectReferenceValue,
-                Is.SameAs(AssetDatabase.LoadAssetAtPath<Material>(InteriorMaterialPath)), "Interior Material");
+            // One material draws both colours of stone, from its image (draw-call slice D2).
+            var stone = (Material)so.FindProperty("slabMaterial").objectReferenceValue;
+            Assert.That(stone.GetTexture("_BaseMap"), Is.Not.Null.And.SameAs(AssetDatabase.LoadAssetAtPath<Texture2D>(StoneImagePath)), "Its image");
+            Assert.That(stone.GetColor("_BaseColor"), Is.EqualTo(Color.white), "White, so the image keeps its colours");
+            Assert.That(stone.GetTextureScale("_BaseMap"), Is.EqualTo(Vector2.one), "The image is not shifted or repeated");
+            Assert.That(stone.GetTextureOffset("_BaseMap"), Is.EqualTo(Vector2.zero), "The image is not shifted or repeated");
             Assert.That(so.FindProperty("fracture").objectReferenceValue,
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<FractureData>(FracturePath)), "Fracture");
             Assert.That(so.FindProperty("budgets").objectReferenceValue, Is.SameAs(

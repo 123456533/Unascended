@@ -811,10 +811,23 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Found: ambient occlusion from depth only saves no draw calls, so that idea is dropped.
   - No test changed. EditMode 805 of 805, PlayMode 25 of 25.
 
+- Slice D2 built in two commits (2026-12-25), waiting for the owner's Play check. One material, `Art/Materials/Stone.mat`, draws all stone: slabs, pieces and debris that splits before it dissolves. Numbers: `docs/spike-results.md`.
+  - Every corner of a drawn mesh points at the middle of a colour square in `Art/Textures/StoneColours.png`, 2 x 1 pixels: left the outside colour, right the colour of broken faces. Point filtering, no mipmaps, not compressed (owner). The places are in `StoneColours`, and `ConvexMesher.AppendColours` picks one per face.
+  - The image holds the two old colours rounded to 256 steps, at most half a step off. All other settings of the material are the old ones.
+  - Drawn meshes have one part now instead of two. Colliders, chunks, saves and all rules are unchanged.
+  - The dissolve particles keep their own see-through material (`DissolvingStone`).
+  - The old field `interiorMaterial` in `TowerSpawner` and the files `StoneExterior.mat` and `StoneInterior.mat` are not used by the game any more. They stay for now, because the setup of `BrokenTowerSaveTests` (a save test, to be left unchanged) and of `FallingTests`, `GiveWayTests` and `TipOverTests` fills them in. See the Revisit list.
+- Tests changed by slice D2, the three that expected two materials:
+  - `DestructibleStructureTests` (`EveryPieceHasItsNumberMaterialsAndExactCollider`): expected the outside and the interior material, or only the interior one. Now exactly one material, `Stone`, and one mesh part. Added, so nothing gets lost with the second part: every face is drawn, and has the right colour. The checks for 98% and full size are unchanged. Its setup, and the icicle test that borrowed the outside material, use `Stone`.
+  - `BaselineSceneTests`: expected `StoneExterior` and `StoneInterior` in the scene. Now `Stone`, with its image, a white base colour and the image not shifted.
+  - `SaveLoadTests` (the material check only): expected as many materials as mesh parts. Now exactly one part and one material, `Stone`. That is stricter.
+  - New: `StoneColoursTests` (5): the image and how it is imported, and the colour of every face of whole slabs, standing and fallen pieces, pieces after loading, and splitting debris. EditMode 805 to 810, PlayMode 25.
+  - `SamePiecesTests`, `SameTowerTests` and the other save tests passed unchanged.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 is built.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 is done, D2 is built.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -837,7 +850,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - A tipping part comes off along the seams between chunks, so straight slab edges can show there (L3). The owner had no objection in the Play check. When: with the full stress version.
 - Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
 - The time for the checks grows with the number of chunks (measured in L4): load 0.5 ms and balance 1.4 ms with 180 chunks, 2.9 and 9.3 ms with about 550. Checking only near the damage did not help on this tower (tried in L4). Buildings with many more chunks need another way: with 673 chunks a collapse already takes 26 to 32 ms of the 33. When: with cities.
-- Strong hits have little room left: the first one after starting Unity takes 23 to 34 ms (L4), and one frame during quick shots took 36 ms (D1). Limit 33. When: Burst pass, or the owner decides.
+- Strong hits have little room left: the first one after starting Unity takes 23 to 34 ms (L4), and the biggest break of the 50 quick shots (101 pieces from 27 chunks) 33 to 36 ms in some runs (D1 and D2). Limit 33. When: Burst pass, or the owner decides.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
 - Debris is not saved (owner, 2026-12-24): fallen sections, even a large fallen top, are gone after loading. If it feels wrong, save large fallen sections later. When: not set.
@@ -848,7 +861,8 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Up to 300 loose pieces are still drawn one by one, also after the draw-call plan: about 1,300 draw calls (estimate). Several buildings need the shared debris cap. When: with several structures.
 - During quick shots, areas that were just hit will be drawn piece by piece, so draw calls rise for a moment (draw-call plan, from D3 on).
 - Merged copies of the drawn meshes will use extra mesh memory (draw-call plan, from D3 on). Measure it in D3 and D4.
-- One material fits stone that differs only in colour (draw-call plan, from D2 on). Glowing or shiny materials need their own.
+- One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
+- Leftovers of the two old stone materials (D2): the unused field `interiorMaterial` in `TowerSpawner`, `StoneExterior.mat` and `StoneInterior.mat`. Removing them needs a small change in the setup of four test files, `BrokenTowerSaveTests` included. When: the owner decides.
 - All numbers are from the Editor. A built game is measured in Step 7.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.

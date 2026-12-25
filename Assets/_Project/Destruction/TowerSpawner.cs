@@ -29,11 +29,12 @@ namespace Unascended.Destruction
         [Tooltip("The tower to build (Data/Towers/BaselineTower).")]
         [SerializeField] private TowerData tower;
 
-        [Tooltip("Render material for the outside of the slabs (placeholder stone look).")]
+        [Tooltip("Render material for all stone, whole and broken (Art/Materials/Stone). Its image holds both colours.")]
         [SerializeField] private Material slabMaterial;
 
-        [Tooltip("Render material for faces made by breaking (Art/Materials/StoneInterior, darker).")]
-        [SerializeField] private Material interiorMaterial;
+        // Not used since draw-call slice D2: one material draws both colours. Kept only because the setup of some tests still fills it
+        // in, which the owner wanted unchanged in that slice (Revisit list in docs/decisions.md).
+        [HideInInspector, SerializeField] private Material interiorMaterial;
 
         [Tooltip("Render material for the floor (placeholder, darker than the stone).")]
         [SerializeField] private Material floorMaterial;
@@ -84,8 +85,7 @@ namespace Unascended.Destruction
                 Debug.LogError("TowerSpawner: no tower data set. Drag BaselineTower into the Tower field.", this);
                 return;
             }
-            if (slabMaterial == null) Debug.LogWarning("TowerSpawner: no slab material set. Slabs will draw pink.", this);
-            if (interiorMaterial == null) Debug.LogWarning("TowerSpawner: no interior material set. Broken faces will draw pink.", this);
+            if (slabMaterial == null) Debug.LogWarning("TowerSpawner: no slab material set. Stone will draw pink.", this);
             if (floorMaterial == null) Debug.LogWarning("TowerSpawner: no floor material set. The floor will draw pink.", this);
 
             if (fracture == null) Debug.LogWarning("TowerSpawner: no fracture data set. Hits will break nothing.", this);
@@ -128,7 +128,7 @@ namespace Unascended.Destruction
             TowerRoot = root.transform;
             TowerRoot.SetParent(transform, false);
             Structure = root.AddComponent<DestructibleStructure>();
-            Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture, budgets);
+            Structure.Init(slabMaterial, tower.Material, fracture, budgets);
             Structure.Height = tower.Height;
             Structure.GivesWayInNextFrame = Application.isPlaying;
         }

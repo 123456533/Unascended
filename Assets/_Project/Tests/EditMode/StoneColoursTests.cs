@@ -141,7 +141,7 @@ namespace Unascended.Tests
             pieces.Add(box);
             Assert.IsTrue(splitter.TryAdd(pieces, 0, Pose.identity, default));
             splitter.Tick(0.16f);   // into 4 x 4 pieces
-            splitter.Draw(null, null);   // builds the meshes
+            splitter.Draw(null);   // builds the meshes
             int outside = 0, interior = 0, count = 0;
             foreach ((Mesh mesh, ConvexPieces shape) in splitter.Drawn())
             {

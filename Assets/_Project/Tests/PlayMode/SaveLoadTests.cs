@@ -60,7 +60,8 @@ namespace Unascended.Tests
                 Assert.IsTrue(go.GetComponent<MeshCollider>().convex);
                 Assert.AreEqual(spawner.Structure.Live[i].Id, go.GetComponent<ImpactTarget>().SlabId);
                 Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
-                Assert.AreEqual(mesh.subMeshCount, go.GetComponent<MeshRenderer>().sharedMaterials.Length, go.name);
+                Assert.AreEqual(1, mesh.subMeshCount, go.name);
+                Assert.AreEqual("Stone", go.GetComponent<MeshRenderer>().sharedMaterials.Single().name, go.name);
                 return (go.name, go.transform.position, mesh.vertexCount, go.GetComponent<MeshCollider>().bounds.size);
             }).ToArray();
 

@@ -21,28 +21,26 @@ namespace Unascended.Tests
         private const string TowerPath = "Assets/_Project/Data/Towers/BaselineTower.asset";
         private const string FracturePath = "Assets/_Project/Data/Fracture/BaselineFracture.asset";
         private const string BudgetsPath = "Assets/_Project/Data/Budgets/BaselineBudgets.asset";
-        private const string OutsidePath = "Assets/_Project/Art/Materials/StoneExterior.mat";
-        private const string InteriorPath = "Assets/_Project/Art/Materials/StoneInterior.mat";
+        private const string StonePath = "Assets/_Project/Art/Materials/Stone.mat";
         private const string FloorPath = "Assets/_Project/Art/Materials/FloorPlaceholder.mat";
         private const float Scale = 0.98f;
 
         private GameObject host;
         private TowerSpawner spawner;
         private DestructibleStructure tower;
-        private Material outside, interior;
+        private Material stone;
         private HitLog log;
 
         [SetUp]
         public void SetUp()
         {
-            outside = AssetDatabase.LoadAssetAtPath<Material>(OutsidePath);
-            interior = AssetDatabase.LoadAssetAtPath<Material>(InteriorPath);
+            stone = AssetDatabase.LoadAssetAtPath<Material>(StonePath);
+            Assert.IsNotNull(stone, StonePath);
             host = new GameObject("DestructibleStructureTests tower");
             spawner = host.AddComponent<TowerSpawner>();
             var so = new SerializedObject(spawner);
             so.FindProperty("tower").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TowerData>(TowerPath);
-            so.FindProperty("slabMaterial").objectReferenceValue = outside;
-            so.FindProperty("interiorMaterial").objectReferenceValue = interior;
+            so.FindProperty("slabMaterial").objectReferenceValue = stone;
             so.FindProperty("floorMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(FloorPath);
             so.FindProperty("fracture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<FractureData>(FracturePath);
             so.FindProperty("budgets").objectReferenceValue = AssetDatabase.LoadAssetAtPath<DestructionBudgets>(BudgetsPath);
@@ -276,7 +274,9 @@ namespace Unascended.Tests
                 int faceCorner = 0;
                 Mesh drawn = go.GetComponent<MeshFilter>().sharedMesh;
                 Vector3[] vertices = drawn.vertices;
-                bool anyOutside = false;
+                Vector2[] colours = drawn.uv;
+                Assert.AreEqual(vertices.Length, colours.Length, go.name);
+                int triangles = 0;
                 float offAlone = 0f;
                 // Rays slide past pieces thinner than 2 mm, so for those the real distance is measured instead.
                 bool sliver = PieceChecks.Thickness(all, i) < 2e-3;
@@ -284,7 +284,8 @@ namespace Unascended.Tests
                 for (int f = 0; f < info.FaceCount; f++)
                 {
                     ConvexFace face = all.Faces[info.FaceStart + f];
-                    anyOutside |= !face.Interior;
+                    triangles += face.LoopCount - 2;
+                    float2 colour = face.Interior ? StoneColours.Interior : StoneColours.Outside;
                     Vector3 middle = Vector3.zero;
                     for (int k = 0; k < face.LoopCount; k++, faceCorner++)
                     {
@@ -303,6 +304,7 @@ namespace Unascended.Tests
                         // Small pieces are drawn 2% smaller around the object's position, leftovers at full size.
                         float wrong = Vector3.Distance((corner - centre) * (chunks[i].PartOfWall ? 1f : Scale), vertices[faceCorner]);
                         if (wrong > 1e-5f) Assert.Fail($"{go.name}: drawn corner is off by {wrong} m");
+                        if (!colour.Equals((float2)colours[faceCorner])) Assert.Fail($"{go.name}: a face has the wrong colour");
                     }
                     // A facet under half a millimetre wide is too small to aim at (measured: every missed ray was at
                     // one under 0.25 mm). Its corners were checked above.
@@ -318,10 +320,10 @@ namespace Unascended.Tests
                 Assert.AreEqual(vertices.Length, faceCorner, go.name);
 
                 Material[] materials = go.GetComponent<MeshRenderer>().sharedMaterials;
-                Assert.AreEqual(drawn.subMeshCount, materials.Length, go.name);
-                Assert.AreSame(interior, materials[materials.Length - 1], go.name);
-                Assert.AreEqual(anyOutside ? 2 : 1, materials.Length, go.name);
-                if (anyOutside) Assert.AreSame(outside, materials[0], go.name);
+                Assert.AreEqual(1, materials.Length, go.name);
+                Assert.AreSame(stone, materials[0], go.name);
+                Assert.AreEqual(1, drawn.subMeshCount, go.name);
+                Assert.AreEqual(3 * triangles, drawn.triangles.Length, $"{go.name}: every face is drawn, old and new");
             }
             TestContext.WriteLine($"{chunks.Count} pieces ({fell} fell), worst corner {worstCorner * 1000f:0.0} mm (real gap {worstGap * 1000f:0.00} mm), " +
                                   $"{slivers} slivers under 2 mm, {trimmed} pieces over 10 mm, worst face {worstFace * 1000f:0.000} mm");
@@ -693,7 +695,7 @@ namespace Unascended.Tests
             spawner.Spawn();
             tower = spawner.Structure;
             log = new HitLog(12345u);
-            var icicles = new IcicleProjectiles(AssetDatabase.LoadAssetAtPath<IcicleSpellData>(icicle), outside, host.transform);
+            var icicles = new IcicleProjectiles(AssetDatabase.LoadAssetAtPath<IcicleSpellData>(icicle), stone, host.transform);
             try
             {
                 // Height, sideways, distance and tier. The second lands on pieces of the slab the first one hit, the

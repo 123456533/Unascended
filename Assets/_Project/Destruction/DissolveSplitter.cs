@@ -27,7 +27,6 @@ namespace Unascended.Destruction
             public float Age;
             public int Round;
             public Mesh Mesh;                    // null until it is drawn
-            public bool HasOutside;
 
             public Pose Pose => new Pose(Position - Rotation * Middle, Rotation);
         }
@@ -102,16 +101,16 @@ namespace Unascended.Destruction
             }
         }
 
-        /// <summary>Draws the pieces for this frame.</summary>
-        public void Draw(Material outside, Material interior)
+        /// <summary>Draws the pieces for this frame. Without a material it only makes their meshes.</summary>
+        public void Draw(Material stone)
         {
             foreach (Piece p in pieces)
             {
                 if (p.Mesh == null) BuildMesh(p);
                 var place = Matrix4x4.TRS(p.Position, p.Rotation, Vector3.one);
-                int part = 0;
-                if (p.HasOutside) DrawPart(p.Mesh, part++, outside, place);
-                DrawPart(p.Mesh, part, interior, place);
+                if (stone == null) continue;
+                var how = new RenderParams(stone) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true };
+                Graphics.RenderMesh(how, p.Mesh, 0, place);
             }
         }
 
@@ -164,27 +163,18 @@ namespace Unascended.Destruction
             ConvexMesher.Append(p.Shape, 0, vertices, normals, outside, interior);
             ConvexMesher.AppendColours(p.Shape, 0, colours);
             for (int v = 0; v < vertices.Length; v++) vertices[v] -= (float3)p.Middle;
-            p.HasOutside = outside.Length > 0;
             p.Mesh = new Mesh { name = "Splitting debris" };
             p.Mesh.SetVertices(vertices.AsArray());
             p.Mesh.SetNormals(normals.AsArray());
             p.Mesh.SetUVs(0, colours.AsArray());
-            p.Mesh.subMeshCount = p.HasOutside ? 2 : 1;
-            if (p.HasOutside) p.Mesh.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
-            p.Mesh.SetIndices(interior.AsArray(), MeshTopology.Triangles, p.HasOutside ? 1 : 0);
+            outside.AddRange(interior.AsArray());
+            p.Mesh.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
             p.Mesh.RecalculateBounds();
             vertices.Dispose();
             normals.Dispose();
             outside.Dispose();
             interior.Dispose();
             colours.Dispose();
-        }
-
-        private static void DrawPart(Mesh mesh, int part, Material material, Matrix4x4 place)
-        {
-            if (material == null) return;
-            var how = new RenderParams(material) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true };
-            Graphics.RenderMesh(how, mesh, part, place);
         }
 
         private static void Free(Piece p)

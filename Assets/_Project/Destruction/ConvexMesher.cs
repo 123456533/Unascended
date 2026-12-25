@@ -8,8 +8,8 @@ namespace Unascended.Destruction
     /// the same for whole slabs, which always have 8 corners; pieces can have any number.
     ///
     /// Every face gets its own vertices, all with that face's direction, so edges stay sharp.
-    /// Triangles go into two lists, outside surface and faces made by a cut, so each can be drawn
-    /// with its own material. Triangles are wound to be seen from outside, the same rule as SlabMesher.
+    /// Triangles go into two lists, outside surface and faces made by a cut. One material draws both,
+    /// see <see cref="AppendColours"/>. Triangles are wound to be seen from outside, the same rule as SlabMesher.
     /// Burst-friendly: structs and NativeLists only.
     /// </summary>
     public static class ConvexMesher

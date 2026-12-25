@@ -209,9 +209,7 @@ namespace Unascended.Destruction
         }
 
         private GivingWay giving;
-        private Material[] outsideAndInterior;
-        private Material[] interiorOnly;
-        private Material[] outsideOnly;
+        private Material stone;   // draws every chunk, old and new faces (StoneColours)
         private DestructibleMaterial material;
         private FractureData fracture;
         private DestructionBudgets budgets;
@@ -225,7 +223,7 @@ namespace Unascended.Destruction
         public LiveChunks Fallen { get; private set; }
 
         /// <summary>Without a material, fracture data or budgets the structure stands, but hits break nothing.</summary>
-        public void Init(Material outside, Material interior, DestructibleMaterial material, FractureData fracture,
+        public void Init(Material stone, DestructibleMaterial material, FractureData fracture,
             DestructionBudgets budgets)
         {
             Release();
@@ -237,9 +235,7 @@ namespace Unascended.Destruction
             removedIds = new NativeList<int>(256, Allocator.Persistent);
             evaporated = new ConvexPieces(Allocator.Persistent);
             dissolvedShapes = new ConvexPieces(Allocator.Persistent);
-            outsideAndInterior = new[] { outside, interior };
-            interiorOnly = new[] { interior };
-            outsideOnly = new[] { outside };
+            this.stone = stone;
             this.material = material;
             this.fracture = fracture;
             this.budgets = budgets;
@@ -675,7 +671,7 @@ namespace Unascended.Destruction
         {
             do ContinueBuilding(Time.frameCount);
             while (BreakNextLanding(Time.frameCount));
-            dissolving?.Tick(Time.deltaTime, outsideAndInterior[0], outsideAndInterior[1]);
+            dissolving?.Tick(Time.deltaTime, stone);
         }
 
         private void FixedUpdate()
@@ -1426,16 +1422,14 @@ namespace Unascended.Destruction
                 pieceMeshes.Add(exact);
             }
 
-            // Drawn mesh: slightly smaller, except leftovers. One part per material, skipping an empty one.
+            // Drawn mesh: slightly smaller, except leftovers. One part, because one material draws both colours (StoneColours).
             for (int v = 0; v < vertices.Length; v++) vertices[v] *= drawnScale;
-            bool hasOutside = outside.Length > 0;
             var drawn = new Mesh { name = pieceName };
             drawn.SetVertices(vertices.AsArray());
             drawn.SetNormals(normals.AsArray());
             drawn.SetUVs(0, colours.AsArray());
-            drawn.subMeshCount = hasOutside && !slab ? 2 : 1;
-            if (hasOutside) drawn.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
-            if (!slab) drawn.SetIndices(interior.AsArray(), MeshTopology.Triangles, hasOutside ? 1 : 0);
+            outside.AddRange(interior.AsArray());
+            drawn.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
             drawn.RecalculateBounds();
             pieceMeshes.Add(drawn);
 
@@ -1443,7 +1437,7 @@ namespace Unascended.Destruction
             go.transform.SetParent(carrier != null ? carrier.Rb.transform : transform, false);
             go.transform.localPosition = carrier != null ? (Vector3)centre - carrier.Centre : centre;
             go.AddComponent<MeshFilter>().sharedMesh = drawn;
-            go.AddComponent<MeshRenderer>().sharedMaterials = slab ? outsideOnly : hasOutside ? outsideAndInterior : interiorOnly;
+            go.AddComponent<MeshRenderer>().sharedMaterial = stone;
             var pieceCollider = go.AddComponent<MeshCollider>();
             pieceCollider.convex = true;
             pieceCollider.sharedMesh = slab ? drawn : exact;

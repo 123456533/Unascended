@@ -70,12 +70,12 @@ namespace Unascended.Destruction
         public int SplittingCount => splitter != null ? splitter.Count : 0;
 
         /// <summary>Moves on and draws the large pieces that are still splitting. Call once per frame if the look splits any.</summary>
-        public void Tick(float seconds, Material outside, Material interior)
+        public void Tick(float seconds, Material stone)
         {
             if (splitter == null || splitter.Count == 0) return;
             using var timing = BreakMarkers.Particles.Auto();
             splitter.Tick(seconds);
-            splitter.Draw(outside, interior);
+            splitter.Draw(stone);
         }
 
         /// <summary>Particles drawn now.</summary>
@@ -94,7 +94,7 @@ namespace Unascended.Destruction
                 Practise(2f * look.Split.WholeSize);
                 for (int round = 0; round < look.Split.Rounds; round++)
                 {
-                    splitter.Draw(null, null);   // builds the meshes. Without materials nothing shows up in the first picture
+                    splitter.Draw(null);   // builds the meshes. Without a material nothing shows up in the first picture
                     splitter.Tick(look.Split.RoundSeconds);
                 }
             }

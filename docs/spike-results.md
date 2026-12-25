@@ -473,3 +473,27 @@ What shadows and ambient occlusion (soft contact shadows) cost, by switching the
 - **One frame of 36.3 ms, over the limit of 33,** during the first 15 quick shots of one of the runs. The game code is the same as in L4. The longest break of those shots took 24.3 ms, and Unity's memory clean-up 3.1 ms of that frame. It is not caused by the draw-call plan, but there is no room there.
 - Pictures for comparing the look are in `Logs/measure/pictures-before-draw-plan/`, on the dev machine only.
 - Not measured: a built game (planned for Step 7), a 3840 x 2160 view, more than one tower.
+
+### One stone material (slice D2, 2026-12-25)
+
+Same script and settings, three runs, middle value. Before is D1. Ranges are the lowest and highest of the three runs.
+
+| Before → after | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 782 → 782 | 3,322 → 1,768 | 4,068 → 2,150 (2,100 to 2,289) |
+| expected | no change | about 1,700 | about 2,200 |
+| CPU preparing | 1.28 → 1.18 | 1.43 → 1.33 | 1.54 → 1.48 |
+| CPU sending | 0.86 → 0.72 | 2.61 → 1.96 | 3.72 → 2.64 |
+| CPU together | 2.14 → 1.90 | 4.04 → 3.29 | 5.26 → 4.12 (target 2.6 at the end of the plan) |
+| GPU | 1.06 → 0.43 | 1.35 → 0.69 | 1.52 → 0.77 (0.68 to 1.32) |
+| Average fps | 316 → 388 | 235 → 284 | 226 → 257 |
+| Standing chunks | 180 → 180 | 0 → 0 | 81 → 58 |
+| Fallen chunks, in bodies | 0 → 0 | 483 in 220 → the same | 407 in 300 → 460 in 300 |
+| Mesh memory (MB) | 0.73 → 0.79 | 2.71 → 2.90 | not compared |
+
+- **Draw calls came out as expected**, 47% fewer once things are broken. The untouched tower had one material per slab already.
+- **Not all of the time saved is from this slice.** The untouched tower is drawn exactly as before and was still faster this time (CPU 11%, GPU more than half), so the computer itself was faster. The GPU gain can't be trusted for that reason. It did not get worse.
+- **The slow frame of D1 repeats, at the same shot:** 33.3 ms in one of three runs (D1: 36.3 ms, of which 3.1 ms Unity's memory clean-up). The limit is 33. It is the biggest break of the quick shots, 101 pieces from 27 chunks, with 24.2 ms of break work in one frame (24.3 in D1). Drawing is a small part of it. The other runs stayed under 33 ms (longest 32.3).
+- **Look:** in the pictures of the untouched tower no colour differs by more than 2 of 255 steps from before. Broken stone was compared by eye only, because it lands differently every time.
+- Shadows are still about half of all draw calls, ambient occlusion about a quarter.
+- Not measured: a built game, a 3840 x 2160 view.
