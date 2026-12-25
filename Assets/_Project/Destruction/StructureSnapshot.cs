@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Unity.Collections;
 using Unity.Mathematics;
@@ -26,10 +27,14 @@ namespace Unascended.Destruction
 
         /// <summary>The corner numbers around each face, face after face.</summary>
         public int[] loops;
+
+        /// <summary>The earlier chunks this one holds on to, and over how many square metres it touches each.</summary>
+        public int[] holds;
+        public float[] areas;
     }
 
     /// <summary>
-    /// What a save stores of one structure (Step 6): the chunks that still stand, with their exact shapes. Loading puts them
+    /// What a save stores of one structure (Step 6): the chunks that still stand, with their exact shapes and which hold on to which. Loading puts them
     /// straight back into a chunk list; no hit is replayed and nothing is worked out again. Debris is never
     /// saved (owner decision 2026-12-24, docs/design/destruction.md, "Persistence").
     /// </summary>
@@ -47,6 +52,13 @@ namespace Unascended.Destruction
         /// <summary>The number the next new chunk gets, because numbers are never reused.</summary>
         public int nextChunk;
 
+        /// <summary>
+        /// The counters for hits (slice 6b): the save's seed and the number the next hit gets. With them the next hit breaks the
+        /// same as without saving and loading. The hits themselves are not saved (owner decision 2026-12-24).
+        /// </summary>
+        public uint saveSeed;
+        public int nextHit;
+
         public SavedChunk[] chunks;
 
         // The same without the chunks, which get a line each.
@@ -56,15 +68,25 @@ namespace Unascended.Destruction
             public int version;
             public string structure;
             public int nextChunk;
+            public uint saveSeed;
+            public int nextHit;
         }
 
         /// <summary>Copies everything that stands now. Also right while a break is still being built: the list is complete at the hit.</summary>
-        public static StructureSnapshot Take(LiveChunks live, string structureName)
+        /// <param name="holds">The attachments of these chunks. Null for a structure without a material, which never breaks.</param>
+        public static StructureSnapshot Take(LiveChunks live, Attachments holds, string structureName, uint saveSeed, int nextHit)
         {
             var snapshot = new StructureSnapshot
             {
-                version = CurrentVersion, structure = structureName, nextChunk = live.NextId, chunks = new SavedChunk[live.Count],
+                version = CurrentVersion, structure = structureName, nextChunk = live.NextId, saveSeed = saveSeed, nextHit = nextHit,
+                chunks = new SavedChunk[live.Count],
             };
+            var held = new List<Attachment>[live.Count];
+            if (holds != null)
+            {
+                holds.Update(live);   // those of chunks that just fell are still in there
+                foreach (Attachment a in holds.All) (held[live.IndexOf(a.B)] ??= new List<Attachment>()).Add(a);
+            }
             ConvexPieces shapes = live.Shapes;
             for (int i = 0; i < live.Count; i++)
             {
@@ -90,13 +112,22 @@ namespace Unascended.Destruction
                     saved.broken[f] = face.Interior ? 1 : 0;
                     for (int k = 0; k < face.LoopCount; k++) saved.loops[at++] = shapes.Loops[face.LoopStart + k];
                 }
+                int holdCount = held[i]?.Count ?? 0;
+                saved.holds = new int[holdCount];
+                saved.areas = new float[holdCount];
+                for (int h = 0; h < holdCount; h++)
+                {
+                    saved.holds[h] = held[i][h].A;
+                    saved.areas[h] = held[i][h].Area;
+                }
                 snapshot.chunks[i] = saved;
             }
             return snapshot;
         }
 
-        /// <summary>Puts the saved chunks into an empty chunk list.</summary>
-        public void CopyTo(LiveChunks live)
+        /// <summary>Puts the saved chunks into an empty chunk list, and what holds on to what into its attachments.</summary>
+        /// <param name="holds">Null for a structure without a material.</param>
+        public void CopyTo(LiveChunks live, Attachments holds)
         {
             if (live.Count > 0) throw new ArgumentException("Only an empty chunk list can be filled from a save.", nameof(live));
             var shape = new ConvexShape(Allocator.Temp);
@@ -122,12 +153,21 @@ namespace Unascended.Destruction
             }
             shape.Dispose();
             live.ContinueFrom(nextChunk);
+            if (holds == null) return;
+            using var attachments = new NativeList<Attachment>(1024, Allocator.Temp);
+            foreach (SavedChunk saved in chunks)
+                for (int h = 0; h < saved.holds.Length; h++)
+                    attachments.Add(new Attachment { A = saved.holds[h], B = saved.id, Area = saved.areas[h] });
+            holds.SetSaved(attachments.AsArray(), live);
         }
 
         /// <summary>The file's text: JSON with one line per chunk, so it can be read and compared by eye.</summary>
         public string ToJson()
         {
-            string header = JsonUtility.ToJson(new Header { version = version, structure = structure, nextChunk = nextChunk });
+            string header = JsonUtility.ToJson(new Header
+            {
+                version = version, structure = structure, nextChunk = nextChunk, saveSeed = saveSeed, nextHit = nextHit,
+            });
             var text = new StringBuilder(header, 0, header.Length - 1, 1024 * (chunks.Length + 1));   // without the closing }
             text.Append(",\"chunks\":[");
             for (int i = 0; i < chunks.Length; i++) text.Append(i == 0 ? "\n" : ",\n").Append(JsonUtility.ToJson(chunks[i]));
@@ -141,6 +181,9 @@ namespace Unascended.Destruction
             if (snapshot == null || snapshot.chunks == null) throw new FormatException("The save holds no chunks.");
             if (snapshot.version != CurrentVersion)
                 throw new FormatException($"The save has version {snapshot.version}, this game reads version {CurrentVersion}.");
+            // Without attachments the whole tower would fall at the first hit, so files from slice 6a are refused.
+            if (snapshot.saveSeed == 0)
+                throw new FormatException("The save has no save seed. It was made before slice 6b: press K to save again.");
             return snapshot;
         }
 

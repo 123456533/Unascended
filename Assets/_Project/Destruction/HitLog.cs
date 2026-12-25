@@ -5,18 +5,32 @@ using UnityEngine;
 namespace Unascended.Destruction
 {
     /// <summary>
-    /// The list of recorded hits, in memory only (Step 2 slice 4b; saving is Step 6). Numbers hits
+    /// The list of recorded hits, in memory only (Step 2 slice 4b). Numbers hits
     /// 0, 1, 2 and so on, gives each its seed, and works out its place relative to the structure hit.
     /// Floor hits are not recorded and do not use up a number (owner decision).
+    /// A save keeps only <see cref="SaveSeed"/> and <see cref="NextNumber"/> (Step 6 slice 6b), so after loading the hits
+    /// go on with the same seeds, but the hits from before are not in the list.
     /// </summary>
     public sealed class HitLog
     {
-        private readonly uint saveSeed;
+        private readonly int firstNumber;
         private readonly List<HitRecord> hits = new List<HitRecord>();
 
-        public HitLog(uint saveSeed) => this.saveSeed = saveSeed;
+        /// <param name="firstNumber">Number of the first hit in this list. Above 0 after loading a save.</param>
+        public HitLog(uint saveSeed, int firstNumber = 0)
+        {
+            if (firstNumber < 0) throw new ArgumentOutOfRangeException(nameof(firstNumber), firstNumber, "Must be 0 or more.");
+            SaveSeed = saveSeed;
+            this.firstNumber = firstNumber;
+        }
 
-        /// <summary>All recorded hits. A hit's number is its place in this list.</summary>
+        /// <summary>Mixed into the seed of every hit. See <see cref="HitSeed"/>.</summary>
+        public uint SaveSeed { get; }
+
+        /// <summary>The number the next hit will get. Numbers are never reused.</summary>
+        public int NextNumber => firstNumber + hits.Count;
+
+        /// <summary>The hits recorded in this list, oldest first.</summary>
         public IReadOnlyList<HitRecord> Hits => hits;
 
         /// <summary>
@@ -36,7 +50,7 @@ namespace Unascended.Destruction
                 throw new InvalidOperationException($"Slab {target.SlabId} does not say which structure it belongs to.");
 
             Vector3 direction = worldDirection.normalized;
-            int number = hits.Count;
+            int number = NextNumber;
             Vector3 localPoint, localDirection;
             if (pose is Pose moved)
             {
@@ -49,7 +63,7 @@ namespace Unascended.Destruction
                 localPoint = structure.InverseTransformPoint(worldPoint);
                 localDirection = structure.InverseTransformDirection(direction);
             }
-            record = new HitRecord(number, target.SlabId, power, tier, HitSeed.For(saveSeed, number),
+            record = new HitRecord(number, target.SlabId, power, tier, HitSeed.For(SaveSeed, number),
                 worldPoint, direction, localPoint, localDirection, evaporation);
             hits.Add(record);
             return true;

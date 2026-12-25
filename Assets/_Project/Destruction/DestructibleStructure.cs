@@ -290,11 +290,14 @@ namespace Unascended.Destruction
         /// </summary>
         public void AddSaved(StructureSnapshot snapshot)
         {
-            snapshot.CopyTo(Live);
+            snapshot.CopyTo(Live, holds);
             using var ids = new NativeList<int>(Live.Count, Allocator.Temp);
             for (int i = 0; i < Live.Count; i++) ids.Add(Live[i].Id);
             AddPieceObjects(ids);
         }
+
+        /// <summary>Which standing chunks hold on to which, or null without a material. Read only.</summary>
+        public Attachments Holds => holds;
 
         /// <summary>Works out which slabs hold on to which. Call once after adding them, so the first hit need not do it.</summary>
         public void FindAttachments() => holds?.Update(Live);

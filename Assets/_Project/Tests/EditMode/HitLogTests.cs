@@ -126,5 +126,22 @@ namespace Unascended.Tests
                 BaselineCaster.DescribeLastHit(log.Hits));
             Assert.AreEqual("Last hit: none yet\n", BaselineCaster.DescribeLastHit(new HitLog(1u).Hits));
         }
+
+        [Test]
+        public void AfterLoadingNumbersAndSeedsGoOn()
+        {
+            Assert.AreEqual(0, log.NextNumber);
+            var loaded = new HitLog(12345u, 7);
+            Assert.AreEqual(7, loaded.NextNumber);
+            Assert.AreEqual(12345u, loaded.SaveSeed);
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.IsTrue(loaded.TryRecord(slab, 0.5f, 3, Vector3.zero, Vector3.forward, out HitRecord record));
+                Assert.AreEqual(7 + i, record.Number);
+                Assert.AreEqual(HitSeed.For(12345u, 7 + i), record.Seed);
+            }
+            Assert.AreEqual(9, loaded.NextNumber);
+            Assert.AreEqual(2, loaded.Hits.Count);
+        }
     }
 }

@@ -93,6 +93,23 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
+        /// Takes over the attachments from a save (Step 6 slice 6b) as they are, instead of finding them again from the shapes.
+        /// Call when the chunk list holds all its saved chunks. From then on only new chunks are compared.
+        /// </summary>
+        public void SetSaved(NativeArray<Attachment> saved, LiveChunks live)
+        {
+            foreach (Attachment a in saved)
+            {
+                int first = live.IndexOf(a.A), second = live.IndexOf(a.B);
+                if (first < 0 || second <= first)
+                    throw new ArgumentException($"Chunks {a.A} and {a.B} cannot hold on to each other.", nameof(saved));
+            }
+            list.Clear();
+            list.AddRange(saved);
+            nextOrder = live.NextOrder;
+        }
+
+        /// <summary>
         /// Takes over the attachments of chunks that just fell (Step 4 slice 4b), so they need not be found again. Call after
         /// <see cref="LiveChunks.TakeFrom"/> and before <paramref name="structure"/> is updated.
         /// </summary>

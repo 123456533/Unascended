@@ -234,7 +234,7 @@ namespace Unascended.Magic
             var spawner = FindAnyObjectByType<TowerSpawner>();
             if (spawner == null || spawner.Structure == null) return;
             var watch = Stopwatch.StartNew();
-            StructureSnapshot snapshot = spawner.TakeSnapshot();
+            StructureSnapshot snapshot = spawner.TakeSnapshot(hits);
             long bytes = SaveFile.Write(SavePath, snapshot);
             ShowSave("Saved", snapshot.chunks.Length, bytes, watch.Elapsed.TotalMilliseconds);
         }

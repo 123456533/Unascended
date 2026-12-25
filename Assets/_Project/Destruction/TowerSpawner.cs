@@ -100,10 +100,13 @@ namespace Unascended.Destruction
         }
 
         /// <summary>What a save stores of the tower as it stands now (Step 6). Needs a spawned tower.</summary>
-        public StructureSnapshot TakeSnapshot() => StructureSnapshot.Take(Structure.Live, tower.name);
+        /// <param name="hits">Only its counters are saved, not the hits.</param>
+        public StructureSnapshot TakeSnapshot(HitLog hits) =>
+            StructureSnapshot.Take(Structure.Live, Structure.Holds, tower.name, hits.SaveSeed, hits.NextNumber);
 
         /// <summary>
-        /// Replaces the tower with the one from a save, directly from its chunks. All debris goes with the old tower, and none
+        /// Replaces the tower with the one from a save, directly from its chunks and attachments. The caller goes on with the
+        /// save's hit counters. All debris goes with the old tower, and none
         /// comes back (owner decision 2026-12-24).
         /// </summary>
         public void Load(StructureSnapshot snapshot)
@@ -111,7 +114,6 @@ namespace Unascended.Destruction
             Clear();
             MakeStructure();
             Structure.AddSaved(snapshot);
-            Structure.FindAttachments();
             foreach (SavedChunk chunk in snapshot.chunks) if (chunk.level == (int)ChunkLevel.Slab) SlabCount++;
             SpawnFloor();
             Physics.SyncTransforms();
