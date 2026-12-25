@@ -251,6 +251,24 @@ namespace Unascended.Tests
             StringAssert.Contains(expected, problems[0]);
         }
 
+        [TestCase(0f, "load strength is 0")]
+        [TestCase(float.NaN, "load strength is NaN")]
+        [TestCase(float.PositiveInfinity, "load strength must be a finite")]
+        public void BadLoadStrengthIsCaught(float value, string expected)
+        {
+            var problems = ValidateEdited<DestructibleMaterial>("loadStrength", p => p.floatValue = value);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains(expected, problems[0]);
+        }
+
+        [Test]
+        public void ATowerTooHighForItsMaterialIsCaught()
+        {
+            var problems = ValidateEdited<TowerData>("height", p => p.floatValue = 51f, withStone: true);
+            Assert.AreEqual(1, problems.Count, string.Join("\n", problems));
+            StringAssert.Contains("falls under its own weight", problems[0]);
+        }
+
         [TestCase("landingPauseSeconds", -1f, "landing pause is -1")]
         [TestCase("landingPauseSeconds", float.PositiveInfinity, "landing pause must be a finite")]
         [TestCase("splitLeastVolume", 0f, "split least volume is 0")]

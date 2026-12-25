@@ -577,6 +577,23 @@ namespace Unascended.Destruction
             return SeamJoiner.Volume(shape);
         }
 
+        /// <summary>Over how many square metres a chunk stands on the floor. 0 when it does not.</summary>
+        public double FloorArea(int index)
+        {
+            ConvexPiece info = shapes.Pieces[index];
+            double sum = 0.0;
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = shapes.Faces[info.FaceStart + f];
+                if (!LiesOnFloor(shapes, info, face)) continue;
+                double3 area = double3.zero, first = SeamTurner.Corner(shapes, info, face, 0);
+                for (int k = 1; k + 1 < face.LoopCount; k++)
+                    area += math.cross(SeamTurner.Corner(shapes, info, face, k) - first, SeamTurner.Corner(shapes, info, face, k + 1) - first) * 0.5;
+                sum += math.length(area);
+            }
+            return sum;
+        }
+
         /// <summary>True when a chunk was broken into pieces. False when it is whole, also if it fell.</summary>
         public bool WasBroken(int id) => childrenOf.ContainsKey(id);
 
@@ -719,14 +736,15 @@ namespace Unascended.Destruction
         private static bool StandsOnFloor(in ConvexPieces p, int index)
         {
             ConvexPiece info = p.Pieces[index];
-            for (int f = 0; f < info.FaceCount; f++)
-            {
-                ConvexFace face = p.Faces[info.FaceStart + f];
-                if (face.Interior || face.Normal.y > -0.999f) continue;
-                float height = p.Corners[info.CornerStart + p.Loops[face.LoopStart]].y;
-                if (math.abs(height - FloorHeight) <= FloorTolerance) return true;
-            }
+            for (int f = 0; f < info.FaceCount; f++) if (LiesOnFloor(p, info, p.Faces[info.FaceStart + f])) return true;
             return false;
+        }
+
+        private static bool LiesOnFloor(in ConvexPieces p, ConvexPiece info, ConvexFace face)
+        {
+            if (face.Interior || face.Normal.y > -0.999f) return false;
+            float height = p.Corners[info.CornerStart + p.Loops[face.LoopStart]].y;
+            return math.abs(height - FloorHeight) <= FloorTolerance;
         }
     }
 }

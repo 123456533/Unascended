@@ -17,3 +17,4 @@ MonoBehaviour:
   leastHoldingArea: 0.05
   density: 2500
   strength: 50000
+  loadStrength: 1230000

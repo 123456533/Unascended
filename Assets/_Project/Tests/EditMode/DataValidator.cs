@@ -105,6 +105,8 @@ namespace Unascended.Tests
                     if (float.IsInfinity(material.Density)) problems.Add($"{label}: density must be a finite number.");
                     CheckAbove(material.Strength, 0f, "strength", label, problems);
                     if (float.IsInfinity(material.Strength)) problems.Add($"{label}: strength must be a finite number.");
+                    CheckAbove(material.LoadStrength, 0f, "load strength", label, problems);
+                    if (float.IsInfinity(material.LoadStrength)) problems.Add($"{label}: load strength must be a finite number.");
                     // Indestructible materials ignore their hardness tier (docs/decisions.md).
                     if (material.Indestructible) break;
                     if (tiers == null)
@@ -185,6 +187,9 @@ namespace Unascended.Tests
                     // A missing link also shows up here as null; CheckLinks gives the more specific message.
                     if (tower.Material == null)
                         problems.Add($"{label}: tower has no material.");
+                    else if (tower.Height > 0f && tower.Material.LoadStrength > 0f && !(LoadCheck.ShareNeeded(tower.Height,
+                                 tower.Material.Density, 9.81, tower.Material.LoadStrength) < 1.0))
+                        problems.Add($"{label}: the material's load strength is too low, an untouched tower this high falls under its own weight.");
                     CheckAbove(tower.Height, 0f, "tower height", label, problems);
                     CheckAbove(tower.OuterWidth, 0f, "tower outer width", label, problems);
                     if (tower.Sides < 3)
