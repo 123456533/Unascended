@@ -825,7 +825,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the other save tests passed unchanged.
   - At closing, only the setup: `BrokenTowerSaveTests`, `FallingTests`, `GiveWayTests` and `TipOverTests` fill in `Stone` instead of the two old materials. No check in them changed.
 
-- Slice D3 built in two commits (2026-12-25), waiting for the owner's Play check. A fallen body of several chunks is drawn as one mesh. Numbers: `docs/spike-results.md`. Code choices (not game rules):
+- Slice D3 built in two commits (2026-12-25), checked by the owner in Play mode and closed. A fallen body of several chunks is drawn as one mesh. Numbers: `docs/spike-results.md`. Code choices (not game rules):
   - `DrawnMeshMerger` puts the drawn meshes together (Unity's `CombineMeshes`). `DestructibleStructure.Merging.cs` decides when. The merged drawing is an object of its own under the body, without a collider. The chunks keep their object, collider and own mesh, and only stop drawing themselves meanwhile.
   - When: 0.5 s after the body last broke or was hit (`Merge After Seconds`, fracture file, tune), one body per frame, and never in a frame with breaking work or while a break waits.
   - Back to single chunks in the same frame: any hit on that body, even one too weak to break it, a landing that breaks it, and its removal. Other bodies stay merged.
@@ -841,7 +841,7 @@ Newest at the bottom. Add the date, the decision and the reason.
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 and D2 are done, D3 is built and waits for the owner's Play check.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 to D3 are done.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -882,7 +882,17 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, draw-call slice D2 closed)
+## Work stopped here (2026-12-25, draw-call slice D3 closed)
+
+D3 (one drawn mesh per fallen body) is built, committed, checked by the owner in Play mode and closed: EditMode 822 of 822, PlayMode 26 of 26. Next, when the owner says so and in a fresh session: D4 (merged drawn meshes for the standing tower, in sections about 2 m high). Nothing of D4 is built. Plan and rules: the draw-call entries above "Planned after the baseline test".
+- Now: 782 draw calls untouched, 953 after `B`, 1,591 after 50 quick shots. Targets at the end of the plan: 100, 1,100 and 1,500.
+- CPU for drawing (preparing plus sending) after 50 shots: 3.17 ms, target 2.6.
+- For D4: `DrawnMeshMerger` can be used as it is. `DrawnChecks.AssertEachChunkDrawnOnce` checks that every chunk is drawn exactly once, but it expects merged drawings only on fallen bodies, so it needs to learn about the standing tower.
+- The biggest break of the 50 quick shots took 29 to 31 ms this time (limit 33). D3 did not make it faster, so it can go over again (Revisit list).
+- Small cleanup before Step 7: rewrite `TipOverTests.RealHitsOnOneSideTipItThatWay` (Revisit list). It passed in the full runs of D3.
+- Measurements and pictures: `Logs/measure/draw-after-d3.txt` and `pictures-after-d3/` (this machine only).
+
+### Before that (draw-call slice D2 closed)
 
 D2 (one stone material) is built, committed, checked by the owner in Play mode and closed: EditMode 810 of 810, PlayMode 25 of 25. The leftovers of the two old materials are removed. Next, when the owner says so and in a fresh session: D3 (one drawn mesh per fallen body), in two commits: the merging code with tests, then its use for falling groups. Nothing of D3 is built. Plan and rules: the draw-call entries above "Planned after the baseline test".
 - Now: 782 draw calls untouched, 1,768 after `B`, 2,150 after 50 quick shots. Expected after D3: about 900 after `B` and 1,650 after 50 shots.
