@@ -13,11 +13,13 @@
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Quick   (only the 7 single shots, with the time per part)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Rapid   (only 50 shots in quick succession)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Collapse   (only base cuts: landing, evaporation, a burst of shots)
+    powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Checks   (load and balance check: untouched tower, single shots, B, a cut from one side, K and L, with a table at the end)
+    powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Checks -Part b   (one part only: shots, b, side or keys; under half a minute)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save   (only saving and loading: size and times after tier 4 hits all around, and after a base cut)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save -Full   (the same with four patterns of up to 500 hits, everything twice; takes several minutes)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save -Pattern tier1   (one pattern once: tier4, tier4top, mixed or tier1; tier1 makes the biggest saves)
 #>
-param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [switch]$Save, [switch]$Full, [string]$Pattern = "", [int]$TimeoutSeconds = 0)
+param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [switch]$Checks, [switch]$Save, [switch]$Full, [string]$Pattern = "", [ValidateSet("", "shots", "b", "side", "keys")][string]$Part = "", [int]$TimeoutSeconds = 0)
 
 if ($TimeoutSeconds -le 0) { if ($Save -and $Full) { $TimeoutSeconds = 1620 } else { $TimeoutSeconds = 420 } }
 
@@ -41,6 +43,8 @@ $editorArgs = @("-projectPath", "`"$projectPath`"",
 if ($Quick) { $editorArgs += "-measureQuick" }
 if ($Rapid) { $editorArgs += "-measureRapid" }
 if ($Collapse) { $editorArgs += "-measureCollapse" }
+if ($Checks) { $editorArgs += "-measureChecks" }
+if ($Checks -and $Part) { $editorArgs += @("-measurePart", $Part) }
 if ($Save) { $editorArgs += "-measureSave" }
 if ($Save -and $Full) { $editorArgs += "-measureFull" }
 if ($Save -and $Pattern) { $editorArgs += @("-measurePattern", $Pattern) }

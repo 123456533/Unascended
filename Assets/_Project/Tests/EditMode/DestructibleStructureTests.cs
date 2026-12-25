@@ -144,6 +144,16 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void WarmUpAlsoPractisesTheLoadAndTheBalanceCheck()
+        {
+            spawner.PractiseChecks(out int tipped, out int gaveWay);
+            Assert.AreEqual(1, tipped, "The upper part lost its balance");
+            Assert.AreEqual(2, gaveWay, "Both pillars were overloaded");
+            Assert.Greater(tower.Fallen.Count, 100, "The parts came down");
+            Assert.IsFalse(tower.IsBuilding);
+        }
+
+        [Test]
         public void PractisingToDissolveALargeChunkSplitsItAndLeavesNothing()
         {
             var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));

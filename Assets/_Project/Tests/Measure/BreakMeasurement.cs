@@ -48,6 +48,8 @@ namespace Unascended.Tests
         private const int FrameCapacity = 30000;
         private static double TimeLimitSeconds => FullSave ? 1500.0 : 300.0;
 
+        private const string LoadName = "Break.17 Load", PillarsName = "Break.18 Pillars", BalanceName = "Break.19 Balance";
+
         // Name of each counter or marker, and what to divide by for a readable unit.
         private static readonly (string name, double divide)[] Wanted =
         {
@@ -58,6 +60,7 @@ namespace Unascended.Tests
             ("Break.5 CutAgain", 1e6), ("Break.6 Join", 1e6), ("Break.7 List", 1e6), ("Break.8 Objects", 1e6),
             ("Break.9 Fall", 1e6), ("Break.10 LetGo", 1e6), ("Break.11 Evaporate", 1e6), ("Break.12 Wide cracks", 1e6),
             ("Break.13 Shove", 1e6), ("Break.14 Tend", 1e6), ("Break.15 Particles", 1e6), ("Break.16 MakeRoom", 1e6),
+            (LoadName, 1e6), (PillarsName, 1e6), (BalanceName, 1e6),
             ("FixedUpdate.PhysicsFixedUpdate", 1e6), ("Physics.Simulate", 1e6), ("Update.ScriptRunBehaviourUpdate", 1e6),
         };
 
@@ -142,6 +145,11 @@ namespace Unascended.Tests
             if (OnlySave)
             {
                 yield return SaveSessions();
+                yield break;
+            }
+            if (OnlyChecks)
+            {
+                yield return CheckSessions();
                 yield break;
             }
             if (!OnlyCollapse && !OnlyRapid) yield return Session("single1", Singles);

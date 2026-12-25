@@ -141,6 +141,8 @@ namespace Unascended.Destruction
         public void WarmUp()
         {
             if (Structure == null || fracture == null || budgets == null || tower.Material == null) return;
+            PractiseChecks(out _, out _);
+            Spawn();
             Practise();
             Spawn();
         }
@@ -188,6 +190,49 @@ namespace Unascended.Destruction
             // And large cracks, through everything that stands.
             using (var cracked = new NativeList<int>(Allocator.Temp))
                 Structure.Live.SplitWide(0, fracture.MostSplitParts, fracture.GrazeDepth, budgets.SmallestToBreak, 4u, cracked);
+        }
+
+        /// <summary>
+        /// Practice for load-bearing failure (slice L4), on a whole tower. Takes slabs away as if they had never been there, so that
+        /// the upper part loses its balance, and then the lower part gets too heavy for what is left under it. Everything that
+        /// follows in the frame of a real collapse is practised with it. Leaves the tower broken.
+        /// </summary>
+        /// <param name="tipped">Number of parts that lost their balance.</param>
+        /// <param name="gaveWay">Number of overloaded pillars.</param>
+        public void PractiseChecks(out int tipped, out int gaveWay)
+        {
+            TowerShape shape = TowerShape.FromData(tower);
+            // Just under half of the sides stay, all next to each other. The hit is at the top.
+            int cut = shape.Layers * 2 / 3;
+            tipped = HitWithout(shape, cut, side => side >= (shape.Sides - 1) / 2, shape.Layers - 1).TippedCount;
+            // Two pillars on opposite sides stay.
+            gaveWay = HitWithout(shape, 0, side => side % (shape.Sides / 2) != 0, cut / 2).GaveWayCount;
+        }
+
+        /// <summary>Takes some sides of a layer away, then hits the first slab of another layer as weakly as still breaks it.</summary>
+        private BreakResult HitWithout(in TowerShape shape, int layer, System.Predicate<int> isGone, int hitLayer)
+        {
+            int FirstSlab(in TowerShape s, int of)
+            {
+                int first = 0;
+                for (int l = 0; l < of; l++) first += s.Sides * s.SlabsPerSide(l);
+                return first;
+            }
+            int perSide = shape.SlabsPerSide(layer), start = FirstSlab(shape, layer);
+            using var gone = new NativeList<int>(Allocator.Temp);
+            for (int i = 0; i < shape.Sides * perSide; i++)
+            {
+                if (!isGone(i / perSide) || Structure.Live.IndexOf(start + i) < 0) continue;
+                gone.Add(start + i);
+                Structure.ObjectFor(start + i).SetActive(false);
+            }
+            Structure.Live.Remove(gone.AsArray());
+            int target = FirstSlab(shape, hitLayer);
+            GameObject slab = Structure.ObjectFor(target);
+            if (slab == null) return default;
+            Structure.TryBreak(target, slab.transform.localPosition, tower.Material.HardnessTier, 6u, out BreakResult result);
+            Structure.FinishBuilding();
+            return result;
         }
 
         /// <summary>Destroys the spawned objects and their meshes.</summary>
