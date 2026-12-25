@@ -694,6 +694,27 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Reason for defining them once per material: the same properties should drive penetration energy, landing damage and load-bearing failure.
   - Exist already in `DestructibleMaterial`: hardness tier, indestructible flag, density, landing strength (`strength`, energy per m³) and `leastHoldingArea`. Open: how landing strength relates to toughness.
 
+- Slice 6e built and closed (2026-12-24, the owner did the Play check and reported that it looks fine): saving and loading measured. Numbers: `docs/spike-results.md`, "Step 6".
+  - `tools/measure-breaks.ps1 -Save` (code in `Tests/Measure/SaveMeasurement.cs`): fixed hits that are the same in every run, with the real keys, into its own files. `-Full` does four patterns twice, `-Pattern` one pattern once.
+  - 500 tier 4 hits are not possible on this tower: its top falls at hit 21, and nothing is left to hit after 27. So patterns that last longer were added. Tier 1 lasts longest, 387 hits.
+  - The size follows the chunks that are left, not the hits. But it grows while a tower stands: up to 1,085 KB with 785 chunks.
+  - New limits for this test (owner): at most 1.5 KB per standing chunk and 1.5 MB for this tower, unzipped. Reason: worst measured 1.39 KB and 1.06 MB. The old 100 KB was a guess for an event log; even an untouched tower is 126.7 KB.
+  - Saving made frames of up to 55 ms, so the owner added slice 6f.
+
+- Slice 6f built (2026-12-24): saving in the background. Reason: making the text and waiting for the disk took nearly all of the time. Code choices (not game rules):
+  - `BackgroundSave` (`Destruction/`) runs `SaveFile.Write` on another thread, with a copy of the chunks (`StructureSnapshot`) and of the hit list. It writes one save at a time.
+  - `K` while a save is being written copies the tower at once and writes that next. A still newer `K` replaces the one that waits, so not every `K` ends in a file of its own. `L` waits for the last of them.
+  - Closing the game or stopping Play waits until a save that has begun is written. A `K` that still waits for a break to be finished is lost then, as before.
+  - The readout shows the time in the frame, then the time in the background.
+  - Tests: the file, its backup and its hit file are the same to the last byte as from a direct save, although the tower breaks on and is thrown away meanwhile. In the scene: three `K` and an `L` while the tower breaks, and closing the scene during a save. The tests hold the background thread still, so they do not depend on luck.
+  - Measured: longest frame 15.7 ms in 124 saves. Loading still makes one long frame (up to 120 ms with 715 chunks), accepted for now.
+  - Tests: EditMode 695 to 696, PlayMode 22 to 24.
+
+- Saves for cities (owner, 2026-12-24), nothing of it is built:
+  - Untouched buildings do not need saving, they come from the baked data. So saves hold damaged structures only.
+  - A compact format and incremental saves (only what changed since the last save) matter for cities: 1,000 towers at 1 MB each would be about 1 GB.
+  - Zipping and saving only changed structures wait for cities. Measured already: zipped, the big saves are about a third of the size.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes. It is the simple version of the stress fracturing planned on 2026-12-24 (entry above).
@@ -705,8 +726,18 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
+- Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
+- Loading makes one long frame (2026-12-24): 60 ms with 405 chunks, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-24, Step 6 slice 6d closed)
+## Work stopped here (2026-12-24, Step 6 slices 6e and 6f built)
+
+Slices 6e (measuring) and 6f (saving in the background) are built and committed: EditMode 696 of 696, PlayMode 24 of 24. 6e is closed. The owner has not looked at 6f in Play mode yet; with that check Step 6 is closed. Then, in a fresh session: load-bearing failure (thin pillars), the simple version of the stress fracturing. It needs a plan and the owner's answers first. Nothing of it is built. After that the draw call plan, then Step 7.
+- Watch: a save is not on the disk right after `SaveTower`. Tests call `FinishSaving` or wait for `IsSaving`.
+- Watch: a change to what is in the save needs a new version (see 6d). Load-bearing failure can probably work from the areas that are saved already.
+- For scripts with a pretend mouse: Unity sometimes resets it to the screen corner. `BreakMeasurement.WatchInput` shows how to put it back.
+- Seen earlier, not fixed: the readout box cuts off the end of long lines. Only looks.
+
+### Before that (Step 6 slice 6d closed)
 
 Slice 6d (file safety and versions) is built and committed in two parts: EditMode 695 of 695, PlayMode 22 of 22. It is closed. The owner asked Claude to do the Play check, so the owner has not looked at it. Next, in a fresh session: slice 6e only (measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6). Nothing of it is built.
 - For scripts with a pretend mouse: Unity sometimes resets it to the screen corner, so shots miss. `BreakMeasurement.WatchInput` shows how to put it back.
