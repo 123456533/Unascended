@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using NUnit.Framework;
 using Unascended.Destruction;
 using Unascended.Magic;
@@ -120,6 +121,61 @@ namespace Unascended.Tests
             TestContext.WriteLine($"Save: {json.Length / 1024f:0.0} KB, {spawner.Structure.Live.Count} chunks, " +
                                   $"{spawner.Structure.Holds.All.Length} attachments");
             return json;
+        }
+
+        /// <summary>
+        /// Slice 6f: a save written on another thread is the same to the last byte as one written at once, and so are its backup
+        /// and its hit file, although the tower goes on breaking and is thrown away in the middle of it.
+        /// </summary>
+        [Test]
+        public void ABackgroundSaveIsTheSameFileAsADirectOne()
+        {
+            string folder = Path.Combine(Application.temporaryCachePath, "BackgroundSaveTests");
+            string direct = Path.Combine(folder, "direct.json"), background = Path.Combine(folder, "background.json");
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            using var go = new ManualResetEventSlim();
+            var saver = new BackgroundSave();
+            try
+            {
+                SaveFile.Write(direct, original.TakeSnapshot(log));
+                SaveFile.Write(background, original.TakeSnapshot(log));
+                byte[] older = File.ReadAllBytes(direct);
+                BreakTheOriginal();
+                SaveFile.Write(direct, original.TakeSnapshot(log));
+                HitFile.Write(direct, log);
+
+                saver.BeforeWriting = () => go.Wait(30000);
+                saver.Start(background, original.TakeSnapshot(log), log.Hits.ToArray());
+                for (int n = 100, hits = 0; hits < 10; n++)
+                {
+                    Assert.Less(n, 200);
+                    if (!Aim(original, n, out RaycastHit hit, out Vector3 way, out int tier)) continue;
+                    Apply(original, log, hit.collider.GetComponent<ImpactTarget>().SlabId, tier, hit.point, way, out _);
+                    hits++;
+                }
+                Assert.AreNotEqual(File.ReadAllText(direct), original.TakeSnapshot(log).ToJson(), "The tower changed meanwhile");
+                original.Clear();
+                Assert.IsFalse(saver.TryTakeResult(out _));
+                CollectionAssert.AreEqual(older, File.ReadAllBytes(background), "Not written yet");
+                Assert.Throws<System.InvalidOperationException>(() => saver.Start(background, null, null), "One at a time");
+
+                go.Set();
+                saver.Wait();
+                Assert.IsTrue(saver.TryTakeResult(out BackgroundSaveResult result));
+                Assert.IsFalse(saver.IsRunning);
+                Assert.IsNull(result.Error);
+                Assert.IsNull(result.HitFileError);
+                Assert.AreEqual(new FileInfo(direct).Length, result.Bytes);
+                CollectionAssert.AreEqual(File.ReadAllBytes(direct), File.ReadAllBytes(background));
+                CollectionAssert.AreEqual(File.ReadAllBytes(SaveFile.BackupPathFor(direct)), File.ReadAllBytes(SaveFile.BackupPathFor(background)));
+                CollectionAssert.AreEqual(File.ReadAllBytes(HitFile.PathFor(direct)), File.ReadAllBytes(HitFile.PathFor(background)));
+            }
+            finally
+            {
+                go.Set();
+                saver.Wait();
+                Directory.Delete(folder, true);
+            }
         }
 
         private static void AssertSameStanding(TowerSpawner expected, TowerSpawner actual)

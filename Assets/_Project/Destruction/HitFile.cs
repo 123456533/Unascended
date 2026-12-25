@@ -45,14 +45,17 @@ namespace Unascended.Destruction
         public static string PathFor(string savePath) => Path.ChangeExtension(savePath, ".hits.json");
 
         /// <summary>Writes the hits in the list beside a save that was just written.</summary>
-        public static void Write(string savePath, HitLog log)
+        public static void Write(string savePath, HitLog log) => Write(savePath, log.Hits);
+
+        /// <summary>The same for a copy of the list, oldest first. Also works on another thread (slice 6f).</summary>
+        public static void Write(string savePath, IReadOnlyList<HitRecord> hits)
         {
             string header = JsonUtility.ToJson(new Header { version = CurrentVersion, save = Fingerprint(savePath) });
-            var text = new StringBuilder(header, 0, header.Length - 1, 512 * (log.Hits.Count + 1));   // without the closing }
+            var text = new StringBuilder(header, 0, header.Length - 1, 512 * (hits.Count + 1));   // without the closing }
             text.Append(",\"hits\":[");
-            for (int i = 0; i < log.Hits.Count; i++)
+            for (int i = 0; i < hits.Count; i++)
             {
-                HitRecord h = log.Hits[i];
+                HitRecord h = hits[i];
                 text.Append(i == 0 ? "\n" : ",\n").Append(JsonUtility.ToJson(new SavedHit
                 {
                     number = h.Number, chunk = h.SlabId, tier = h.Tier, power = h.Power, seed = h.Seed,

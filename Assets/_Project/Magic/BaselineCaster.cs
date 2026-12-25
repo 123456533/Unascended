@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Unascended.Destruction;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -94,6 +95,10 @@ namespace Unascended.Magic
         private BaseCut baseCut;
         private string saveLine = "Save: none this time";
         private bool saveWaiting, loadWaiting;   // until the break is built, and until that save is written
+        private StructureSnapshot nextSave;       // copied while the save before was still being written, or null
+        private HitRecord[] nextSaveHits;
+        private string nextSavePath;
+        private double copyMilliseconds, nextCopyMilliseconds;   // what the save being written and the next one cost their frame
 
         /// <summary>Seconds between looks at the debris: the numbers change too fast to read, and new text costs memory.</summary>
         private const float DebrisLookSeconds = 0.25f;
@@ -115,6 +120,12 @@ namespace Unascended.Magic
 
         /// <summary>Debug setting from the save data file: keep the hit records in a file beside the save. Tests change it.</summary>
         public bool UseHitFile { get; set; }
+
+        /// <summary>Writes the saves on another thread (Step 6 slice 6f). Public for tests.</summary>
+        public BackgroundSave Saver { get; } = new BackgroundSave();
+
+        /// <summary>From K until the save is written, also while it waits for a break.</summary>
+        public bool IsSaving => saveWaiting || nextSave != null || Saver.IsRunning;
 
         /// <summary>The most recent hits. A new list after loading, which goes on with the save's seed and hit number.</summary>
         public HitLog Hits => hits;
@@ -171,6 +182,9 @@ namespace Unascended.Magic
 
         private void OnDestroy()
         {
+            // A save that has begun is finished before the game closes.
+            loadWaiting = false;
+            FinishSaving();
             icicles?.Dispose();
             markers?.Dispose();
             dissolving?.Dispose();
@@ -178,6 +192,8 @@ namespace Unascended.Magic
 
         private void Update()
         {
+            if (Saver.TryTakeResult(out BackgroundSaveResult written)) SaveIsWritten(written);
+
             // Before this frame's hits, or quick shots could keep a waiting save waiting.
             if (saveWaiting) SaveTower();
 
@@ -242,8 +258,9 @@ namespace Unascended.Magic
         }
 
         /// <summary>
-        /// Writes what stands of the tower and the hit counters to the save file. The save before becomes the backup. While a
-        /// break is still being built it waits, usually a few frames, and saves the tower as it is then.
+        /// Saves what stands of the tower and the hit counters. Only copying the chunks happens now; the text and the disk are done
+        /// on another thread (slice 6f), so the tower can go on breaking. The save before becomes the backup. While a break is
+        /// still being built it waits, usually a few frames, and saves the tower as it is then.
         /// </summary>
         public void SaveTower()
         {
@@ -259,44 +276,65 @@ namespace Unascended.Magic
             }
             saveWaiting = false;
             var watch = Stopwatch.StartNew();
-            StructureSnapshot snapshot = spawner.TakeSnapshot(hits);
-            long bytes;
-            try
-            {
-                bytes = SaveFile.Write(SavePath, snapshot);
-            }
-            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
-            {
-                loadWaiting = false;   // or an older tower than the one just saved would appear
-                ShowSaveProblem("Not saved! The file cannot be written.", $"{e.Message}\n{SavePath}");
-                return;
-            }
-            ShowSave("Saved", snapshot.chunks.Length, bytes, watch.Elapsed.TotalMilliseconds);
-            if (UseHitFile) WriteHitFile();
-            if (loadWaiting) LoadTower();
+            // While another save is being written, this one is next. If there was a next one already, this newer one replaces it.
+            nextSave = spawner.TakeSnapshot(hits);
+            nextSaveHits = UseHitFile ? hits.Hits.ToArray() : null;
+            nextSavePath = SavePath;
+            nextCopyMilliseconds = watch.Elapsed.TotalMilliseconds;
+            StartNextSave();
+            saveLine = "Saving...";
+            RefreshReadout();
         }
 
-        /// <summary>After the save, which it must match. If it fails, the save is still good.</summary>
-        private void WriteHitFile()
+        private void StartNextSave()
         {
-            try
+            if (nextSave == null || Saver.IsRunning) return;
+            Saver.Start(nextSavePath, nextSave, nextSaveHits);
+            copyMilliseconds = nextCopyMilliseconds;
+            nextSave = null;
+            nextSaveHits = null;
+        }
+
+        /// <summary>Says how a save went, starts the next one, and loads if L was waiting for the last one.</summary>
+        private void SaveIsWritten(in BackgroundSaveResult result)
+        {
+            if (result.Error != null)
             {
-                HitFile.Write(SavePath, hits);
+                if (!(result.Error is IOException || result.Error is System.UnauthorizedAccessException)) Debug.LogException(result.Error, this);
+                // Without a newer save to come, an older tower than the one just saved would appear.
+                if (nextSave == null && !saveWaiting) loadWaiting = false;
+                ShowSaveProblem("Not saved! The file cannot be written.", $"{result.Error.Message}\n{result.Path}");
             }
-            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            else
             {
-                Debug.LogWarning($"The tower is saved, but its hit records are not: {e.Message}", this);
+                ShowSave(DescribeSave("Saved", result.Chunks, result.Bytes, copyMilliseconds) +
+                         string.Format(CultureInfo.InvariantCulture, "   (background {0:0.0} ms)", result.Milliseconds), result.Path);
+                if (result.HitFileError != null)
+                    Debug.LogWarning($"The tower is saved, but its hit records are not: {result.HitFileError.Message}", this);
+            }
+            StartNextSave();
+            if (loadWaiting && !IsSaving) LoadTower();
+        }
+
+        /// <summary>Holds the game until every save that has begun is written: when it closes, and in tests. A save that still
+        /// waits for a break goes on waiting.</summary>
+        public void FinishSaving()
+        {
+            while (Saver.IsRunning)
+            {
+                Saver.Wait();
+                if (Saver.TryTakeResult(out BackgroundSaveResult written)) SaveIsWritten(written);
             }
         }
 
         /// <summary>
         /// Replaces the tower with the saved one. All debris disappears. Without a good save it only says so and everything stays as
-        /// it is; a backup is mentioned but not loaded (owner decision 2026-12-24). While a save is waiting, it waits for that
+        /// it is; a backup is mentioned but not loaded (owner decision 2026-12-24). While a save is not written yet, it waits for that
         /// one. Without its hit file the tower is the same, and one warning says that the hit list is empty.
         /// </summary>
         public void LoadTower()
         {
-            loadWaiting = saveWaiting;
+            loadWaiting = IsSaving;
             if (loadWaiting) return;
             var spawner = FindAnyObjectByType<TowerSpawner>();
             if (spawner == null) return;
@@ -330,7 +368,7 @@ namespace Unascended.Magic
             lastBreak = default;
             structure = null;
             untilDebrisLook = 0f;
-            ShowSave("Loaded", spawner.Structure.Live.Count, new FileInfo(SavePath).Length, milliseconds);
+            ShowSave(DescribeSave("Loaded", spawner.Structure.Live.Count, new FileInfo(SavePath).Length, milliseconds), SavePath);
         }
 
         /// <summary>On screen and in the Console. A warning, not an error: the game goes on and the tower stays.</summary>
@@ -341,10 +379,10 @@ namespace Unascended.Magic
             RefreshReadout();
         }
 
-        private void ShowSave(string what, int chunks, long bytes, double milliseconds)
+        private void ShowSave(string line, string path)
         {
-            saveLine = DescribeSave(what, chunks, bytes, milliseconds);
-            Debug.Log($"{saveLine}\n{SavePath}", this);
+            saveLine = line;
+            Debug.Log($"{saveLine}\n{path}", this);
             RefreshReadout();
         }
 

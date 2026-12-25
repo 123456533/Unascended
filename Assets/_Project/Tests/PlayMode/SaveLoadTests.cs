@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using NUnit.Framework;
 using Unascended.Destruction;
 using Unascended.Magic;
@@ -81,7 +82,7 @@ namespace Unascended.Tests
         {
             var before = Objects();
             float3[] corners = spawner.Structure.Live.Shapes.Corners.AsArray().ToArray();
-            caster.SaveTower();
+            Save();
             Assert.IsTrue(File.Exists(path));
             yield return StartScene();
             caster.LoadTower();
@@ -102,7 +103,7 @@ namespace Unascended.Tests
             Shoot();
             var before = Objects();
             Assert.Greater(spawner.Structure.CountDebris().Bodies, 5);
-            caster.SaveTower();
+            Save();
             Shoot();
             caster.LoadTower();
             yield return null;
@@ -132,9 +133,9 @@ namespace Unascended.Tests
         [UnityTest, Timeout(60000)]
         public IEnumerator ABadSaveChangesNothing()
         {
-            caster.SaveTower();
+            Save();
             Hit(RayFrom(new Vector3(10f, 9f, 0.25f)), 4);
-            caster.SaveTower();
+            Save();
             string good = File.ReadAllText(path), backup = SaveFile.BackupPathFor(path), older = File.ReadAllText(backup);
             StructureSnapshot other = spawner.TakeSnapshot(caster.Hits);
             other.structure = "OtherTower";
@@ -206,7 +207,7 @@ namespace Unascended.Tests
         [UnityTest, Timeout(60000)]
         public IEnumerator WhenTheSaveCannotBeWrittenItSaysSo()
         {
-            caster.SaveTower();
+            Save();
             string before = File.ReadAllText(path);
             Hit(RayFrom(new Vector3(10f, 9f, 0.25f)), 4, finish: false);
             DestructibleStructure tower = spawner.Structure;
@@ -220,7 +221,11 @@ namespace Unascended.Tests
                     Assert.Less(frames, 300);
                     yield return null;
                 }
-                yield return null;
+                for (int frames = 0; caster.IsSaving; frames++)
+                {
+                    Assert.Less(frames, 3000);
+                    yield return null;
+                }
                 yield return null;
             }
             Assert.AreEqual(before, File.ReadAllText(path));
@@ -240,7 +245,7 @@ namespace Unascended.Tests
                 Hit(RayFrom(Quaternion.Euler(0f, 80f * n, 0f) * new Vector3(10f, 0f, 0.25f) + (6f + 2f * n) * Vector3.up), 1 + (n + 2) % 4);
                 yield return null;
             }
-            caster.SaveTower();
+            Save();
             HitRecord[] records = caster.Hits.Hits.ToArray();
             string saved = File.ReadAllText(path), hitFile = HitFile.PathFor(path), good = File.ReadAllText(hitFile);
             RaycastHit next = RayFrom(new Vector3(10f, 12.7f, 0.25f));
@@ -250,7 +255,7 @@ namespace Unascended.Tests
             // The same scene and save seed, one hit further on.
             string otherPath = path + ".other.json", other;
             caster.SavePath = otherPath;
-            caster.SaveTower();
+            Save();
             other = File.ReadAllText(HitFile.PathFor(otherPath));
             File.Delete(otherPath);
             File.Delete(HitFile.PathFor(otherPath));
@@ -295,7 +300,7 @@ namespace Unascended.Tests
                 Application.logMessageReceived -= Listen;
             }
 
-            caster.SaveTower();
+            Save();
             Assert.IsFalse(File.Exists(hitFile), "Switched off, so not written either");
         }
 
@@ -320,9 +325,9 @@ namespace Unascended.Tests
             Assert.IsFalse(File.Exists(path), "Not while the break is being built");
             Assert.AreSame(before, spawner.Structure);
             int frames = 0;
-            for (; !File.Exists(path); frames++)
+            for (; caster.IsSaving; frames++)
             {
-                Assert.Less(frames, 300);
+                Assert.Less(frames, 3000);
                 yield return null;
             }
             Debug.Log($"Saved after {frames} frames");
@@ -341,7 +346,7 @@ namespace Unascended.Tests
                 Hit(RayFrom(Quaternion.Euler(0f, 100f * n, 0f) * new Vector3(10f, 0f, 0.25f) + (7f + 1.5f * n) * Vector3.up), tiers[n]);
                 yield return null;
             }
-            caster.SaveTower();
+            Save();
             string saved = File.ReadAllText(path), savedHits = File.ReadAllText(HitFile.PathFor(path));
             var before = Objects();
             RaycastHit next = RayFrom(new Vector3(10f, 12.7f, 0.25f));
@@ -356,7 +361,7 @@ namespace Unascended.Tests
             AssertSameObjects(before);
             Assert.AreEqual(8, caster.Hits.NextNumber);
             Assert.AreEqual(8, caster.Hits.Hits.Count, "From the hit file");
-            caster.SaveTower();
+            Save();
             Assert.AreEqual(saved, File.ReadAllText(path), "Saved again");
             Assert.AreEqual(savedHits, File.ReadAllText(HitFile.PathFor(path)), "The hit records again");
 
@@ -396,9 +401,10 @@ namespace Unascended.Tests
             corners = Corners();
             caster.SaveTower();
             int frames = 0;
-            for (; !File.Exists(path); frames++)
+            for (; caster.IsSaving; frames++)
             {
-                Assert.Less(frames, 600);
+                if (spawner.Structure.IsBuilding) corners = Corners();   // it is saved as it is when the break is built
+                Assert.Less(frames, 6000);
                 yield return null;
             }
             Debug.Log($"Largest group {largest} of {standing} chunks. Saved in the collapse after {frames} frames, {spawner.Structure.Live.Count} stand");
@@ -407,6 +413,78 @@ namespace Unascended.Tests
             CollectionAssert.AreEqual(corners, Corners());
             Assert.AreEqual(0, Object.FindObjectsByType<Rigidbody>().Length);
             Assert.AreEqual(spawner.Structure.Live.Count, spawner.TowerRoot.childCount);
+        }
+
+        /// <summary>
+        /// Slice 6f: the background thread is held still while the tower breaks, K is pressed twice more and L once. Every save holds
+        /// exactly the tower of its own K, as if it had been written at once, and L gets the last one.
+        /// </summary>
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TheTowerCanChangeWhileItIsBeingSaved()
+        {
+            string At(float height)
+            {
+                Hit(RayFrom(new Vector3(10f, height, 0.25f)), 4);
+                return spawner.TakeSnapshot(caster.Hits).ToJson();
+            }
+            using var go = new ManualResetEventSlim();
+            caster.Saver.BeforeWriting = () => go.Wait(30000);
+            try
+            {
+                string first = At(9f);
+                caster.SaveTower();
+                yield return null;
+                string second = At(14f);
+                caster.SaveTower();   // never written: a newer one replaces it before its turn
+                yield return null;
+                string third = At(5f);
+                caster.SaveTower();
+                caster.LoadTower();
+                string later = At(12f);
+                DestructibleStructure tower = spawner.Structure;
+                for (int i = 0; i < 20; i++) yield return null;
+                Assert.IsTrue(caster.IsSaving);
+                Assert.IsFalse(File.Exists(path), "Nothing is written yet, and the game goes on");
+                Assert.AreSame(tower, spawner.Structure, "L waits");
+                Assert.AreEqual(4, new[] { first, second, third, later }.Distinct().Count());
+
+                go.Set();
+                for (int frames = 0; caster.IsSaving; frames++)
+                {
+                    Assert.Less(frames, 6000);
+                    yield return null;
+                }
+                yield return null;
+                Assert.AreEqual(third, File.ReadAllText(path));
+                Assert.AreEqual(first, File.ReadAllText(SaveFile.BackupPathFor(path)));
+                Assert.AreNotSame(tower, spawner.Structure, "Then it loaded");
+                Assert.AreEqual(third, spawner.TakeSnapshot(caster.Hits).ToJson());
+                Assert.AreEqual(3, caster.Hits.Hits.Count, "The hit file holds the hits up to K, not the one after it");
+            }
+            finally
+            {
+                go.Set();
+            }
+        }
+
+        /// <summary>Slice 6f: stopping the game right after K does not lose the save.</summary>
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ClosingTheSceneFinishesTheSave()
+        {
+            Shoot();
+            string expected = spawner.TakeSnapshot(caster.Hits).ToJson();
+            caster.Saver.BeforeWriting = () => Thread.Sleep(200);
+            caster.SaveTower();
+            Object.DestroyImmediate(caster.gameObject);
+            Assert.AreEqual(expected, File.ReadAllText(path));
+            yield return null;
+        }
+
+        /// <summary>Key K, and wait until the file is written.</summary>
+        private void Save()
+        {
+            caster.SaveTower();
+            caster.FinishSaving();
         }
 
         private float3[] Corners() => spawner.Structure.Live.Shapes.Corners.AsArray().ToArray();
