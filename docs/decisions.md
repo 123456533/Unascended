@@ -720,6 +720,9 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Load-bearing failure (thin pillars) plan approved (owner, 2026-12-25). Slices: L1 the top falls (thin version), L2 the pillar breaks well, L3 balance, L4 measure and close. One per session, each with a Play check by the owner.
   - Method: *maximum flow*. All weight must find a way to the floor through the connections, none carrying more than contact area x `loadStrength`. Rejected: passing weight down chunk by chunk, because the chunks beside a hole get too much and a gap of about a quarter of the base could fell the tower (calculated).
   - Looked at once per hit that breaks something, in the hit itself, before any physics.
+  - L2: an overloaded pillar breaks with the normal crack code at the overloaded contact, at most 6 spots per hit (data value). Tests: pieces fill the pillar exactly, never more spots than the limit, the top still falls when a pillar is too small to break, the cap holds. Owner checks: it shatters, does not look boxy, and the top does not hang on its rubble.
+  - L3: at heights 0.5 m apart, each connected part above that height is looked at. If its center of mass is not over the outline around its remaining contacts, those let go and physics tips it. Tests: 5 of 12 sides left on one side tips, 8 of 12 stands, an untouched tower and a small ledge stay, same hits same result, and in Play mode the top moves toward the missing side. Readout "gave way: balance".
+  - L4: both checks join the warm-up, `measure-breaks.ps1` reports their time, results in `docs/spike-results.md`. Limit: no frame over 33 ms.
   - Owner's answers:
     1. Two material values, each defined once: `strength` (energy, for landing and later penetration) and `loadStrength` (weight per area). One number cannot serve both: 50,000 against 1,230,000.
     2. With the balance check (L3) a tower cut from one side falls when just over half of its base is gone. The 60% holds for damage spread around the base.
@@ -762,8 +765,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-25, load-bearing slice L1 built)
 
-L1 (thin pillars give way, the top falls) is built and committed in two parts: EditMode 722 of 722, PlayMode 24 of 24. It waits for the owner's Play check. Then, in a fresh session and only when the owner says so: L2 (the pillar breaks along proper cracks at the overloaded spot, at most 6 spots per hit). Nothing of L2 is built. Plan: entry above the Revisit list.
+L1 (thin pillars give way, the top falls) is built and committed in two parts: EditMode 722 of 722, PlayMode 24 of 24. The owner checked it in Play mode (2026-12-25) and it is closed. Next, in a fresh session: L2 (the pillar breaks along proper cracks at the overloaded spot, at most 6 spots per hit). Nothing of L2 is built. Plan: entry above the Revisit list.
 - Not measured: frame times with the load check. That is L4.
+- Running tests faster: two Unity runs at once work when the second uses a temporary copy of the project (without `.git` and `Logs`) and each run gets its own list of test classes. The same class in both runs clashes, because the save tests share temporary files. All EditMode tests then take about a minute.
 - For L2: `BaseCut.Report` counts chunks to see whether the top fell. With 14 or more pieces per pillar it sometimes takes a third shot.
 - The way a pillar breaks into the warm-up belongs to L4, so the first collapse after starting Unity may have a longer frame.
 
