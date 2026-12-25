@@ -261,7 +261,9 @@ namespace Unascended.Tests
                 yield return null;
             }
             LandingRecord[] ofTop = tower.Landings.Where(l => l.Mass > 0.3f * whole).ToArray();
-            Debug.Log($"Top {whole / 1000f:0} t, now {top.mass / 1000f:0} t at height {top.worldCenterOfMass.y:0.0} m. Landings: {tower.Landings.Count}, of the top {ofTop.Length}: " +
+            // What is left of the body that was the top may have been removed by now, by the cap or over the edge.
+            string left = top != null ? $"{top.mass / 1000f:0} t at height {top.worldCenterOfMass.y:0.0} m" : "gone";
+            Debug.Log($"Top {whole / 1000f:0} t, now {left}. Landings: {tower.Landings.Count}, of the top {ofTop.Length}: " +
                       $"split: {string.Join(", ", tower.Landings.Where(l => l.Parts > 1).Select(l => $"{l.Mass / 1000f:0} t at {l.Speed:0.0} m/s in {l.Parts}"))}. " +
                       $"Heaviest now: {string.Join(", ", tower.Bodies.OrderByDescending(b => b.mass).Take(8).Select(b => (b.mass / 1000f).ToString("0")))} t. Most break work in a frame {work:0} ms" +
                       $". Per depth: {string.Join(" ", Enumerable.Range(1, 4).Select(d => tower.Landings.Count(l => l.Depth == d)))}. " +

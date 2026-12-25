@@ -80,6 +80,19 @@ namespace Unascended.Tests
             Assert.AreEqual("1 2 / 1", Find(50.0));
         }
 
+        /// <summary>Or the top comes to rest on what is left of its pillars, which carry nothing any more and so look sound.</summary>
+        [Test]
+        public void TheStumpsUnderBrokenNecksGiveWayToo()
+        {
+            AddBox(new float3(0f, 0f, 0f), new float3(2f, 2f, 1f), anchored: true);   // 4 N, 2 m2 thick
+            AddBox(new float3(3f, 0f, 4f), new float3(5f, 2f, 5f), anchored: true);
+            AddBox(new float3(0f, 2f, 0f), new float3(1f, 3f, 1f));                    // necks, 1 m2
+            AddBox(new float3(4f, 2f, 4f), new float3(5f, 3f, 5f));
+            AddBox(new float3(0f, 3f, 0f), new float3(5f, 7f, 5f));                    // 100 N
+            Assert.AreEqual("", Find(56.0));
+            Assert.AreEqual("2 3 4 / 0 1 2 3", Find(30.0), "One stump alone carries 60 N, not 102");
+        }
+
         [Test]
         public void ASliverCannotHoldABigBlockButASmallOne()
         {

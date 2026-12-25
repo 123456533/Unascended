@@ -89,6 +89,11 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float blockedWithin = 1f;
 
+        [Header("Load-bearing failure")]
+        [Tooltip("Pieces an overloaded pillar breaks into when it gives way. How much it carries is the material's load strength.")]
+        [Min(1)]
+        [SerializeField] private int pillarPieces = 8;
+
         [Header("Landing")]
         [Tooltip("Seconds after a break in which landing cannot break the parts again, so they do not shatter in an endless chain.")]
         [Min(0f)]
@@ -163,6 +168,7 @@ namespace Unascended.Destruction
         public int MostTugs => mostTugs;
         public float GripAfterDistance => gripAfterDistance;
         public float GripAfterSeconds => gripAfterSeconds;
+        public int PillarPieces => pillarPieces;
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
         public float LandingLeastVolume => landingLeastVolume;

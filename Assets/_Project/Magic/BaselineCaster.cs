@@ -106,6 +106,7 @@ namespace Unascended.Magic
         private DestructibleStructure structure;
         private DebrisCount debris;
         private int mostBodies;
+        private double baseShareNeeded;
         private float untilDebrisLook;
 
         private string readout = "";
@@ -402,9 +403,11 @@ namespace Unascended.Magic
             if (structure == null) structure = FindAnyObjectByType<DestructibleStructure>();
             DebrisCount now = structure != null ? structure.CountDebris() : default;
             int most = structure != null ? structure.MostBodies : 0;
-            if (most == mostBodies && now.Bodies == debris.Bodies && now.Moving == debris.Moving && now.Chunks == debris.Chunks) return false;
+            double share = structure != null ? structure.BaseShareNeeded : 0.0;
+            if (share == baseShareNeeded && most == mostBodies && now.Bodies == debris.Bodies && now.Moving == debris.Moving && now.Chunks == debris.Chunks) return false;
             debris = now;
             mostBodies = most;
+            baseShareNeeded = share;
             return true;
         }
 
@@ -439,7 +442,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 370f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 394f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -476,6 +479,7 @@ namespace Unascended.Magic
                       DescribeCast(shownCastPercent) + "\n" +
                       DescribeLastHit(hits.Hits) + "\n" +
                       DescribeLastBreak(lastBreak) + "\n" +
+                      DescribeLoad(baseShareNeeded, lastBreak.GaveWayCount) + "\n" +
                       DescribeDebris(debris, mostBodies) +
                       "\n" + saveLine +
                       "\nScroll: power   [ ]: mastery   R: refill   B: cut base\nK: save   L: load";
@@ -550,6 +554,16 @@ namespace Unascended.Magic
                     "Last break: {0} pieces from {1} chunk{2}   ({3} in tower)\n   {4:0.0} ms over {5} frame{6}, longest {7:0.0} ms   {8} fell",
                     b.PieceCount, b.BrokenCount, b.BrokenCount == 1 ? "" : "s", b.ChunksNow,
                     b.Milliseconds, b.Frames, b.Frames == 1 ? "" : "s", b.LongestFrame, b.FallenCount);
+        }
+
+        /// <summary>
+        /// The readout's load line: "Load: falls below 40% of the base", and "   gave way: overload (4)" when the last break
+        /// overloaded 4 chunks. The share follows the material's load strength, also when it is changed during Play.
+        /// </summary>
+        public static string DescribeLoad(double shareNeeded, int gaveWay)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "Load: falls below {0:0}% of the base", 100.0 * shareNeeded) +
+                   (gaveWay > 0 ? string.Format(CultureInfo.InvariantCulture, "   gave way: overload ({0})", gaveWay) : "");
         }
 
         /// <summary>The readout's debris line, e.g. "Debris 128 / 300 bodies   (40 moving, 210 chunks)".</summary>

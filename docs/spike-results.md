@@ -2,6 +2,8 @@
 
 Measured results for `docs/design/baseline-test.md`, one step at a time. Write only what was measured or checked. Mark anything not measured as "not measured".
 
+Since 2026-12-25 thin pillars give way under weight (load-bearing slice L1). All numbers for collapses and for many hits below are from before that and are measured again in slice L4. `B` now needs 2 shots instead of about 5.
+
 Dev machine: RTX 3070 Ti (8 GB VRAM), i9-12900H, 16 GB RAM. Unity 6000.7.1f1, URP 17.7.0.
 
 ## Step 1: build the chunk hierarchy and render the tower (baseline, 2026-12-21)

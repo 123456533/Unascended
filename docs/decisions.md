@@ -715,9 +715,40 @@ Newest at the bottom. Add the date, the decision and the reason.
   - A compact format and incremental saves (only what changed since the last save) matter for cities: 1,000 towers at 1 MB each would be about 1 GB.
   - Zipping and saving only changed structures wait for cities. Measured already: zipped, the big saves are about a third of the size.
 
+- Step 6 closed (2026-12-25): the owner checked slice 6f in Play mode. Save and reload is done.
+
+- Load-bearing failure (thin pillars) plan approved (owner, 2026-12-25). Slices: L1 the top falls (thin version), L2 the pillar breaks well, L3 balance, L4 measure and close. One per session, each with a Play check by the owner.
+  - Method: *maximum flow*. All weight must find a way to the floor through the connections, none carrying more than contact area x `loadStrength`. Rejected: passing weight down chunk by chunk, because the chunks beside a hole get too much and a gap of about a quarter of the base could fell the tower (calculated).
+  - Looked at once per hit that breaks something, in the hit itself, before any physics.
+  - Owner's answers:
+    1. Two material values, each defined once: `strength` (energy, for landing and later penetration) and `loadStrength` (weight per area). One number cannot serve both: 50,000 against 1,230,000.
+    2. With the balance check (L3) a tower cut from one side falls when just over half of its base is gone. The 60% holds for damage spread around the base.
+    3. The balance check skips parts under 8 m³, as a data value.
+    4. An overloaded tower in an older save stands until its next hit. Loading checks nothing.
+  - Owner's notes: `loadStrength` and the failure share must be easy to tune in Play without code changes. Every changed test or measurement is listed with its reason. If the checks push a frame over 33 ms in L4, first try checking only near the damage, and bring that result with the options.
+
+- Slice L1 built (2026-12-25): thin pillars give way and the top falls. Code choices (not game rules):
+  - `LoadCheck` (`Destruction/`): the sums, without scene objects. Whole newtons, so the same chunks always give the same answer. Tested against trying every possible part of 60 random small walls. The contact with the floor is worked out from the chunk's shape (`LiveChunks.FloorArea`).
+  - `DestructibleStructure.GiveWay`: pillars break into 8 even loose pieces (`pillarPieces`, fracture file), the part above falls by the existing rules, and the rest is checked again until it holds. Seeds come from the hit's seed, so later hits keep their numbers and seeds.
+  - Which chunk is the pillar: the one that held the part up, when it could not carry that whole part alone, and the one above when it is smaller (or when the other is sound). The first rule was "the smaller of the two". With it the top stayed propped up on a stump in 1 of 10 base cuts. More pieces per pillar did not help (tried up to 40). With the new rule 0 of 20 jammed, with 4, 8, 12 or 16 pieces, and the top had sunk 1 m after 2.5 s on average.
+  - Tuning: change `Load Strength` in `Data/Materials/Stone.asset` during Play. It counts from the next hit, and the readout shows the share at once ("Load: falls below 40% of the base"). The share is not a second setting, it follows: height x density x gravity / `loadStrength`. For 30% set 1,635,000, for 50% 981,000. Changes to data files during Play stay after stopping.
+  - The save format did not change (version 1). Nothing half-failed is ever in a save.
+  - `B` now needs 2 shots, before 5: the second one flies through the first hole and hits the far wall, and together they take about 64% of the base. Hardly anything of the base stands afterwards.
+  - The validator refuses a tower so high that it would fall under its own weight.
+- Tests and measurements changed by slice L1:
+  - Edited: `LandingTests.TheTopSplitsWhereItLandsAndThenComesToRest`, only its log line. It read the body of the top at the end, which can be gone by then because the top breaks up further. No check was changed.
+  - Not edited, but they now see an earlier collapse: every test that cuts the base (`FallingTests`, `BrokenTowerSaveTests`, `SameTowerTests`, `SaveLoadTests`, `LandingTests`). `SameTowerTests` compares only 1 standing chunk at the end instead of several. It still compares all standing chunks after each of the 21 hits, 260 of them before the cut.
+  - `AttachmentsTests.OnePillarLeftKeepsTheTopUp` stays true as it is: it tests only what is connected, not weight.
+  - Numbers in `docs/spike-results.md` for collapses and for many hits (Steps 4 to 6) are from before L1. They are measured again in L4.
+  - New: 26 EditMode tests (`LoadCheckTests`, `GiveWayTests`, validator).
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
-- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes. It is the simple version of the stress fracturing planned on 2026-12-24 (entry above).
+- Crack and dust warning before failure (owner, 2026-12-25): an overloaded pillar gives way at once. Wanted later: it cracks and sheds dust first. It puts an "about to fail" state into saves, so it needs a new save version. When: not set.
+- Buildings over about 50 m (L1, calculated): `loadStrength` is far below real stone, so an untouched straight stone wall that high falls at its first hit. Taller buildings need another value or rule. When: with cities.
+- Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same (L1). The full stress version replaces this.
+- Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
+- The time for the load check grows with the number of chunks (L1): 0.4 ms for the whole tower in tests, not measured with many chunks or in Play. Bigger buildings may need to check only near the damage. When: L4, then with cities.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
 - Debris is not saved (owner, 2026-12-24): fallen sections, even a large fallen top, are gone after loading. If it feels wrong, save large fallen sections later. When: not set.
@@ -729,7 +760,14 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): 60 ms with 405 chunks, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-24, Step 6 slices 6e and 6f built)
+## Work stopped here (2026-12-25, load-bearing slice L1 built)
+
+L1 (thin pillars give way, the top falls) is built and committed in two parts: EditMode 722 of 722, PlayMode 24 of 24. It waits for the owner's Play check. Then, in a fresh session and only when the owner says so: L2 (the pillar breaks along proper cracks at the overloaded spot, at most 6 spots per hit). Nothing of L2 is built. Plan: entry above the Revisit list.
+- Not measured: frame times with the load check. That is L4.
+- For L2: `BaseCut.Report` counts chunks to see whether the top fell. With 14 or more pieces per pillar it sometimes takes a third shot.
+- The way a pillar breaks into the warm-up belongs to L4, so the first collapse after starting Unity may have a longer frame.
+
+### Before that (Step 6 slices 6e and 6f built)
 
 Slices 6e (measuring) and 6f (saving in the background) are built and committed: EditMode 696 of 696, PlayMode 24 of 24. 6e is closed. The owner has not looked at 6f in Play mode yet; with that check Step 6 is closed. Then, in a fresh session: load-bearing failure (thin pillars), the simple version of the stress fracturing. It needs a plan and the owner's answers first. Nothing of it is built. After that the draw call plan, then Step 7.
 - Watch: a save is not on the disk right after `SaveTower`. Tests call `FinishSaving` or wait for `IsSaving`.

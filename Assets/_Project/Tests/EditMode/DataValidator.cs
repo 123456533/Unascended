@@ -159,6 +159,7 @@ namespace Unascended.Tests
                     if (fracture.MostTugs < 0) problems.Add($"{label}: most tugs is {fracture.MostTugs}, it must be 0 or more.");
                     CheckAtLeast(fracture.BlockedWithin, "blocked within", label, problems);
                     if (float.IsInfinity(fracture.BlockedWithin)) problems.Add($"{label}: blocked within must be a finite number.");
+                    if (fracture.PillarPieces < 1) problems.Add($"{label}: pillar pieces is {fracture.PillarPieces}, it must be at least 1.");
                     CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
                     if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
                     CheckAtLeast(fracture.LandingLeastVolume, "landing least volume", label, problems);

@@ -24,7 +24,7 @@ namespace Unascended.Destruction
         // first pipe to look at. Newtons.
         private NativeList<long> left, floorLeft;
         private NativeList<int> steps, firstPipe, tryNext;
-        private NativeList<double> volumes;
+        private NativeList<double> volumes, partWeight;
 
         // Pipes come in pairs, one each way, so the other one of pipe p is p ^ 1. "Next" is the next pipe of the same chunk.
         private NativeList<int> pipeTo, pipeNext;
@@ -41,6 +41,7 @@ namespace Unascended.Destruction
             firstPipe = new NativeList<int>(256, Allocator.Persistent);
             tryNext = new NativeList<int>(256, Allocator.Persistent);
             volumes = new NativeList<double>(256, Allocator.Persistent);
+            partWeight = new NativeList<double>(256, Allocator.Persistent);
             pipeTo = new NativeList<int>(2048, Allocator.Persistent);
             pipeNext = new NativeList<int>(2048, Allocator.Persistent);
             pipeLeft = new NativeList<long>(2048, Allocator.Persistent);
@@ -59,6 +60,7 @@ namespace Unascended.Destruction
             firstPipe.Dispose();
             tryNext.Dispose();
             volumes.Dispose();
+            partWeight.Dispose();
             pipeTo.Dispose();
             pipeNext.Dispose();
             pipeLeft.Dispose();
@@ -81,8 +83,11 @@ namespace Unascended.Destruction
         /// </summary>
         /// <param name="gravity">In metres per second squared.</param>
         /// <param name="tooHeavy">Gets the chunks that cannot be held, in the order of the list.</param>
-        /// <param name="pillars">Gets the chunks that give way, in the order of the list: the smaller one at each overloaded connection,
-        /// on either side of it.</param>
+        /// <param name="pillars">
+        /// Gets the chunks that give way, in the order of the list. At each overloaded connection: the chunk that held the part
+        /// up, when it is too thin to carry that whole part by itself (or the top would come to rest on its stump); and the chunk above
+        /// when it is the smaller of the two, or when the other one is sound. Standing on the floor, only the chunk itself.
+        /// </param>
         public bool Find(LiveChunks live, Attachments holds, double density, double loadStrength, double gravity,
             NativeList<int> tooHeavy, NativeList<int> pillars)
         {
@@ -111,13 +116,17 @@ namespace Unascended.Destruction
                     queue.Add(pipeTo[p]);
                 }
 
+            WeighParts(density, gravity);
             isPillar.Clear();
             isPillar.Resize(count, NativeArrayOptions.ClearMemory);
             for (int p = 0; p < pipeTo.Length; p += 2)
             {
-                int a = pipeTo[p + 1], b = pipeTo[p];
-                if (marked[a] == marked[b]) continue;
-                isPillar[volumes[b] < volumes[a] || volumes[b] == volumes[a] && b < a ? b : a] = true;
+                int above = pipeTo[p + 1], under = pipeTo[p];
+                if (marked[above] == marked[under]) continue;
+                if (marked[under]) (above, under) = (under, above);
+                bool thin = Thickness(live, under) * loadStrength < partWeight[above];
+                if (thin) isPillar[under] = true;
+                if (!thin || volumes[above] < volumes[under]) isPillar[above] = true;
             }
             for (int i = 0; i < count; i++)
             {
@@ -125,6 +134,46 @@ namespace Unascended.Destruction
                 if (isPillar[i] || marked[i] && live[i].Anchored) pillars.Add(live[i].Id);
             }
             return true;
+        }
+
+        /// <summary>Fills partWeight: for each chunk that is too heavy, the weight of everything it still hangs together with.</summary>
+        private void WeighParts(double density, double gravity)
+        {
+            partWeight.Clear();
+            partWeight.Resize(marked.Length, NativeArrayOptions.ClearMemory);
+            for (int first = 0; first < marked.Length; first++)
+            {
+                if (!marked[first] || partWeight[first] > 0.0) continue;
+                queue.Clear();
+                queue.Add(first);
+                partWeight[first] = 1.0;   // seen
+                double sum = 0.0;
+                for (int q = 0; q < queue.Length; q++)
+                {
+                    sum += volumes[queue[q]];
+                    for (int p = firstPipe[queue[q]]; p >= 0; p = pipeNext[p])
+                    {
+                        if (!marked[pipeTo[p]] || partWeight[pipeTo[p]] > 0.0) continue;
+                        partWeight[pipeTo[p]] = 1.0;
+                        queue.Add(pipeTo[p]);
+                    }
+                }
+                for (int q = 0; q < queue.Length; q++) partWeight[queue[q]] = math.max(1.0, sum * density * gravity);
+            }
+        }
+
+        /// <summary>How much stone there is across a chunk to carry weight, in square metres: its average level cross-section.</summary>
+        private double Thickness(LiveChunks live, int index)
+        {
+            ConvexPiece info = live.Shapes.Pieces[index];
+            double low = double.MaxValue, high = double.MinValue;
+            for (int c = 0; c < info.CornerCount; c++)
+            {
+                double y = live.Shapes.Corners[info.CornerStart + c].y;
+                low = math.min(low, y);
+                high = math.max(high, y);
+            }
+            return volumes[index] / (high - low);
         }
 
         private void Fill(LiveChunks live, Attachments holds, double density, double loadStrength, double gravity)

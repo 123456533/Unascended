@@ -37,6 +37,7 @@ MonoBehaviour:
   tugSpeed: 3
   mostTugs: 8
   blockedWithin: 1
+  pillarPieces: 8
   landingPauseSeconds: 0.25
   landingLeastVolume: 1
   splitLeastVolume: 8

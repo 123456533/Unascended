@@ -30,5 +30,8 @@ namespace Unascended.Destruction
 
         // Step 5 slice 5b. Part of LetGo.
         public static readonly ProfilerMarker MakeRoom = new ProfilerMarker(Prefix + "16 MakeRoom");
+
+        // Load-bearing failure, slice L1. Only working out what is too heavy; what falls then is part of Fall.
+        public static readonly ProfilerMarker Load = new ProfilerMarker(Prefix + "17 Load");
     }
 }

@@ -31,15 +31,18 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Budgets: a cap on live physics chunks, a minimum chunk size (set per progression stage), debris that settles into the world or dissolves, and heavy work spread across frames or run in Burst jobs.
 - Draw-call risk: draw calls grow with damage (867 for the untouched tower, 13,262 after 50 tier 4 shots), because every chunk is drawn on its own. The approved plan in `docs/decisions.md` (one material, merged meshes for chunks that don't move, cheaper shadows) is done after the debris limit (Step 5) and before Step 7.
 
-## Material-based stress fracturing (planned, not built)
+## Material-based stress fracturing (simple version begun)
 Owner requirement (2026-12-24). Structures should break under stress, not only where they are hit, and how they do depends on the material. It comes in two versions:
 
-1. Simple, load-bearing: right after Step 6. Each connection between chunks has a strength that comes from its contact area and its material. It is compared with the weight above it. A connection that carries too much gives way. This uses the same attachment graph as the collapse.
+1. Simple, load-bearing (being built, slices L1 to L4 in `docs/decisions.md`). Each connection between chunks, and between a chunk and the floor, carries at most its contact area x the material's `loadStrength`. All weight must find a way to the floor. What cannot be carried falls, and the overloaded pillars break into pieces.
+   - Built (L1): with damage spread around the base, the top falls when about 60% of the base is gone (owner, tune). Pillars break at once, without a warning.
+   - Planned: pillars that break along proper cracks (L2). A balance check (L3): a part of at least 8 m³ (tune) whose center of mass is not over its remaining support tips over, so a tower cut from one side falls when just over half of its base is gone.
+   - It is checked at each hit, never when loading.
 2. Full: later, after the baseline test. Stress concentrates and spreads through a structure, and cracks form along the lines of stress.
 
 Mechanical properties are defined once per material, in its data file. The same ones should drive penetration energy, landing damage and load-bearing failure.
 
-- Exist already: hardness tier, indestructible flag, density, landing strength (`strength`: the energy per cubic metre a body takes unharmed when it lands), and the least area over which two chunks hold on to each other (`leastHoldingArea`).
+- Exist already: hardness tier, indestructible flag, density, `loadStrength` (weight per square metre of contact), landing strength (`strength`: the energy per cubic metre a body takes unharmed when it lands), and the least area over which two chunks hold on to each other (`leastHoldingArea`).
 - Candidates to add: strength under compression (being squeezed), strength under tension (being pulled), toughness (energy needed to break it), and brittle or ductile behaviour (snaps suddenly, or bends first).
 - Open: the exact list, and how the existing landing strength relates to toughness, since both are about energy.
 
@@ -67,7 +70,8 @@ Reasons for not replaying an event log:
 
 ## Temporary simplifications
 Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
-- A thin pillar never snaps under the weight above it.
+- An overloaded pillar gives way at once, without cracks or dust as a warning.
+- Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same.
 - Falling debris does not damage structures that are still standing.
 - Large cracks through a body that lands hard are flat planes.
 - Fallen sections are gone after loading, even large ones.

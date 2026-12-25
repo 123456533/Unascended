@@ -33,6 +33,12 @@ namespace Unascended.Destruction
         /// <summary>Number of pieces that broke off but dissolved because they were too small (Step 5 slice 5d). Not in the counts of what fell.</summary>
         public int TooSmallCount;
 
+        /// <summary>
+        /// Number of overloaded chunks that gave way under the weight above them (load-bearing failure, slice L1). They and their pieces are
+        /// also in <see cref="BrokenCount"/> and <see cref="PieceCount"/>.
+        /// </summary>
+        public int GaveWayCount;
+
         /// <summary>How many parts large cracks split the body into (slice 4d). 0 or 1: none.</summary>
         public int LargeParts;
 
@@ -75,6 +81,10 @@ namespace Unascended.Destruction
     /// momentum (weight times speed) of the projectile.
     /// The bodies are let go only when every piece has its object: before that, new pieces would overlap
     /// old objects and be thrown apart. Hard landings break them again (slice 4c, DestructibleStructure.Landing.cs).
+    ///
+    /// What still hangs together must also carry its own weight (load-bearing failure, slice L1, <see cref="LoadCheck"/>). An
+    /// overloaded pillar breaks into loose pieces and the part above it falls, within the same hit. Only hits ask this, never
+    /// loading, and debris lying on the structure adds no weight: how it lands is not repeatable.
     ///
     /// What fell breaks by the same rules (Step 4 slice 4b). It is kept in a second chunk list, <see cref="Fallen"/>, with
     /// the shapes where they were before they fell. A hit on a moved and turned body is turned back to there, so all the
@@ -147,6 +157,8 @@ namespace Unascended.Destruction
         private NativeList<int> fallIds;   // working space
         private NativeList<int2> fallGroups;   // working space
         private Attachments fallenHolds;
+        private LoadCheck load;
+        private NativeList<int> tooHeavy, pillars;   // working space
         private readonly Dictionary<int, FallenBody> fallenBodies = new Dictionary<int, FallenBody>();
         private readonly List<FallenBody> falling = new List<FallenBody>();     // wait for their Rigidbody
         private readonly List<FallenBody> splitting = new List<FallenBody>();   // have one, and lost or swapped chunks
@@ -212,6 +224,9 @@ namespace Unascended.Destruction
             MostBodies = budgets != null ? budgets.MaxLivePhysicsChunks : 0;
             fallIds = new NativeList<int>(256, Allocator.Persistent);
             fallGroups = new NativeList<int2>(64, Allocator.Persistent);
+            load = new LoadCheck();
+            tooHeavy = new NativeList<int>(256, Allocator.Persistent);
+            pillars = new NativeList<int>(32, Allocator.Persistent);
             if (material != null)
             {
                 holds = new Attachments(material.LeastHoldingArea);
@@ -249,6 +264,10 @@ namespace Unascended.Destruction
             fallenHolds = null;
             if (fallIds.IsCreated) fallIds.Dispose();
             if (fallGroups.IsCreated) fallGroups.Dispose();
+            load?.Dispose();
+            load = null;
+            if (tooHeavy.IsCreated) tooHeavy.Dispose();
+            if (pillars.IsCreated) pillars.Dispose();
             fallenBodies.Clear();
             falling.Clear();
             splitting.Clear();
@@ -318,6 +337,16 @@ namespace Unascended.Destruction
         /// from the next time bodies are made.
         /// </summary>
         public int MostBodies { get; set; }
+
+        /// <summary>Height of the untouched structure in metres, only for <see cref="BaseShareNeeded"/>.</summary>
+        public float Height { get; set; }
+
+        /// <summary>
+        /// Share of the base that must be left to hold the untouched structure up, from the material's values as they are now.
+        /// For tuning them during Play. 0 without a material.
+        /// </summary>
+        public double BaseShareNeeded => material == null ? 0.0
+            : LoadCheck.ShareNeeded(Height, material.Density, Physics.gravity.magnitude, material.LoadStrength);
 
         /// <summary>How many bodies all landings so far added by breaking bodies into more, before the cap. For measuring.</summary>
         public int BodiesFromLandings { get; private set; }
@@ -459,7 +488,7 @@ namespace Unascended.Destruction
             AddWaiting(brokenIds, crackWide ? Chunk.NoParent : chunkId);
             double evaporatedVolume = Evaporate(list, body, hit, count, evaporation);
             if (count == 0 && !crackWide) return false;
-            int largest = 0, fell = 0, bodiesNow = 0;
+            int largest = 0, fell = 0, bodiesNow = 0, gaveWay = 0;
             if (crackWide)
             {
                 StopLandings(body);
@@ -471,13 +500,14 @@ namespace Unascended.Destruction
             {
                 largest = TakeOutWhatFalls();
                 fell = fallIds.Length - tooSmallCount;
+                gaveWay = GiveWay(seed, ref count, ref fell, ref largest);
             }
             // The chunk that was hit goes first and right away, so a hit shows at once.
             if (!crackWide && list.WasBroken(chunkId)) SwapForPieces(chunkId);
             Physics.SyncTransforms();
             lastBreak = new BreakResult
             {
-                PieceCount = count, BrokenCount = brokenIds.Length, ChunksNow = Live.Count,
+                PieceCount = count, BrokenCount = brokenIds.Length + gaveWay, GaveWayCount = gaveWay, ChunksNow = Live.Count,
                 FallenCount = fell, LargestFall = largest, BodiesNow = bodiesNow,
                 EvaporatedCount = evaporated.Count, EvaporatedVolume = evaporatedVolume, TooSmallCount = tooSmallCount,
             };
@@ -852,6 +882,38 @@ namespace Unascended.Destruction
             fallenHolds.TakeFrom(holds, Fallen);
             DissolveTooSmall();
             return largest;
+        }
+
+        /// <summary>Stands in for part of a hit's seed, so pillars do not repeat the pattern of the hit. Any number will do.</summary>
+        private const uint PillarSeed = 0x4C4F4144u;
+
+        /// <summary>
+        /// Drops whatever is too heavy for the connections under it (<see cref="LoadCheck"/>), and looks again until the rest
+        /// holds. The pillars at the overloaded connections break into loose pieces; one too small to break comes loose whole.
+        /// Every round takes chunks out of the structure for good, so it ends. Call right after <see cref="TakeOutWhatFalls"/>. Adds to the
+        /// numbers of the break and returns how many pillars gave way.
+        /// </summary>
+        private int GiveWay(uint seed, ref int pieces, ref int fell, ref int largest)
+        {
+            int gaveWay = 0, small = tooSmallCount;
+            while (true)
+            {
+                using (BreakMarkers.Load.Auto())
+                    if (!load.Find(Live, holds, material.Density, material.LoadStrength, Physics.gravity.magnitude, tooHeavy, pillars)) break;
+                Live.LetGo(tooHeavy.AsArray());
+                foreach (int id in pillars)
+                {
+                    int index = Live.IndexOf(id);
+                    bool breaks = Live[index].Level == ChunkLevel.Slab || Live.SizeOf(index) >= budgets.SmallestToBreak;
+                    pieces += Live.Break(id, breaks ? fracture.PillarPieces : 1, HitSeed.For(seed ^ PillarSeed, gaveWay++), loose: true);
+                }
+                AddWaiting(pillars, Chunk.NoParent);
+                largest = math.max(largest, TakeOutWhatFalls());
+                fell += fallIds.Length - tooSmallCount;
+                small += tooSmallCount;
+            }
+            tooSmallCount = small;
+            return gaveWay;
         }
 
         private FallenBody AddBody(FallenBody source, bool loose, bool slippery)

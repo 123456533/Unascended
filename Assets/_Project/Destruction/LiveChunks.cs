@@ -225,7 +225,8 @@ namespace Unascended.Destruction
         /// ones in the list. A piece is anchored only if the chunk was, and the piece itself stands on
         /// the floor.
         /// </summary>
-        public int Break(int id, int pieceCount, uint seed)
+        /// <param name="loose">True for a pillar that gives way: its pieces hold on to nothing.</param>
+        public int Break(int id, int pieceCount, uint seed, bool loose = false)
         {
             // Fracture first: if it throws, the list is still untouched.
             int index = LoadShape(id);
@@ -233,7 +234,7 @@ namespace Unascended.Destruction
             LiveChunk parent = RemoveAt(index);
             parent.ParentId = id;
             parent.PartOfWall = false;
-            parent.Loose = false;
+            parent.Loose = loose;
             childrenOf.Add(id, new int2(childIds.Length, broken.Count));
             for (int i = 0; i < broken.Count; i++)
             {
@@ -536,6 +537,22 @@ namespace Unascended.Destruction
             chunk.Anchored = false;
             chunk.Body = body;
             AddToList(chunk);
+        }
+
+        /// <summary>
+        /// Makes these chunks let go of all others, though they still touch: they are too heavy for what holds them
+        /// (<see cref="LoadCheck"/>). Among each other they stay attached, so they fall together.
+        /// </summary>
+        public void LetGo(NativeArray<int> ids)
+        {
+            foreach (int id in ids)
+            {
+                int index = IndexOf(id);
+                if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
+                LiveChunk chunk = chunks[index];
+                chunk.Side = 1;
+                chunks[index] = chunk;
+            }
         }
 
         /// <summary>Puts a fallen chunk in another body, because its body split.</summary>

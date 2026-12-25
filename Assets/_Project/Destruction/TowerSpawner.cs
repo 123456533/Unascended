@@ -129,6 +129,7 @@ namespace Unascended.Destruction
             TowerRoot.SetParent(transform, false);
             Structure = root.AddComponent<DestructibleStructure>();
             Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture, budgets);
+            Structure.Height = tower.Height;
         }
 
         /// <summary>
