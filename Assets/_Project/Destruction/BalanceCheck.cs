@@ -13,6 +13,9 @@ namespace Unascended.Destruction
     /// The heights go from the top down, and the first one where something tips ends the search. So the break lies at the
     /// top of the damage: whatever stands well by itself under it stays.
     ///
+    /// All the weight of a tipping part comes down on the stones at the edge it tips over. They are crushed: they crack like
+    /// overloaded pillars (<see cref="PillarBreak"/>). Without that, a top stayed up on two sound stones in most real cuts.
+    ///
     /// Simple on purpose: how strong the contacts are does not matter here (<see cref="LoadCheck"/> looks at that), and a part
     /// that hangs down or sticks out below the height belongs to what is above it as soon as the height is low enough.
     /// Pure data, no physics. It changes nothing in the lists, and the same chunks always give the same answer. The owner
@@ -41,6 +44,9 @@ namespace Unascended.Destruction
         private NativeList<bool> changed;         // per part: something was added at this height
         private NativeList<double3> corners;
         private NativeList<double2> points, outline;
+        private NativeList<double3x2> boxes;
+        private double2 way;   // from the outline to the center of mass of the part looked at last
+        private NativeList<OverloadedSpot> spots;
 
         public BalanceCheck()
         {
@@ -54,6 +60,8 @@ namespace Unascended.Destruction
             corners = new NativeList<double3>(32, Allocator.Persistent);
             points = new NativeList<double2>(64, Allocator.Persistent);
             outline = new NativeList<double2>(64, Allocator.Persistent);
+            boxes = new NativeList<double3x2>(256, Allocator.Persistent);
+            spots = new NativeList<OverloadedSpot>(16, Allocator.Persistent);
         }
 
         public void Dispose()
@@ -69,6 +77,8 @@ namespace Unascended.Destruction
             corners.Dispose();
             points.Dispose();
             outline.Dispose();
+            boxes.Dispose();
+            spots.Dispose();
         }
 
         /// <summary>
@@ -79,10 +89,17 @@ namespace Unascended.Destruction
         /// <param name="step">Metres from one height to the next, above 0. The lowest is the floor.</param>
         /// <param name="leastVolume">Smaller parts are skipped, in cubic metres.</param>
         /// <param name="tipping">Gets the chunks of those parts, in the order of the list.</param>
-        public int Find(LiveChunks live, Attachments holds, double step, double leastVolume, NativeList<int> tipping)
+        /// <param name="crushed">
+        /// Gets the stones at the edge the parts tip over, or beyond it, in the order of the list. All the weight comes down on
+        /// them, so they are crushed. Without this, physics would let a tower rest on a sliver, because its bodies never break.
+        /// Where they are crushed is in <see cref="Spots"/>.
+        /// </param>
+        public int Find(LiveChunks live, Attachments holds, double step, double leastVolume, NativeList<int> tipping, NativeList<int> crushed)
         {
             if (!(step > 0.0)) throw new ArgumentOutOfRangeException(nameof(step), step, "Must be above 0.");
             tipping.Clear();
+            crushed.Clear();
+            spots.Clear();
             Fill(live, holds);
             int count = live.Count;
             double top = LiveChunks.FloorHeight;
@@ -98,6 +115,7 @@ namespace Unascended.Destruction
                     changed[i] = false;   // from here on: true means it tips
                     if (IsBalanced(live, holds, i)) continue;
                     changed[i] = true;
+                    FindCrushed(live, holds, i);
                     parts++;
                 }
                 if (parts == 0) continue;
@@ -106,10 +124,60 @@ namespace Unascended.Destruction
                     int part = PartOf(i);
                     if (part >= 0 && changed[part] && partWeights[part].w >= leastVolume) tipping.Add(live[i].Id);
                 }
+                for (int i = 0; i < count; i++)
+                    foreach (OverloadedSpot spot in spots)
+                        if (spot.Chunk == live[i].Id)
+                        {
+                            crushed.Add(spot.Chunk);
+                            break;
+                        }
                 return parts;
             }
             return 0;
         }
+
+        /// <summary>Where the latest <see cref="Find"/> found stones to crush, for <see cref="PillarBreak"/>. Read only.</summary>
+        public NativeArray<OverloadedSpot> Spots => spots.AsArray();
+
+        /// <summary>
+        /// Finds the stones at the edge a part tips over, and any beyond it. Call right after <see cref="IsBalanced"/> said no:
+        /// points and around still belong to this part.
+        /// </summary>
+        private void FindCrushed(LiveChunks live, Attachments holds, int part)
+        {
+            // The answer was clear before all contacts were looked at. For the exact edge they all count.
+            foreach (Contact contact in around) AddCorners(live, holds, contact);
+            if (points.Length == 0) return;
+            DistanceTo(partWeights[part].xz / partWeights[part].w);
+            double edge = double.MinValue;
+            foreach (double2 point in points) edge = math.max(edge, math.dot(point, way));
+            edge -= EdgeTolerance;
+            for (int i = 0; i < group.Length; i++)
+            {
+                if (live[i].Loose) continue;
+                var spot = new OverloadedSpot { Chunk = live[i].Id };
+                if (PartOf(i) == part)
+                {
+                    // The part's own feet on the floor.
+                    if (!live[i].Anchored || Furthest(boxes[i].c0.xz, boxes[i].c1.xz) < edge) continue;
+                    spot.Area = live.FloorArea(i, out double3 middle);
+                    spot.Point = (float3)middle;
+                }
+                else for (int above = 0; above < group.Length; above++)
+                {
+                    if (PartOf(above) != part || middles[above] <= middles[i] || !SeamTurner.Meet(boxes[i], boxes[above])) continue;
+                    double3 low = math.max(boxes[i].c0, boxes[above].c0), high = math.min(boxes[i].c1, boxes[above].c1);
+                    double area = (high.x - low.x) * (high.z - low.z);
+                    if (area <= spot.Area || Furthest(low.xz, high.xz) < edge) continue;
+                    spot.Area = area;
+                    spot.Point = (float3)((low + high) * 0.5);
+                }
+                if (spot.Area > 0.0) spots.Add(spot);
+            }
+        }
+
+        /// <summary>How far a box reaches along the way.</summary>
+        private double Furthest(double2 low, double2 high) => math.dot(math.select(low, high, way > 0.0), way);
 
         private void Fill(LiveChunks live, Attachments holds)
         {
@@ -117,15 +185,15 @@ namespace Unascended.Destruction
             contacts.Clear();
             weights.Clear();
             middles.Clear();
+            boxes.Clear();
             group.Clear();
             changed.Clear();
             changed.Resize(count, NativeArrayOptions.ClearMemory);
             partWeights.Clear();
             partWeights.Resize(count, NativeArrayOptions.ClearMemory);
-            var boxes = new NativeArray<double3x2>(count, Allocator.Temp);
             for (int i = 0; i < count; i++)
             {
-                boxes[i] = SeamTurner.Box(live.Shapes, i);
+                boxes.Add(SeamTurner.Box(live.Shapes, i));
                 middles.Add((boxes[i].c0.y + boxes[i].c1.y) * 0.5);
                 weights.Add(Weigh(live.Shapes, i));
                 group.Add(-1);
@@ -140,7 +208,6 @@ namespace Unascended.Destruction
                     A = a, B = b, Low = math.max(boxes[a].c0.xz, boxes[b].c0.xz), High = math.min(boxes[a].c1.xz, boxes[b].c1.xz),
                 });
             }
-            boxes.Dispose();
         }
 
         /// <summary>The middle of a chunk's volume times its volume, and the volume. Adds up four-cornered solids from the first corner.</summary>
@@ -221,7 +288,7 @@ namespace Unascended.Destruction
                 if (PartOf(contact.A) == part != (contact.B >= 0 && PartOf(contact.B) == part)) around.Add(contact);
 
             points.Clear();
-            double2 way = new double2(1.0, 0.0);   // from the outline to the center of mass. Any way will do to begin
+            way = new double2(1.0, 0.0);   // any way will do to begin
             while (true)
             {
                 int best = -1;
@@ -234,19 +301,29 @@ namespace Unascended.Destruction
                     best = i;
                 }
                 if (best < 0) return false;   // everything lies on the other side
-                Contact next = around[best];
+                AddCorners(live, holds, around[best]);
                 around.RemoveAt(best);
-                corners.Clear();
-                if (next.B < 0) live.FloorArea(next.A, out _, corners);
-                else holds.TouchingArea(live.Shapes, math.min(next.A, next.B), math.max(next.A, next.B), out _, corners);
-                foreach (double3 corner in corners) points.Add(corner.xz);
-                if (points.Length == 0) continue;
-                SetOutline();
-                double2 off = center - Nearest(center);
-                double distance = math.length(off);
-                if (distance <= EdgeTolerance) return true;
-                way = off / distance;
+                if (points.Length > 0 && DistanceTo(center) <= EdgeTolerance) return true;
             }
+        }
+
+        /// <summary>Adds the exact corners of where two chunks touch, or of where one stands on the floor, seen from above.</summary>
+        private void AddCorners(LiveChunks live, Attachments holds, in Contact contact)
+        {
+            corners.Clear();
+            if (contact.B < 0) live.FloorArea(contact.A, out _, corners);
+            else holds.TouchingArea(live.Shapes, math.min(contact.A, contact.B), math.max(contact.A, contact.B), out _, corners);
+            foreach (double3 corner in corners) points.Add(corner.xz);
+        }
+
+        /// <summary>How far a center of mass is outside the outline around the points, 0 inside. Sets way when it is outside.</summary>
+        private double DistanceTo(double2 center)
+        {
+            SetOutline();
+            double2 off = center - Nearest(center);
+            double distance = math.length(off);
+            if (distance > 0.0) way = off / distance;
+            return distance;
         }
 
         private struct LeftFirst : System.Collections.Generic.IComparer<double2>

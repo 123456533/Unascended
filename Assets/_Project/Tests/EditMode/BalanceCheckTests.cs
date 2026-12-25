@@ -19,7 +19,7 @@ namespace Unascended.Tests
         private LiveChunks live;
         private Attachments holds;
         private BalanceCheck check;
-        private NativeList<int> tipping;
+        private NativeList<int> tipping, crushed;
         private readonly List<(float3 min, float3 max)> boxes = new List<(float3, float3)>();
 
         [SetUp]
@@ -27,6 +27,7 @@ namespace Unascended.Tests
         {
             check = new BalanceCheck();
             tipping = new NativeList<int>(Allocator.Persistent);
+            crushed = new NativeList<int>(Allocator.Persistent);
             StartAgain();
         }
 
@@ -37,6 +38,7 @@ namespace Unascended.Tests
             holds.Dispose();
             check.Dispose();
             tipping.Dispose();
+            crushed.Dispose();
         }
 
         private void StartAgain(float leastArea = 0.05f)
@@ -60,7 +62,7 @@ namespace Unascended.Tests
         private string Find(double leastVolume = 0.0, double step = 0.5)
         {
             holds.Update(live);
-            int parts = check.Find(live, holds, step, leastVolume, tipping);
+            int parts = check.Find(live, holds, step, leastVolume, tipping, crushed);
             Assert.AreEqual(parts > 0, tipping.Length > 0);
             return string.Join(" ", tipping.AsArray().ToArray());
         }
@@ -77,6 +79,25 @@ namespace Unascended.Tests
             AddBox(new float3(0f, 0f, 0f), new float3(1f, 4f, 1f));
             AddBox(new float3(right - 4f, 4f, 0f), new float3(right + 3f, 6f, 1f));   // its middle is at right - 0.5
             Assert.AreEqual(expected, Find(), why);
+        }
+
+        [Test]
+        public void OnlyTheStonesAtTheEdgeItTipsOverAreCrushed()
+        {
+            // Three feet in a row under one end of a long beam. It tips over the last one. The fourth foot is too short and holds nothing.
+            for (int x = 0; x < 3; x++) AddBox(new float3(x, 0f, 0f), new float3(x + 1f, 2f, 1f));
+            AddBox(new float3(0f, 2f, 0f), new float3(20f, 4f, 1f));
+            AddBox(new float3(8f, 0f, 0f), new float3(9f, 1.9f, 1f));
+            Assert.AreEqual("3", Find());
+            CollectionAssert.AreEqual(new[] { 2 }, crushed.AsArray().ToArray());
+            OverloadedSpot spot = check.Spots.Single();
+            Assert.AreEqual(2, spot.Chunk);
+            Assert.AreEqual(0f, math.distance(new float3(2.5f, 2f, 0.5f), spot.Point), 1e-3f, "The middle of its top");
+
+            // The same with a foot beyond the edge that touches the beam only with a sliver of 0.02 m2.
+            AddBox(new float3(5f, 0f, 0.98f), new float3(6f, 2f, 1.98f));
+            Assert.AreEqual("3", Find());
+            CollectionAssert.AreEqual(new[] { 2, 5 }, crushed.AsArray().ToArray());
         }
 
         [Test]
@@ -129,7 +150,7 @@ namespace Unascended.Tests
             }
             AddBox(new float3(40f, 0f, 0f), new float3(41f, 4f, 1f));
             holds.Update(live);
-            Assert.AreEqual(2, check.Find(live, holds, 0.5, 0.0, tipping));
+            Assert.AreEqual(2, check.Find(live, holds, 0.5, 0.0, tipping, crushed));
             CollectionAssert.AreEqual(new[] { 1, 3 }, tipping.AsArray().ToArray());
         }
 
@@ -137,8 +158,8 @@ namespace Unascended.Tests
         public void NothingAndNonsenseDoNoHarm()
         {
             Assert.AreEqual("", Find());
-            Assert.Throws<ArgumentOutOfRangeException>(() => check.Find(live, holds, 0.0, 0.0, tipping));
-            Assert.Throws<ArgumentOutOfRangeException>(() => check.Find(live, holds, double.NaN, 0.0, tipping));
+            Assert.Throws<ArgumentOutOfRangeException>(() => check.Find(live, holds, 0.0, 0.0, tipping, crushed));
+            Assert.Throws<ArgumentOutOfRangeException>(() => check.Find(live, holds, double.NaN, 0.0, tipping, crushed));
         }
 
         // ----- Compared with a much simpler, slower way -----
@@ -254,7 +275,7 @@ namespace Unascended.Tests
             live.Remove(gone.AsArray());
             holds.Update(live);
             var watch = Stopwatch.StartNew();
-            int parts = check.Find(live, holds, fracture.BalanceStep, fracture.BalanceLeastVolume, tipping);
+            int parts = check.Find(live, holds, fracture.BalanceStep, fracture.BalanceLeastVolume, tipping, crushed);
             TestContext.WriteLine($"{12 - gone.Length} of 12 left: {parts} tip, {tipping.Length} chunks, {watch.Elapsed.TotalMilliseconds:0.00} ms");
             return parts;
         }
@@ -271,6 +292,7 @@ namespace Unascended.Tests
             {
                 Assert.AreEqual(1, TowerTips(s => Keep(s, count)), $"{count} of 12 left");
                 CollectionAssert.AreEqual(Enumerable.Range(12, 168), tipping.AsArray().ToArray(), "Everything above. What is left of the base stays");
+                CollectionAssert.AreEqual(new[] { from, (from + count - 1) % 12 }.Distinct().OrderBy(i => i), crushed.AsArray().ToArray(), "Both ends of what is left");
             }
         }
 

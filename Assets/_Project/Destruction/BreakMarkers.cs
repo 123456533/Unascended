@@ -36,5 +36,8 @@ namespace Unascended.Destruction
 
         // Slice L2. All cracks of the pillars that give way. Parts 1 to 7 count inside it too.
         public static readonly ProfilerMarker Pillars = new ProfilerMarker(Prefix + "18 Pillars");
+
+        // Slice L3. Only working out what tips over; letting it go is part of Fall.
+        public static readonly ProfilerMarker Balance = new ProfilerMarker(Prefix + "19 Balance");
     }
 }

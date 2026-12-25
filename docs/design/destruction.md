@@ -37,7 +37,7 @@ Owner requirement (2026-12-24). Structures should break under stress, not only w
 1. Simple, load-bearing (being built, slices L1 to L4 in `docs/decisions.md`). Each connection between chunks, and between a chunk and the floor, carries at most its contact area x the material's `loadStrength`. All weight must find a way to the floor. What cannot be carried falls, and the overloaded pillars break into pieces.
    - Built (L1): with damage spread around the base, the top falls when about 60% of the base is gone (owner, tune). Pillars break at once, without a warning.
    - Built (L2): an overloaded pillar cracks like from a hit, starting where the weight was too much, in the smaller of the two chunks there. At most 6 spots crack per hit (tune); other overloaded pillars come loose in one piece. The cracks run on into the part that falls, never into sound wall.
-   - Planned: a balance check (L3): a part of at least 8 m³ (tune) whose center of mass is not over its remaining support tips over, so a tower cut from one side falls when just over half of its base is gone.
+   - Built (L3, waits for the owner's Play check): balance. At heights 0.5 m apart (tune), a connected part of at least 8 m³ (tune) whose center of mass is not over the outline around what still holds it lets go, and physics tips it over. A tower cut from one side falls toward the cut when just over half of its base is gone. Exactly half still stands. The stones at the edge it tips over are crushed, because all the weight comes down on them. They count toward the 6 spots per hit.
    - It is checked at each hit, never when loading.
 2. Full: later, after the baseline test. Stress concentrates and spreads through a structure, and cracks form along the lines of stress.
 
@@ -73,6 +73,8 @@ Reasons for not replaying an event log:
 Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
 - An overloaded pillar gives way at once, without cracks or dust as a warning.
 - Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same.
+- A tipping part lets go along the seams between chunks (only the crushed edge stones crack), so a straight slab edge can show where it came off. This goes against "nothing broken looks boxy".
+- A tipping top sometimes jams upright on the rubble of its crushed edge (4 of 84 test cuts).
 - Falling debris does not damage structures that are still standing.
 - Large cracks through a body that lands hard are flat planes.
 - Fallen sections are gone after loading, even large ones.

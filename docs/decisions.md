@@ -763,6 +763,22 @@ Newest at the bottom. Add the date, the decision and the reason.
   - The validator checks the new values instead of `pillarPieces`.
   - New: `PillarBreakTests`, and more in `GiveWayTests`, `FallingTests` and the validator tests. EditMode 722 to 760, PlayMode 24.
 
+- Slice L3 built (2026-12-25): balance. Not closed: waits for the owner's Play check. Code choices (not game rules):
+  - `BalanceCheck` (`Destruction/`): the sums, without scene objects. A chunk counts as above a height when its middle is. "Remaining contacts" are all attachments to chunks outside the part, sideways ones too, and where it stands on the floor. Tested against a much simpler way on 300 random piles of boxes.
+  - The heights go from the top down and the search stops at the first one where something tips. So the break lies at the top of the damage and the stumps under it stay.
+  - A center of mass less than 1 cm outside the outline still counts as over it, so half of the base exactly (6 of 12 sides) stands and rounding does not decide.
+  - It runs after the load check, in the same loop (`DestructibleStructure.GiveWay`), so what is left is checked again until it carries itself and is balanced. Only at hits, never on loading.
+  - Added to the plan, please confirm: the stones at the edge a part tips over are crushed with the pillar cracks of L2 (`Pillar Cracks`, and they count toward `Most Pillar Spots`). Reason: with the plan alone the balance check was right, but the top stayed up in 15 of 18 real cuts. It rested on slivers and on two sound stones, which are infinitely strong for Unity's physics.
+  - With it 80 of 84 real cuts fell, 76 of them within 5 s. 4 jammed upright on rubble, also after 25 s. Which way: toward the cut, up to 63 degrees off with two or three tier 4 hits, usually under 30 with tier 3.
+  - When cuts of tier 4 take so much that less than 40% of the base is left at once, the load check comes first. Then the readout says overload, and the top can fall any way.
+  - Tuning during Play, counting from the next hit: `Balance Least Volume` (8) and `Balance Step` (0.5) in `Data/Fracture/BaselineFracture.asset`.
+  - Readout: "gave way: balance", or "gave way: overload (4), balance" when both happen in one hit. The line under it counts the crushed stones too.
+  - The save format did not change.
+  - Not measured in Play: frame times. In tests the check takes about 1 ms for the whole tower with 180 chunks or fewer. More chunks, and the time for the cracks, are L4 (profiler marker "19 Balance").
+- Tests changed by slice L3: none of the existing checks. One list of cases in the validator tests got 3 more cases.
+  - New: `BalanceCheckTests`, `TipOverTests` (EditMode) and `TipOverPlayTests` (PlayMode: same stump at 4 frame rates, the top moves toward the cut). The last two allow one jammed top in a series (1 of 8 cuts, 1 of 4 runs), because of the 4 of 84 above.
+  - EditMode 760 to 802, PlayMode 24 to 25.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4.
@@ -785,6 +801,8 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Crack and dust warning before failure (owner, 2026-12-25): an overloaded pillar gives way at once. Wanted later: it cracks and sheds dust first. It puts an "about to fail" state into saves, so it needs a new save version. When: not set.
 - Buildings over about 50 m (L1, calculated): `loadStrength` is far below real stone, so an untouched straight stone wall that high falls at its first hit. Taller buildings need another value or rule. When: with cities.
 - Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same (L1). The full stress version replaces this.
+- A tipping top jams on the rubble of its crushed edge in about 5% of cuts (L3). Another hit may free it. Related: the top that sinks onto its own rubble below. When: not set.
+- A tipping part comes off along the seams between chunks, so straight slab edges can show there (L3). When: judged in the Play check, else with the full stress version.
 - Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
 - The time for the load check grows with the number of chunks (L1): 0.4 ms for the whole tower in tests, not measured with many chunks or in Play. Bigger buildings may need to check only near the damage. When: L4, then with cities.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.

@@ -479,7 +479,7 @@ namespace Unascended.Magic
                       DescribeCast(shownCastPercent) + "\n" +
                       DescribeLastHit(hits.Hits) + "\n" +
                       DescribeLastBreak(lastBreak) + "\n" +
-                      DescribeLoad(baseShareNeeded, lastBreak.GaveWayCount, lastBreak.Pillars) + "\n" +
+                      DescribeLoad(baseShareNeeded, lastBreak.GaveWayCount, lastBreak.Pillars, lastBreak.TippedCount) + "\n" +
                       DescribeDebris(debris, mostBodies) +
                       "\n" + saveLine +
                       "\nScroll: power   [ ]: mastery   R: refill   B: cut base\nK: save   L: load";
@@ -559,16 +559,18 @@ namespace Unascended.Magic
         /// <summary>
         /// The readout's load line: "Load: falls below 40% of the base", and "   gave way: overload (4)" when the last break
         /// overloaded 4 chunks, then a line with what they broke into: "   cracked at 4 spots into 70 pieces, 1 came loose whole".
+        /// "gave way: balance" means that a part tips over, because its center of mass is not over what holds it.
         /// The share follows the material's load strength, also when it is changed during Play.
         /// </summary>
-        public static string DescribeLoad(double shareNeeded, int gaveWay, PillarBreakResult pillars = default)
+        public static string DescribeLoad(double shareNeeded, int gaveWay, PillarBreakResult pillars = default, int tipped = 0)
         {
             if (pillars.Spots + pillars.Whole > 0)
-                return DescribeLoad(shareNeeded, gaveWay) + string.Format(CultureInfo.InvariantCulture,
+                return DescribeLoad(shareNeeded, gaveWay, tipped: tipped) + string.Format(CultureInfo.InvariantCulture,
                     "\n   cracked at {0} spot{1} into {2} pieces", pillars.Spots, pillars.Spots == 1 ? "" : "s", pillars.Pieces) +
                     (pillars.Whole > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} came loose whole", pillars.Whole) : "");
             return string.Format(CultureInfo.InvariantCulture, "Load: falls below {0:0}% of the base", 100.0 * shareNeeded) +
-                   (gaveWay > 0 ? string.Format(CultureInfo.InvariantCulture, "   gave way: overload ({0})", gaveWay) : "");
+                   (gaveWay > 0 ? string.Format(CultureInfo.InvariantCulture, "   gave way: overload ({0})", gaveWay) : "") +
+                   (tipped <= 0 ? "" : gaveWay > 0 ? ", balance" : "   gave way: balance");
         }
 
         /// <summary>The readout's debris line, e.g. "Debris 128 / 300 bodies   (40 moving, 210 chunks)".</summary>
