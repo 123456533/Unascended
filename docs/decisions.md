@@ -674,7 +674,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Size: 21.4 KB for 57 hits.
   - Tests: EditMode 661 to 674, PlayMode 19 to 20.
 
-- Slice 6d built (2026-12-24, waits for the owner's Play check): safe saves, and the format fixed as version 1. Code choices (not game rules):
+- Slice 6d built and closed (2026-12-24): safe saves, and the format fixed as version 1. The owner asked Claude to do the Play check. A temporary script did it in a normal Unity window with a pretend mouse and keyboard and the real save path: `L` with no file, `K`, a shot, `K`, the file cut in half (by the script, not in Notepad), another shot, `L` (message, tower and 112 pieces of rubble unchanged), `K` (good backup kept), a shot, `L` (tower as saved, no rubble). Claude also looked at the screenshots. The owner's own save was put back unchanged; it is from before 6d, so it is refused until the next `K`. Code choices (not game rules):
   - `SaveFile.Write` writes `baseline.new.json`, makes Windows put it really on the disk, and swaps it in. The save before becomes `baseline.backup.json`. A damaged save never replaces the backup: the older, good backup stays, or `K` after damage would destroy the last good copy.
   - If saving fails (disk full, file open in another program), the message is "Not saved!", both old files stay, and an `L` that waited for this save is dropped, so no older tower appears.
   - The file ends with a *checksum*: one number worked out from everything before it (`Checksum`, also used for the hit file's fingerprint). Any changed or missing character shows. It finds accidents, it does not stop cheating.
@@ -699,9 +699,11 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6d built, Play check open)
+## Work stopped here (2026-12-24, Step 6 slice 6d closed)
 
-Slice 6d (file safety and versions) is built and committed in two parts: EditMode 695 of 695, PlayMode 22 of 22. The owner's Play check is still open: load with no file, then with a file cut in half in Notepad. Next, after that and in a fresh session: slice 6e only (measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6). Nothing of it is built.
+Slice 6d (file safety and versions) is built and committed in two parts: EditMode 695 of 695, PlayMode 22 of 22. It is closed. The owner asked Claude to do the Play check, so the owner has not looked at it. Next, in a fresh session: slice 6e only (measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6). Nothing of it is built.
+- For scripts with a pretend mouse: Unity sometimes resets it to the screen corner, so shots miss. `BreakMeasurement.WatchInput` shows how to put it back.
+- Seen in the Play check, not fixed: the readout box still cuts off the end of long "Last landing" lines. Only looks.
 - Watch: saving now also reads the old save to check it, and waits for the disk. Measure that with the save time.
 - If 6e zips the file, read the note about versions in the 6d entry above first.
 - Then raise load-bearing failure.
