@@ -687,6 +687,13 @@ Newest at the bottom. Add the date, the decision and the reason.
   - The upgrade tests use made-up formats numbered -1 and 0, since there never was a version before 1.
   - Tests: EditMode 674 to 695, PlayMode 20 to 22.
 
+- Material-based stress fracturing planned (owner, 2026-12-24). A new design requirement, nothing of it is built. Details: `docs/design/destruction.md`, "Material-based stress fracturing".
+  - Simple version, right after Step 6: the strength of a connection (from contact area and material) against the weight above it, on the same attachment graph. This is the load-bearing failure of the Revisit list.
+  - Full version, later, after the baseline test: stress concentrates and spreads, and cracks form along the lines of stress.
+  - Material data files gain mechanical properties. The exact list is open. Candidates: density, strength under compression and under tension, toughness (energy to break), brittle or ductile behaviour.
+  - Reason for defining them once per material: the same properties should drive penetration energy, landing damage and load-bearing failure.
+  - Exist already in `DestructibleMaterial`: hardness tier, indestructible flag, density, landing strength (`strength`, energy per m³) and `leastHoldingArea`. Open: how landing strength relates to toughness.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes. It is the simple version of the stress fracturing planned on 2026-12-24 (entry above).
