@@ -270,6 +270,7 @@ namespace Unascended.Tests
             HitRecord[] records;
             try
             {
+                File.Delete(path);   // or it would become a backup
                 SaveFile.Write(path, original.TakeSnapshot(log));
                 HitFile.Write(path, log);
                 Assert.IsTrue(HitFile.TryRead(path, log.NextNumber, out records, out string problem), problem);

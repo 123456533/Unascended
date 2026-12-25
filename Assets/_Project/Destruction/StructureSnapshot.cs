@@ -41,7 +41,7 @@ namespace Unascended.Destruction
     [Serializable]
     public sealed class StructureSnapshot
     {
-        /// <summary>Goes up when the file's layout changes, so old saves can be recognised. Fixed for good from slice 6d on.</summary>
+        /// <summary>Goes up when the file's layout changes, so old saves can be recognised.</summary>
         public const int CurrentVersion = 1;
 
         public int version;
@@ -161,7 +161,10 @@ namespace Unascended.Destruction
             holds.SetSaved(attachments.AsArray(), live);
         }
 
-        /// <summary>The file's text: JSON with one line per chunk, so it can be read and compared by eye.</summary>
+        // The file's last line. The checksum is of everything before it.
+        private const string ChecksumStart = "\n],\"checksum\":\"", ChecksumEnd = "\"}\n";
+
+        /// <summary>The file's text: JSON with one line per chunk, so it can be read and compared by eye, and a checksum at the end.</summary>
         public string ToJson()
         {
             string header = JsonUtility.ToJson(new Header
@@ -171,20 +174,98 @@ namespace Unascended.Destruction
             var text = new StringBuilder(header, 0, header.Length - 1, 1024 * (chunks.Length + 1));   // without the closing }
             text.Append(",\"chunks\":[");
             for (int i = 0; i < chunks.Length; i++) text.Append(i == 0 ? "\n" : ",\n").Append(JsonUtility.ToJson(chunks[i]));
-            return text.Append("\n]}\n").ToString();
+            return Sign(text.ToString());
         }
 
-        /// <summary>Reads a file's text. Throws for text that is not a save of this version. Slice 6d checks every value.</summary>
+        /// <summary>Completes the text of a save, which must stop right after its last chunk, with the checksum.</summary>
+        public static string Sign(string text) => text + ChecksumStart + Checksum.Of(Encoding.UTF8.GetBytes(text)) + ChecksumEnd;
+
+        /// <summary>Whether a file's text is exactly as it was written: not cut off, and no character changed.</summary>
+        public static bool IsWhole(string json) => FindDamage(json) == null;
+
+        // What is wrong with a file's text, or null.
+        private static string FindDamage(string json)
+        {
+            if (json.Length == 0) return "The file is empty.";
+            int end = json.Length - ChecksumStart.Length - Checksum.Length - ChecksumEnd.Length;
+            if (end < 0 || string.CompareOrdinal(json, end, ChecksumStart, 0, ChecksumStart.Length) != 0 ||
+                !json.EndsWith(ChecksumEnd, StringComparison.Ordinal))
+                return "The end of the file is missing or changed. It was cut off, or it is from before saves had a checksum (slice 6d).";
+            string written = json.Substring(end + ChecksumStart.Length, Checksum.Length);
+            return written == Checksum.Of(Encoding.UTF8.GetBytes(json.Substring(0, end)))
+                ? null
+                : "Something in the file was changed: its checksum does not match.";
+        }
+
+        /// <summary>Reads a file's text. Throws a FormatException for text that is damaged or not a save of this version.</summary>
         public static StructureSnapshot FromJson(string json)
         {
-            var snapshot = JsonUtility.FromJson<StructureSnapshot>(json);
-            if (snapshot == null || snapshot.chunks == null) throw new FormatException("The save holds no chunks.");
+            string problem = FindDamage(json);
+            if (problem != null) throw new FormatException(problem);
+            StructureSnapshot snapshot;
+            try
+            {
+                snapshot = JsonUtility.FromJson<StructureSnapshot>(json);
+            }
+            catch (ArgumentException e)
+            {
+                throw new FormatException($"The file is not proper JSON ({e.Message}).", e);
+            }
+            if (snapshot == null) throw new FormatException("The file holds no save.");
             if (snapshot.version != CurrentVersion)
                 throw new FormatException($"The save has version {snapshot.version}, this game reads version {CurrentVersion}.");
-            // Without attachments the whole tower would fall at the first hit, so files from slice 6a are refused.
-            if (snapshot.saveSeed == 0)
-                throw new FormatException("The save has no save seed. It was made before slice 6b: press K to save again.");
+            problem = snapshot.FindNonsense();
+            if (problem != null) throw new FormatException(problem);
             return snapshot;
+        }
+
+        /// <summary>
+        /// What in this save cannot be, or null. The checksum finds damage; this finds a save that was written wrongly, before
+        /// the tower that stands is removed for it.
+        /// </summary>
+        private string FindNonsense()
+        {
+            if (chunks == null) return "The save holds no list of chunks.";
+            if (saveSeed == 0) return "The save has no save seed.";
+            if (nextHit < 0) return $"The next hit number is {nextHit}.";
+            var earlier = new HashSet<int>();
+            int last = -1;
+            foreach (SavedChunk c in chunks)
+            {
+                if (c.id <= last) return $"Chunk {c.id} comes after chunk {last}.";
+                last = c.id;
+                if (c.level < (int)ChunkLevel.Slab || c.level > (int)ChunkLevel.Rubble) return $"Chunk {c.id} has level {c.level}.";
+                if (!ShapeMakesSense(c)) return $"The shape of chunk {c.id} makes no sense.";
+                if (c.holds == null || c.areas == null || c.holds.Length != c.areas.Length || !AreNumbers(c.areas))
+                    return $"The attachments of chunk {c.id} make no sense.";
+                foreach (int other in c.holds)
+                    if (!earlier.Contains(other)) return $"Chunk {c.id} holds on to chunk {other}, which is not before it.";
+                earlier.Add(c.id);
+            }
+            return nextChunk > last ? null : $"The next chunk number is {nextChunk}, but chunk {last} exists.";
+        }
+
+        private static bool ShapeMakesSense(SavedChunk c)
+        {
+            if (c.corners == null || c.faceSizes == null || c.normals == null || c.broken == null || c.loops == null) return false;
+            int corners = c.corners.Length / 3, faces = c.faceSizes.Length;
+            if (corners < 4 || faces < 4) return false;
+            if (c.corners.Length != 3 * corners || c.normals.Length != 3 * faces || c.broken.Length != faces) return false;
+            int used = 0;
+            foreach (int size in c.faceSizes)
+            {
+                if (size < 3 || size > corners) return false;
+                used += size;
+            }
+            if (used != c.loops.Length) return false;
+            foreach (int corner in c.loops) if (corner < 0 || corner >= corners) return false;
+            return AreNumbers(c.corners) && AreNumbers(c.normals);
+        }
+
+        private static bool AreNumbers(float[] values)
+        {
+            foreach (float value in values) if (!math.isfinite(value)) return false;
+            return true;
         }
 
         /// <summary>Adding 0 turns -0 into 0. They are the same number, but Unity's JSON reader loses the minus.</summary>

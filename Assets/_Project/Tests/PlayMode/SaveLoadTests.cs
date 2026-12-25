@@ -16,7 +16,7 @@ namespace Unascended.Tests
 {
     /// <summary>
     /// Saves the tower to a real file and loads it into a freshly started scene, like stopping Play and starting it again (Step 6
-    /// slices 6a to 6c). Uses its own files, never the player's save.
+    /// slices 6a to 6d). Uses its own files, never the player's save.
     /// </summary>
     public class SaveLoadTests
     {
@@ -38,6 +38,7 @@ namespace Unascended.Tests
         {
             File.Delete(path);
             File.Delete(HitFile.PathFor(path));
+            File.Delete(SaveFile.BackupPathFor(path));
         }
 
         private IEnumerator StartScene()
@@ -120,11 +121,107 @@ namespace Unascended.Tests
         public IEnumerator WithoutASaveTheTowerStays()
         {
             DestructibleStructure tower = spawner.Structure;
-            LogAssert.Expect(LogType.Warning, $"No save to load at {path}");
+            LogAssert.Expect(LogType.Warning, $"No save to load. Press K first.\n{path}");
             caster.LoadTower();
             yield return null;
             Assert.AreSame(tower, spawner.Structure);
             Assert.AreEqual(180, tower.Live.Count);
+        }
+
+        /// <summary>Every kind of bad save: one warning, and the broken tower, its debris and its hit list stay as they are.</summary>
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ABadSaveChangesNothing()
+        {
+            caster.SaveTower();
+            Hit(RayFrom(new Vector3(10f, 9f, 0.25f)), 4);
+            caster.SaveTower();
+            string good = File.ReadAllText(path), backup = SaveFile.BackupPathFor(path), older = File.ReadAllText(backup);
+            StructureSnapshot other = spawner.TakeSnapshot(caster.Hits);
+            other.structure = "OtherTower";
+            StructureSnapshot nonsense = spawner.TakeSnapshot(caster.Hits);
+            nonsense.chunks[5].loops[0] = 99;
+            Hit(RayFrom(new Vector3(10f, 14f, 0.25f)), 4);
+            yield return null;
+
+            DestructibleStructure tower = spawner.Structure;
+            HitLog hits = caster.Hits;
+            string standing = spawner.TakeSnapshot(hits).ToJson();
+            int bodies = tower.CountDebris().Bodies;
+            Assert.Greater(bodies, 5);
+
+            var warnings = new List<string>();
+            void Listen(string message, string stack, LogType type)
+            {
+                if (type != LogType.Log) warnings.Add(message);
+            }
+            Application.logMessageReceived += Listen;
+            try
+            {
+                foreach ((string name, string file, string warning) in new[]
+                {
+                    ("missing", null, "No save to load. A backup exists"),
+                    ("cut in half", good.Substring(0, good.Length / 2), "The save is damaged. Nothing was loaded. A backup exists"),
+                    ("altered", good.Replace("\"nextHit\":1", "\"nextHit\":2"), "The save is damaged. Nothing was loaded. A backup exists"),
+                    ("empty", "", "The save is damaged. Nothing was loaded. A backup exists"),
+                    ("nonsense", nonsense.ToJson(), "The save is damaged. Nothing was loaded. A backup exists"),
+                    ("other tower", other.ToJson(), "The save is of another tower. Nothing was loaded."),
+                })
+                {
+                    Assert.AreNotEqual(good, file, name);
+                    if (file == null) File.Delete(path);
+                    else File.WriteAllText(path, file);
+                    warnings.Clear();
+                    caster.LoadTower();
+                    yield return null;
+                    Assert.AreEqual(1, warnings.Count, $"{name}: {string.Join("\n", warnings)}");
+                    StringAssert.StartsWith(warning, warnings[0], name);
+                    StringAssert.Contains(path, warnings[0], name);
+                    Assert.AreEqual(name != "other tower", warnings[0].Contains(backup), "Says where the backup is");
+                    Assert.AreSame(tower, spawner.Structure, name);
+                    Assert.AreSame(hits, caster.Hits, name);
+                    Assert.AreEqual(standing, spawner.TakeSnapshot(hits).ToJson(), name);
+                    Assert.AreEqual(bodies, tower.CountDebris().Bodies, name);
+                    Assert.AreEqual(older, File.ReadAllText(backup), name);
+                }
+
+                // The backup under the save's name, as the message says.
+                File.Copy(backup, path, true);
+                caster.UseHitFile = false;
+                warnings.Clear();
+                caster.LoadTower();
+                yield return null;
+                Assert.AreEqual(0, warnings.Count, string.Join("\n", warnings));
+                Assert.AreEqual(older, spawner.TakeSnapshot(caster.Hits).ToJson());
+                Assert.AreEqual(180, spawner.Structure.Live.Count);
+            }
+            finally
+            {
+                Application.logMessageReceived -= Listen;
+            }
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator WhenTheSaveCannotBeWrittenItSaysSo()
+        {
+            caster.SaveTower();
+            string before = File.ReadAllText(path);
+            Hit(RayFrom(new Vector3(10f, 9f, 0.25f)), 4, finish: false);
+            DestructibleStructure tower = spawner.Structure;
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))   // open in another program
+            {
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("^Not saved!"));
+                caster.SaveTower();   // waits for the break
+                caster.LoadTower();   // waits for the save
+                for (int frames = 0; tower.IsBuilding; frames++)
+                {
+                    Assert.Less(frames, 300);
+                    yield return null;
+                }
+                yield return null;
+                yield return null;
+            }
+            Assert.AreEqual(before, File.ReadAllText(path));
+            Assert.AreSame(tower, spawner.Structure, "The older save was not loaded instead");
         }
 
         /// <summary>

@@ -99,10 +99,13 @@ namespace Unascended.Destruction
             Physics.SyncTransforms();
         }
 
+        /// <summary>Name of the tower's data file. A save must be of the same one (Step 6 slice 6d).</summary>
+        public string StructureName => tower != null ? tower.name : "";
+
         /// <summary>What a save stores of the tower as it stands now (Step 6). Needs a spawned tower.</summary>
         /// <param name="hits">Only its counters are saved, not the hits.</param>
         public StructureSnapshot TakeSnapshot(HitLog hits) =>
-            StructureSnapshot.Take(Structure.Live, Structure.Holds, tower.name, hits.SaveSeed, hits.NextNumber);
+            StructureSnapshot.Take(Structure.Live, Structure.Holds, StructureName, hits.SaveSeed, hits.NextNumber);
 
         /// <summary>
         /// Replaces the tower with the one from a save, directly from its chunks and attachments. The caller goes on with the

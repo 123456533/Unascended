@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Text;
 using Unity.Mathematics;
@@ -123,15 +122,6 @@ namespace Unascended.Destruction
             return true;
         }
 
-        /// <summary>One number for everything in a file (the published FNV-1a sum, 64 bits), as text.</summary>
-        private static string Fingerprint(string path)
-        {
-            ulong sum = 14695981039346656037UL;
-            unchecked
-            {
-                foreach (byte b in File.ReadAllBytes(path)) sum = (sum ^ b) * 1099511628211UL;
-            }
-            return sum.ToString("x16", CultureInfo.InvariantCulture);
-        }
+        private static string Fingerprint(string path) => Checksum.Of(File.ReadAllBytes(path));
     }
 }

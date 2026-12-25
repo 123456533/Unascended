@@ -33,6 +33,7 @@ namespace Unascended.Magic
     /// Step 5 slice 5a: the readout counts the debris, a few times per second.
     /// Step 6 slice 6a: K saves what stands of the tower to a file, L replaces the tower with the saved one.
     /// Slice 6c: for debugging, the hit records go in a second file beside it (HitFile). Loading never needs it.
+    /// Slice 6d: a missing, damaged or wrong save gives a message, and the tower stays (SaveFile).
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -241,8 +242,8 @@ namespace Unascended.Magic
         }
 
         /// <summary>
-        /// Writes what stands of the tower and the hit counters to the save file, over the save before. While a break is still
-        /// being built it waits, usually a few frames, and saves the tower as it is then.
+        /// Writes what stands of the tower and the hit counters to the save file. The save before becomes the backup. While a
+        /// break is still being built it waits, usually a few frames, and saves the tower as it is then.
         /// </summary>
         public void SaveTower()
         {
@@ -259,7 +260,17 @@ namespace Unascended.Magic
             saveWaiting = false;
             var watch = Stopwatch.StartNew();
             StructureSnapshot snapshot = spawner.TakeSnapshot(hits);
-            long bytes = SaveFile.Write(SavePath, snapshot);
+            long bytes;
+            try
+            {
+                bytes = SaveFile.Write(SavePath, snapshot);
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                loadWaiting = false;   // or an older tower than the one just saved would appear
+                ShowSaveProblem("Not saved! The file cannot be written.", $"{e.Message}\n{SavePath}");
+                return;
+            }
             ShowSave("Saved", snapshot.chunks.Length, bytes, watch.Elapsed.TotalMilliseconds);
             if (UseHitFile) WriteHitFile();
             if (loadWaiting) LoadTower();
@@ -279,8 +290,9 @@ namespace Unascended.Magic
         }
 
         /// <summary>
-        /// Replaces the tower with the saved one. All debris disappears. Without a save it only says so. While a save is waiting,
-        /// it waits for that one. Without its hit file the tower is the same, and one warning says that the hit list is empty.
+        /// Replaces the tower with the saved one. All debris disappears. Without a good save it only says so and everything stays as
+        /// it is; a backup is mentioned but not loaded (owner decision 2026-12-24). While a save is waiting, it waits for that
+        /// one. Without its hit file the tower is the same, and one warning says that the hit list is empty.
         /// </summary>
         public void LoadTower()
         {
@@ -288,15 +300,18 @@ namespace Unascended.Magic
             if (loadWaiting) return;
             var spawner = FindAnyObjectByType<TowerSpawner>();
             if (spawner == null) return;
-            if (!File.Exists(SavePath))
+            var watch = Stopwatch.StartNew();
+            SaveProblem bad = SaveFile.TryRead(SavePath, spawner.StructureName, out StructureSnapshot snapshot, out string detail);
+            if (bad != SaveProblem.None)
             {
-                saveLine = "No save to load. Press K first.";
-                Debug.LogWarning($"No save to load at {SavePath}", this);
-                RefreshReadout();
+                BackupState backup = SaveFile.LookAtBackup(SavePath, spawner.StructureName);
+                string more = (detail == null ? "" : detail + "\n") + SavePath;
+                if (backup == BackupState.Good && (bad == SaveProblem.Missing || bad == SaveProblem.Damaged))
+                    more += "\nThe backup is an earlier save. To use it, make a copy of it with the name of the save:\n" +
+                            SaveFile.BackupPathFor(SavePath);
+                ShowSaveProblem(SaveFile.Describe(bad, backup), more);
                 return;
             }
-            var watch = Stopwatch.StartNew();
-            StructureSnapshot snapshot = SaveFile.Read(SavePath);   // before the old tower goes: this throws for a bad file
             spawner.Load(snapshot);
             double milliseconds = watch.Elapsed.TotalMilliseconds;
             HitRecord[] earlier = null;
@@ -316,6 +331,14 @@ namespace Unascended.Magic
             structure = null;
             untilDebrisLook = 0f;
             ShowSave("Loaded", spawner.Structure.Live.Count, new FileInfo(SavePath).Length, milliseconds);
+        }
+
+        /// <summary>On screen and in the Console. A warning, not an error: the game goes on and the tower stays.</summary>
+        private void ShowSaveProblem(string message, string detail)
+        {
+            saveLine = message;
+            Debug.LogWarning($"{message.Replace('\n', ' ')}\n{detail}", this);
+            RefreshReadout();
         }
 
         private void ShowSave(string what, int chunks, long bytes, double milliseconds)
@@ -378,7 +401,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 346f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 370f), readout, readoutStyle);
             DrawFluxBar();
         }
 

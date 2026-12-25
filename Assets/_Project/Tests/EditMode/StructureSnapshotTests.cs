@@ -107,7 +107,7 @@ namespace Unascended.Tests
         [Test]
         public void AttachmentsComeFromTheFileAndNotFromTheShapes()
         {
-            StructureSnapshot snapshot = StructureSnapshot.FromJson(Take().ToJson());
+            StructureSnapshot snapshot = Take();
             foreach (SavedChunk chunk in snapshot.chunks) chunk.holds = Array.Empty<int>();
             snapshot.chunks[40].holds = new[] { 3 };   // these do not even touch
             snapshot.chunks[40].areas = new[] { 9f };
@@ -146,11 +146,9 @@ namespace Unascended.Tests
         public void AwkwardNumbersSurviveTheText()
         {
             float[] numbers = { 0f, 0.1f, 1f / 3f, 1e-30f, float.Epsilon, float.MaxValue, 16777217f, -2.9999998f };
-            var snapshot = new StructureSnapshot
-            {
-                version = StructureSnapshot.CurrentVersion, structure = "Name with \"quotes\"", nextChunk = 1, saveSeed = 1u,
-                chunks = new[] { new SavedChunk { corners = numbers, normals = numbers, faceSizes = new int[0], broken = new int[0], loops = new int[0] } },
-            };
+            StructureSnapshot snapshot = Take();
+            snapshot.structure = "Name with \"quotes\" and \u00e9";
+            numbers.CopyTo(snapshot.chunks[0].corners, 0);
             StructureSnapshot back = StructureSnapshot.FromJson(snapshot.ToJson());
             Assert.AreEqual(snapshot.structure, back.structure);
             for (int i = 0; i < numbers.Length; i++)
