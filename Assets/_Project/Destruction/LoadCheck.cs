@@ -34,7 +34,7 @@ namespace Unascended.Destruction
     /// the ways are tried (a known property of the method), and everything is counted in whole newtons, so the
     /// same chunks always give the same answer.
     ///
-    /// Simple on purpose: being squeezed, pulled or pushed sideways all count the same, and nothing tips over.
+    /// Simple on purpose: being squeezed, pulled or pushed sideways all count the same. Tipping over is <see cref="BalanceCheck"/>.
     /// Pure data, no physics. It changes nothing in the lists. The owner must call Dispose.
     /// </summary>
     public sealed class LoadCheck : IDisposable

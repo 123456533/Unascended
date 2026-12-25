@@ -97,6 +97,14 @@ namespace Unascended.Destruction
         [Min(0)]
         [SerializeField] private int mostPillarSpots = 6;
 
+        [Tooltip("Heights at which balance is checked, this far apart in metres. A part above such a height whose center of mass is not over what holds it tips over.")]
+        [Min(0.01f)]
+        [SerializeField] private float balanceStep = 0.5f;
+
+        [Tooltip("Parts smaller than this many cubic metres never tip over, so small ledges stay.")]
+        [Min(0f)]
+        [SerializeField] private float balanceLeastVolume = 8f;
+
         [Header("Landing")]
         [Tooltip("Seconds after a break in which landing cannot break the parts again, so they do not shatter in an endless chain.")]
         [Min(0f)]
@@ -173,6 +181,8 @@ namespace Unascended.Destruction
         public float GripAfterSeconds => gripAfterSeconds;
         public FractureAmounts PillarCracks => pillarCracks;
         public int MostPillarSpots => mostPillarSpots;
+        public float BalanceStep => balanceStep;
+        public float BalanceLeastVolume => balanceLeastVolume;
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
         public float LandingLeastVolume => landingLeastVolume;

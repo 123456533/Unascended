@@ -611,7 +611,8 @@ namespace Unascended.Destruction
         public double FloorArea(int index) => FloorArea(index, out _);
 
         /// <param name="middle">The middle of where it stands on the floor, or zero when it does not.</param>
-        public double FloorArea(int index, out double3 middle)
+        /// <param name="outline">Leave out, or gets the corners of where it stands on the floor added to it.</param>
+        public double FloorArea(int index, out double3 middle, NativeList<double3> outline = default)
         {
             ConvexPiece info = shapes.Pieces[index];
             double sum = 0.0;
@@ -620,6 +621,7 @@ namespace Unascended.Destruction
             {
                 ConvexFace face = shapes.Faces[info.FaceStart + f];
                 if (!LiesOnFloor(shapes, info, face)) continue;
+                for (int k = 0; k < face.LoopCount && outline.IsCreated; k++) outline.Add(SeamTurner.Corner(shapes, info, face, k));
                 double3 area = double3.zero, first = SeamTurner.Corner(shapes, info, face, 0);
                 for (int k = 1; k + 1 < face.LoopCount; k++)
                 {

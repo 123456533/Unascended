@@ -166,6 +166,9 @@ namespace Unascended.Tests
                         problems.Add($"{label}: pillar cracks make {cracks.nearPieces} near and {cracks.largePieces} large pieces, " +
                                      "they need at least 1 near piece and 2 in total.");
                     if (fracture.MostPillarSpots < 0) problems.Add($"{label}: most pillar spots is {fracture.MostPillarSpots}, it must not be negative.");
+                    if (!(fracture.BalanceStep >= 0.01f) || float.IsInfinity(fracture.BalanceStep))
+                        problems.Add($"{label}: balance step is {fracture.BalanceStep}, it must be at least 0.01 and finite.");
+                    CheckAtLeast(fracture.BalanceLeastVolume, "balance least volume", label, problems);
                     CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
                     if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
                     CheckAtLeast(fracture.LandingLeastVolume, "landing least volume", label, problems);

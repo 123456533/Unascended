@@ -193,6 +193,9 @@ namespace Unascended.Tests
         [TestCase("blockedWithin", float.PositiveInfinity, "blocked within must be a finite")]
         [TestCase("pillarCracks.reach", 0.01f, "pillar cracks reach is 0.01")]
         [TestCase("pillarCracks.reach", float.NaN, "pillar cracks reach is NaN")]
+        [TestCase("balanceStep", 0f, "balance step is 0")]
+        [TestCase("balanceStep", float.PositiveInfinity, "balance step is")]
+        [TestCase("balanceLeastVolume", -1f, "balance least volume is -1")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);

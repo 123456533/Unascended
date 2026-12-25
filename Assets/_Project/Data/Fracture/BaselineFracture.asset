@@ -42,6 +42,8 @@ MonoBehaviour:
     nearPieces: 16
     largePieces: 1
   mostPillarSpots: 6
+  balanceStep: 0.5
+  balanceLeastVolume: 8
   landingPauseSeconds: 0.25
   landingLeastVolume: 1
   splitLeastVolume: 8

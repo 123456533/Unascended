@@ -189,7 +189,8 @@ namespace Unascended.Destruction
         public double TouchingArea(in ConvexPieces shapes, int first, int second) => TouchingArea(shapes, first, second, out _);
 
         /// <param name="middle">The middle of where they touch, or zero when they do not.</param>
-        public double TouchingArea(in ConvexPieces shapes, int first, int second, out double3 middle)
+        /// <param name="outline">Leave out, or gets the corners of every face over which they touch added to it.</param>
+        public double TouchingArea(in ConvexPieces shapes, int first, int second, out double3 middle, NativeList<double3> outline = default)
         {
             ConvexPiece a = shapes.Pieces[first], b = shapes.Pieces[second];
             double sum = 0.0;
@@ -210,6 +211,7 @@ namespace Unascended.Destruction
                     for (int k = 0; k < face.LoopCount; k++) polygon.Add(SeamTurner.Corner(shapes, a, face, k));
                     for (int h = 0; h < b.FaceCount && polygon.Length > 2; h++)
                         if (h != g) SeamTurner.Trim(shapes, b, shapes.Faces[b.FaceStart + h], ref polygon, ref next);
+                    if (outline.IsCreated && polygon.Length > 2) outline.AddRange(polygon.AsArray());
                     double3 area = double3.zero;
                     for (int k = 1; k + 1 < polygon.Length; k++)
                     {
