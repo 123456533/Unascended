@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -8,12 +10,13 @@ using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace Unascended.Tests
 {
     /// <summary>
     /// Saves the tower to a real file and loads it into a freshly started scene, like stopping Play and starting it again (Step 6
-    /// slices 6a and 6b). Uses its own file, never the player's save.
+    /// slices 6a to 6c). Uses its own files, never the player's save.
     /// </summary>
     public class SaveLoadTests
     {
@@ -25,14 +28,16 @@ namespace Unascended.Tests
         public IEnumerator SetUp()
         {
             path = Path.Combine(Application.temporaryCachePath, "SaveLoadTests", "test.json");
-            if (File.Exists(path)) File.Delete(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            TearDown();
             yield return StartScene();
         }
 
         [TearDown]
         public void TearDown()
         {
-            if (File.Exists(path)) File.Delete(path);
+            File.Delete(path);
+            File.Delete(HitFile.PathFor(path));
         }
 
         private IEnumerator StartScene()
@@ -42,6 +47,7 @@ namespace Unascended.Tests
             caster = Object.FindAnyObjectByType<BaselineCaster>();
             spawner = Object.FindAnyObjectByType<TowerSpawner>();
             Assert.AreEqual(SaveFile.DefaultPath, caster.SavePath);
+            Assert.IsTrue(caster.UseHitFile, "On in the Editor");
             caster.SavePath = path;
         }
 
@@ -121,6 +127,87 @@ namespace Unascended.Tests
             Assert.AreEqual(180, tower.Live.Count);
         }
 
+        /// <summary>
+        /// Loads one save with its hit file, without it, with a wrong or damaged one and with the setting off. The tower must be
+        /// the same to the last character of a new save, and so must the next break. Only the list of old hits differs.
+        /// </summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheTowerLoadsTheSameWithAndWithoutTheHitFile()
+        {
+            const int count = 5;
+            for (int n = 0; n < count; n++)
+            {
+                Hit(RayFrom(Quaternion.Euler(0f, 80f * n, 0f) * new Vector3(10f, 0f, 0.25f) + (6f + 2f * n) * Vector3.up), 1 + (n + 2) % 4);
+                yield return null;
+            }
+            caster.SaveTower();
+            HitRecord[] records = caster.Hits.Hits.ToArray();
+            string saved = File.ReadAllText(path), hitFile = HitFile.PathFor(path), good = File.ReadAllText(hitFile);
+            RaycastHit next = RayFrom(new Vector3(10f, 12.7f, 0.25f));
+            HitRecord expected = Hit(next, 4);
+            float3[] corners = Corners();
+
+            // The same scene and save seed, one hit further on.
+            string otherPath = path + ".other.json", other;
+            caster.SavePath = otherPath;
+            caster.SaveTower();
+            other = File.ReadAllText(HitFile.PathFor(otherPath));
+            File.Delete(otherPath);
+            File.Delete(HitFile.PathFor(otherPath));
+            caster.SavePath = path;
+
+            var cases = new (string name, string file, bool on, string warning)[]
+            {
+                ("with it", good, true, null),
+                ("without it", null, true, "there is no hit file"),
+                ("of another save", other, true, "belongs to another save"),
+                ("damaged", good.Substring(0, good.Length / 2), true, "cannot be read"),
+                ("switched off", null, false, null),
+            };
+            var warnings = new List<string>();
+            void Listen(string message, string stack, LogType type)
+            {
+                if (type != LogType.Log) warnings.Add(message);
+            }
+            Application.logMessageReceived += Listen;
+            try
+            {
+                foreach ((string name, string file, bool on, string warning) in cases)
+                {
+                    if (file == null) File.Delete(hitFile);
+                    else File.WriteAllText(hitFile, file);
+                    caster.UseHitFile = on;
+                    warnings.Clear();
+                    caster.LoadTower();
+                    yield return null;
+                    Assert.AreEqual(warning == null ? 0 : 1, warnings.Count, $"Warnings, {name}: {string.Join("\n", warnings)}");
+                    if (warning != null) StringAssert.Contains(warning, warnings[0]);
+                    Assert.AreEqual(saved, spawner.TakeSnapshot(caster.Hits).ToJson(), $"The tower, {name}");
+                    CollectionAssert.AreEqual(file == good ? records.Select(r => (r.Number, r.Seed, r.LocalPosition)) : Array.Empty<(int, uint, float3)>(),
+                        caster.Hits.Hits.Select(r => (r.Number, r.Seed, r.LocalPosition)), $"The hit list, {name}");
+                    HitRecord record = Hit(HitAgain(next), 4);
+                    Assert.AreEqual((expected.Number, expected.Seed), (record.Number, record.Seed), name);
+                    CollectionAssert.AreEqual(corners, Corners(), $"The next break, {name}");
+                }
+            }
+            finally
+            {
+                Application.logMessageReceived -= Listen;
+            }
+
+            caster.SaveTower();
+            Assert.IsFalse(File.Exists(hitFile), "Switched off, so not written either");
+        }
+
+        /// <summary>The same shot at the tower that stands now, at exactly the same spot.</summary>
+        private RaycastHit HitAgain(RaycastHit before)
+        {
+            RaycastHit again = RayFrom(new Vector3(10f, before.point.y, 0.25f));
+            Assert.Less(Vector3.Distance(again.point, before.point), 1e-4f);
+            again.point = before.point;
+            return again;
+        }
+
         [UnityTest, Timeout(60000)]
         public IEnumerator SavingWaitsForTheBreakAndLoadingForTheSave()
         {
@@ -155,7 +242,7 @@ namespace Unascended.Tests
                 yield return null;
             }
             caster.SaveTower();
-            string saved = File.ReadAllText(path);
+            string saved = File.ReadAllText(path), savedHits = File.ReadAllText(HitFile.PathFor(path));
             var before = Objects();
             RaycastHit next = RayFrom(new Vector3(10f, 12.7f, 0.25f));
             int chunk = next.collider.GetComponent<ImpactTarget>().SlabId;
@@ -168,9 +255,10 @@ namespace Unascended.Tests
             yield return null;
             AssertSameObjects(before);
             Assert.AreEqual(8, caster.Hits.NextNumber);
-            Assert.AreEqual(0, caster.Hits.Hits.Count, "The hits themselves are not in the save");
+            Assert.AreEqual(8, caster.Hits.Hits.Count, "From the hit file");
             caster.SaveTower();
             Assert.AreEqual(saved, File.ReadAllText(path), "Saved again");
+            Assert.AreEqual(savedHits, File.ReadAllText(HitFile.PathFor(path)), "The hit records again");
 
             // The same hit again, at exactly the same spot. A new shot meets the new colliders there too.
             RaycastHit again = RayFrom(new Vector3(10f, 12.7f, 0.25f));

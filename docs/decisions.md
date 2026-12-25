@@ -664,6 +664,16 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Size in the test: 310.2 KB after 50 mixed hits (271 chunks, 545 attachments). 6e measures properly.
   - Tests: EditMode 653 to 661, PlayMode 17 to 19. The 50-hit test loads without fracture data and without hit records.
 
+- Slice 6c built (2026-12-24, waits for the owner's Play check): the hit records go in a second file that no save needs. Code choices (not game rules):
+  - `HitFile` (`Destruction/`) writes `baseline.hits.json` beside `baseline.json` each time `K` saves, one line per hit, and `L` reads it back into the debug list. The tower itself only ever comes from the save.
+  - Two saves can have the same save seed and number of hits (the test scene always uses 12345). So the hit file holds a *fingerprint* of its save: one number worked out from every byte of that file.
+  - Missing, damaged or from another save: one warning in the Console, an empty hit list, and the tower loads as always. Hits go on with the numbers and seeds from the save.
+  - Settings in `Data/Saves/BaselineSave.asset`: `hitFile` (development only, always, never; now development only, so off in a shipped game) and `mostHits` (4,000). Switched off, the file is neither written nor read, and there is no warning.
+  - The list in memory drops the oldest hits first. `HitLog.NextNumber` is counted separately, and `BreakMeasurement` uses it instead of the length of the list.
+  - Determinism test, apart from saving: 57 hits (50 on the wall, some on fallen chunks, then the base cut) go through the file to an untouched tower. The same chunks, marks and attachments stand before the cut (271 chunks after the first 50 hits) and after it (1 chunk). Replaying only works while no hits have been dropped.
+  - Size: 21.4 KB for 57 hits.
+  - Tests: EditMode 661 to 674, PlayMode 19 to 20.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes.
@@ -676,7 +686,11 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6b closed)
+## Work stopped here (2026-12-24, Step 6 slice 6c waits for the Play check)
+
+Slice 6c (hit log as a debug tool) is built and committed in two parts: EditMode 674 of 674, PlayMode 20 of 20. The owner still has to check it in Play mode: delete the hit file, load, and the tower is still right. After that, in a fresh session: slice 6d only (file safety, format fixed as version 1), nothing of it is built. Then 6e (measure, close Step 6), then raise load-bearing failure.
+
+### Before that (Step 6 slice 6b closed)
 
 Slice 6b (broken towers) is built and committed in two parts: EditMode 661 of 661, PlayMode 19 of 19. The owner checked it in Play mode and it is closed. Next, in a fresh session: slice 6c only (hit log as a debug tool). Nothing of it is built.
 - Build: a debug setting that writes the hit log to its own file (on in development, off by default in a shipped game), and a cap of the 4,000 most recent hits in memory (tune, in a data file). Details: "Hit log is debug-only and capped" and 6c in the Step 6 plan, both above.

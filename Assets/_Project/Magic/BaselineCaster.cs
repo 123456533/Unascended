@@ -32,6 +32,7 @@ namespace Unascended.Magic
     /// Step 4 slice 4a2: debug key B cuts the tower's base with real tier 4 hits, without icicles (BaseCut).
     /// Step 5 slice 5a: the readout counts the debris, a few times per second.
     /// Step 6 slice 6a: K saves what stands of the tower to a file, L replaces the tower with the saved one.
+    /// Slice 6c: for debugging, the hit records go in a second file beside it (HitFile). Loading never needs it.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -111,7 +112,10 @@ namespace Unascended.Magic
         /// <summary>The save file. Tests use another one, so they never touch the player's.</summary>
         public string SavePath { get; set; }
 
-        /// <summary>The recorded hits. A new list after loading, which goes on with the save's seed and hit number.</summary>
+        /// <summary>Debug setting from the save data file: keep the hit records in a file beside the save. Tests change it.</summary>
+        public bool UseHitFile { get; set; }
+
+        /// <summary>The most recent hits. A new list after loading, which goes on with the save's seed and hit number.</summary>
         public HitLog Hits => hits;
 
         /// <summary>Current power. 0 before the scene starts.</summary>
@@ -155,7 +159,8 @@ namespace Unascended.Magic
             markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
             dissolving = new DissolveEffect("Dissolving stone", spell.DissolveLook, transform);
             dissolving.WarmUp();
-            hits = new HitLog(save.SaveSeed);
+            UseHitFile = save.UsesHitFile;
+            hits = new HitLog(save.SaveSeed, 0, save.MostHits);
             RefreshReadout();
         }
 
@@ -256,12 +261,26 @@ namespace Unascended.Magic
             StructureSnapshot snapshot = spawner.TakeSnapshot(hits);
             long bytes = SaveFile.Write(SavePath, snapshot);
             ShowSave("Saved", snapshot.chunks.Length, bytes, watch.Elapsed.TotalMilliseconds);
+            if (UseHitFile) WriteHitFile();
             if (loadWaiting) LoadTower();
+        }
+
+        /// <summary>After the save, which it must match. If it fails, the save is still good.</summary>
+        private void WriteHitFile()
+        {
+            try
+            {
+                HitFile.Write(SavePath, hits);
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"The tower is saved, but its hit records are not: {e.Message}", this);
+            }
         }
 
         /// <summary>
         /// Replaces the tower with the saved one. All debris disappears. Without a save it only says so. While a save is waiting,
-        /// it waits for that one.
+        /// it waits for that one. Without its hit file the tower is the same, and one warning says that the hit list is empty.
         /// </summary>
         public void LoadTower()
         {
@@ -279,8 +298,12 @@ namespace Unascended.Magic
             var watch = Stopwatch.StartNew();
             StructureSnapshot snapshot = SaveFile.Read(SavePath);   // before the old tower goes: this throws for a bad file
             spawner.Load(snapshot);
-            hits = new HitLog(snapshot.saveSeed, snapshot.nextHit);
             double milliseconds = watch.Elapsed.TotalMilliseconds;
+            HitRecord[] earlier = null;
+            if (UseHitFile && !HitFile.TryRead(SavePath, snapshot.nextHit, out earlier, out string problem))
+                Debug.LogWarning($"The tower is loaded and complete, but without its old hit records: {problem}. They are only for " +
+                                 $"debugging.\n{HitFile.PathFor(SavePath)}", this);
+            hits = new HitLog(snapshot.saveSeed, snapshot.nextHit, save.MostHits, earlier);
 
             // Nothing of the old tower goes on: icicles in the air, markers, a running base cut, the last break.
             icicles.Dispose();
