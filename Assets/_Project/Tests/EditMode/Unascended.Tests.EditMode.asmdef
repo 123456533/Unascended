@@ -6,6 +6,7 @@
         "UnityEditor.TestRunner",
         "Unascended.Destruction",
         "Unascended.Magic",
+        "Unascended.Tests.PlayMode",
         "Unity.Collections",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework"
