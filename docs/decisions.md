@@ -779,6 +779,22 @@ Newest at the bottom. Add the date, the decision and the reason.
   - New: `BalanceCheckTests`, `TipOverTests` (EditMode) and `TipOverPlayTests` (PlayMode: same stump at 4 frame rates, the top moves toward the cut). The last two allow one jammed top in a series (1 of 8 cuts, 1 of 4 runs), because of the 4 of 84 above.
   - EditMode 760 to 802, PlayMode 24 to 25.
 
+- Slice L4 built (2026-12-25): measured, and what gives way moved to a frame of its own. Waits for the owner's Play check. Numbers: `docs/spike-results.md`.
+  - The warm-up practises both checks on a tower of its own (`TowerSpawner.PractiseChecks`). `measure-breaks.ps1 -Checks` reports their time.
+  - `B` made frames of 38 to 43 ms, also with the warm-up. Tried first, as the owner asked: checking only near the damage. It saved nothing, because the checks take under 2 ms of that frame, and was not kept.
+  - Chosen by the owner from four options: what gives way after a hit (checks, pillar cracks, what falls then) happens in the next frame. `B` now takes 22 to 24 ms. Not chosen: fewer pillar cracks, faster code, accepting the long frame.
+  - The same hits still leave the same tower at any frame rate: if another hit comes first, the hit before is finished before the new one counts. Two hits like that in one frame can still make a long frame (not measured). Saves wait for it too.
+  - `DestructibleStructure.GivesWayInNextFrame` is set in Play mode. In EditMode tests everything still happens at once, unless a test asks for it. `LastHitBreak` holds the complete result of the latest hit.
+  - `BaseCut` now looks at the tower itself to see whether the top fell, so `BaseCut.Report` is gone.
+  - The rules, the amounts and the save format did not change.
+- Tests and measurements changed by slice L4:
+  - `SameTowerTests`: compares what stands before each hit instead of right after it, because the collapse is not complete right after. Everything else is as strict as before.
+  - `TipOverPlayTests`: reads the result once the break is complete, same reason.
+  - `SaveLoadTests` (base cut): reads the biggest group once the cut is over, same reason.
+  - `BrokenTowerSaveTests`, `DebrisRemovalTests`, `FallingTests`, `LandingTests`: only the call to `BaseCut.Report` was removed.
+  - New: `WarmUpAlsoPractisesTheLoadAndTheBalanceCheck`, `GivingWayInTheNextFrameLeavesTheSameTowerAlsoWithAHitInBetween`. EditMode 802 to 804, PlayMode 25.
+  - The save measurement makes its fixed hits inside the game's own part of a frame now. Before, that part left them out.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4.
@@ -804,7 +820,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - A tipping top jams on the rubble of its crushed edge in about 5% of cuts (L3). Another hit may free it. Related: the top that sinks onto its own rubble below. The owner finds it fine for now (2026-12-25). When: not set.
 - A tipping part comes off along the seams between chunks, so straight slab edges can show there (L3). The owner had no objection in the Play check. When: with the full stress version.
 - Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
-- The time for the load check grows with the number of chunks (L1): 0.4 ms for the whole tower in tests, not measured with many chunks or in Play. Bigger buildings may need to check only near the damage. When: L4, then with cities.
+- The time for the checks grows with the number of chunks (measured in L4): load 0.5 ms and balance 1.4 ms with 180 chunks, 2.9 and 9.3 ms with about 550. Checking only near the damage did not help on this tower (tried in L4). Buildings with many more chunks need another way. When: with cities.
+- A worn-down tower falls in one long frame (L4): with 674 chunks standing, after about 170 weak hits, 83 to 85 ms, and then 39 ms for letting the bodies go. The limit is 33 ms. Most of it is moving the fallen chunks from one list to the other. Options: make that faster, or spread it over more frames. When: the owner decides.
+- The first strong hit after starting Unity has no room left (L4): 23 to 34 ms, limit 33. When: Burst pass, or the owner decides.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
 - Debris is not saved (owner, 2026-12-24): fallen sections, even a large fallen top, are gone after loading. If it feels wrong, save large fallen sections later. When: not set.
@@ -814,7 +832,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
-- Loading makes one long frame (2026-12-24): 60 ms with 405 chunks, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
+- Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
 ## Work stopped here (2026-12-25, load-bearing slice L3 closed)
 

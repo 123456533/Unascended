@@ -365,3 +365,58 @@ Median / longest of 5 saves with the hit file off.
 - **No save makes a frame over 33 ms any more:** longest 15.7 ms in 124 saves (hit file on and off, and while the top fell).
 - The files have the same sizes as before. That they are the same to the last byte as a direct save is an automated test.
 - Loading was not changed: up to 120 ms in one frame with 715 chunks.
+
+## Load-bearing failure (slice L4, 2026-12-25)
+
+`tools/measure-breaks.ps1 -Checks`, in the Editor's Play mode, power 1.00 (tier 4), Game view 1707 x 768, VSync off. Longest frame is the game's own part. "Check" is the most time in one frame. Limit: no frame over 33 ms.
+
+A hit that fells something now takes two frames: the hit's own cracks in the first, what gives way after it (checks, pillar cracks, taking out what falls) in the second.
+
+| Case | Average fps | Longest frame | Load check | Balance check |
+|---|---|---|---|---|
+| Untouched tower, 2 runs | 473 and 412 | 4.2 and 4.7 ms | does not run | does not run |
+| 5 single shots, 2 runs | 332 to 410 and 292 to 356 | 23.1 and 30.5 ms | up to 0.7 ms | up to 3.0 ms |
+| `B`, 2 runs | 313 and 334 | 24.0 and 22.1 ms | 1.8 and 1.4 ms | 1.3 and 1.2 ms |
+| Cut from one side, tier 3, 2 runs | 310 and 335 | 25.4 and 21.3 ms | 0.7 and 0.5 ms | 1.8 and 1.5 ms |
+| `K`, 3 times, 2 runs | 323 and 311 | 6.9 and 6.9 ms | does not run | does not run |
+| `L`, 3 times, 2 runs (219 chunks) | 377 and 360 | **40.1 and 42.9 ms** | does not run | does not run |
+| Shot after `L`, 2 runs | 359 and 350 | 18.6 and 17.7 ms | 0.7 ms | 3.5 and 3.1 ms |
+
+**`B` before and after:**
+
+| Version | Longest frame of `B` |
+|---|---|
+| Before L4, 2 runs | 43.5 and 37.5 ms |
+| Checks in the warm-up, 2 runs | 40.8 and 42.9 ms |
+| Trial: checking only near the damage, 1 run | 42.6 ms |
+| What gives way in the next frame, 2 runs | 24.0 and 22.1 ms |
+
+- **The checks were not the problem.** In the long frame of `B` they took under 2 ms. The pillar cracks took 10 ms and working out what falls 11 ms, on top of the hit's own cracks.
+- Checking only near the damage (everything more than 5 m above the hit counts as one block) saved nothing that could be measured. Not kept.
+- The warm-up practises both checks, but no clear gain could be measured. It takes about 245 ms while the scene loads (EditMode).
+- `L` is over the limit, as before L4. Accepted for now, see the Revisit list in `docs/decisions.md`.
+
+**The collapses and quick shots of Steps 4 and 5 again** (`-Collapse` and `-Rapid`). They replace the older numbers, which are from before pillars gave way.
+
+| Case | Longest frame | Average fps right after | Most bodies | Draw calls right after |
+|---|---|---|---|---|
+| `B`, 2 runs | 30.1 and 27.1 ms | 286 and 265 | 220 and 224 | 3,264 and 3,412 |
+| `B` with 12 quick shots, 2 runs | 28.8 and 24.2 ms | 244 and 230 | 300 and 300 | 3,923 and 4,059 |
+| 15 quick shots | **33.9 ms** | 244 | 300 | 4,196 |
+| Shots 16 to 50 | 22.1 ms | 254 | 300 | 4,226 |
+
+- **33.9 ms is just over the limit.** It is the first strong hit after starting Unity, nothing gave way in it. The computer was slower during that run (341 fps for the untouched tower instead of about 470). First hits took 22.9 to 33.9 ms in L4, so there is no room left there.
+
+**Many chunks** (`-Save -Pattern tier1`: weak hits all around until the tower falls):
+
+| Hits | Chunks at the end | Load check | Balance check | Longest frame |
+|---|---|---|---|---|
+| 1 to 10 | 232 | 0.7 ms | 3.1 ms | 15.8 ms |
+| 21 to 50 | 405 | 1.9 ms | 6.3 ms | 14.2 ms |
+| 51 to 100 | 554 | 2.9 ms | 9.3 ms | 18.6 ms |
+| 101 to 200, the tower falls at hit 170 | 150 | 6.7 ms | 11.9 ms | **84.8 and 82.6 ms** |
+
+- **A tower worn down by about 170 weak hits makes two frames over the limit when it falls:** 83 to 85 ms, and 39 ms when the bodies are let go. It had 674 chunks. 49 ms of the first frame is taking the 493 chunks that fall out of the list, 20 ms the pillar cracks, 7 ms the load check. Not solved, see the Revisit list.
+- Checking only near the damage did not solve this one either: 76.3 ms, and 46.8 ms for letting go (1 run).
+- The top falls at hit 170 now, before L1 it was hit 343.
+- Not measured: a built game, a 3840 x 2160 view, more than one tower.

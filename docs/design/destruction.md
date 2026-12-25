@@ -38,7 +38,7 @@ Owner requirement (2026-12-24). Structures should break under stress, not only w
    - Built (L1): with damage spread around the base, the top falls when about 60% of the base is gone (owner, tune). Pillars break at once, without a warning.
    - Built (L2): an overloaded pillar cracks like from a hit, starting where the weight was too much, in the smaller of the two chunks there. At most 6 spots crack per hit (tune); other overloaded pillars come loose in one piece. The cracks run on into the part that falls, never into sound wall.
    - Built (L3): balance. At heights 0.5 m apart (tune), a connected part of at least 8 m³ (tune) whose center of mass is not over the outline around what still holds it lets go, and physics tips it over. A tower cut from one side falls toward the cut when just over half of its base is gone. Exactly half still stands. The stones at the edge it tips over are crushed, because all the weight comes down on them. They count toward the 6 spots per hit.
-   - It is checked at each hit, never when loading.
+   - It is checked at each hit, never when loading. What gives way follows in the next frame, because together with the hit it is too much for one (L4).
 2. Full: later, after the baseline test. Stress concentrates and spreads through a structure, and cracks form along the lines of stress.
 
 Mechanical properties are defined once per material, in its data file. The same ones should drive penetration energy, landing damage and load-bearing failure.
