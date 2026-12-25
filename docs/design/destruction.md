@@ -31,6 +31,18 @@ Source: the owner's design decisions in chat and the game idea document (2026-12
 - Budgets: a cap on live physics chunks, a minimum chunk size (set per progression stage), debris that settles into the world or dissolves, and heavy work spread across frames or run in Burst jobs.
 - Draw-call risk: draw calls grow with damage (867 for the untouched tower, 13,262 after 50 tier 4 shots), because every chunk is drawn on its own. The approved plan in `docs/decisions.md` (one material, merged meshes for chunks that don't move, cheaper shadows) is done after the debris limit (Step 5) and before Step 7.
 
+## Material-based stress fracturing (planned, not built)
+Owner requirement (2026-12-24). Structures should break under stress, not only where they are hit, and how they do depends on the material. It comes in two versions:
+
+1. Simple, load-bearing: right after Step 6. Each connection between chunks has a strength that comes from its contact area and its material. It is compared with the weight above it. A connection that carries too much gives way. This uses the same attachment graph as the collapse.
+2. Full: later, after the baseline test. Stress concentrates and spreads through a structure, and cracks form along the lines of stress.
+
+Mechanical properties are defined once per material, in its data file. The same ones should drive penetration energy, landing damage and load-bearing failure.
+
+- Exist already: hardness tier, indestructible flag, density, landing strength (`strength`: the energy per cubic metre a body takes unharmed when it lands), and the least area over which two chunks hold on to each other (`leastHoldingArea`).
+- Candidates to add: strength under compression (being squeezed), strength under tension (being pulled), toughness (energy needed to break it), and brittle or ductile behaviour (snaps suddenly, or bends first).
+- Open: the exact list, and how the existing landing strength relates to toughness, since both are about energy.
+
 ## Penetration (planned, not built)
 Large-mass projectiles can penetrate: the front shatters on impact and the remaining mass continues into the structure, losing energy as it breaks material, until it stops or exits. This will be a simplified deterministic energy model, not a full physics simulation. Debris from shattering is visual physics.
 
