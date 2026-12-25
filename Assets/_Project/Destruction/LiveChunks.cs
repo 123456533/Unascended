@@ -225,7 +225,7 @@ namespace Unascended.Destruction
         /// ones in the list. A piece is anchored only if the chunk was, and the piece itself stands on
         /// the floor.
         /// </summary>
-        /// <param name="loose">True for a pillar that gives way: its pieces hold on to nothing.</param>
+        /// <param name="loose">True for a pillar that comes loose without cracks: it holds on to nothing any more.</param>
         public int Break(int id, int pieceCount, uint seed, bool loose = false)
         {
             // Fracture first: if it throws, the list is still untouched.
@@ -256,8 +256,13 @@ namespace Unascended.Destruction
         /// <paramref name="brokenIds"/>, in number order, and returns how many pieces were made (0: nothing
         /// broke). They are the last ones in the list, ordered by the first chunk they come from.
         /// </summary>
+        /// <param name="only">
+        /// For an overloaded pillar (load-bearing failure, slice L2): only the chunk that was hit, these, and what was let go
+        /// (<see cref="LetGo"/>) break, so sound wall beside the pillar stays whole. Pieces that are loose already stay
+        /// as they are. Leave out for a hit, which breaks everything in reach.
+        /// </param>
         public int BreakAround(int hitId, float3 hit, in FractureAmounts amounts, float grazeDepth, float smallestToBreak,
-            uint seed, NativeList<int> brokenIds)
+            uint seed, NativeList<int> brokenIds, NativeArray<int> only = default)
         {
             brokenIds.Clear();
             int hitIndex = IndexOf(hitId);
@@ -267,7 +272,7 @@ namespace Unascended.Destruction
             inReach.Clear();
             inReachIds.Clear();
             var taken = new NativeArray<bool>(chunks.Length, Allocator.Temp);
-            int hitShape = -1, body = chunks[hitIndex].Body, side = chunks[hitIndex].Side;
+            int hitShape = -1, body = chunks[hitIndex].Body;
             for (int i = 0; i < chunks.Length; i++)
             {
                 if (chunks[i].Body != body)
@@ -277,6 +282,7 @@ namespace Unascended.Destruction
                 }
                 if (i != hitIndex && !Reaches(i, hit, amounts.reach - grazeDepth)) continue;
                 if (chunks[i].Level != ChunkLevel.Slab && SizeOf(i) < smallestToBreak) continue;
+                if (only.IsCreated && i != hitIndex && (chunks[i].Loose || chunks[i].Side == 0 && !only.Contains(chunks[i].Id))) continue;
                 if (i == hitIndex) hitShape = inReach.Count;
                 shapes.CopyTo(i, ref shape);
                 inReach.Add(shape);
@@ -324,7 +330,7 @@ namespace Unascended.Destruction
             // What each piece comes from. Parts come chunk by chunk, so the first one seen has the lowest number.
             int firstId = NextId, made = joined.Count;
             var from = new NativeArray<LiveChunk>(made, Allocator.Temp);
-            for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true, Body = body, Side = side };
+            for (int i = 0; i < made; i++) from[i] = new LiveChunk { ParentId = Chunk.NoParent, PartOfWall = true, Body = body };
             int part = 0;
             for (int s = 0; s < inReachIds.Length; s++)
             {
@@ -341,6 +347,9 @@ namespace Unascended.Destruction
                         if (origin.ParentId == Chunk.NoParent) origin.ParentId = parent.Id;
                         if (parent.Level > origin.Level) origin.Level = parent.Level;
                         origin.Anchored |= parent.Anchored;
+                        // A piece across the line between what falls and what stands goes with what falls. In a fallen body
+                        // all chunks have the same number here.
+                        origin.Side = math.max(origin.Side, parent.Side);
                         // The points of the small pieces come first, then those of the leftovers. A leftover of a
                         // small piece is not part of the wall: there were already cracks around it.
                         origin.PartOfWall &= piecePoints[part] >= amounts.nearPieces &&
@@ -540,8 +549,9 @@ namespace Unascended.Destruction
         }
 
         /// <summary>
-        /// Makes these chunks let go of all others, though they still touch: they are too heavy for what holds them
-        /// (<see cref="LoadCheck"/>). Among each other they stay attached, so they fall together.
+        /// Makes these chunks of a structure let go of all others and of the floor, though they still touch: they are too heavy
+        /// for what holds them (<see cref="LoadCheck"/>). Among each other they stay attached, so they fall together, and
+        /// so do the pieces they break into.
         /// </summary>
         public void LetGo(NativeArray<int> ids)
         {
@@ -551,6 +561,7 @@ namespace Unascended.Destruction
                 if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
                 LiveChunk chunk = chunks[index];
                 chunk.Side = 1;
+                chunk.Anchored = false;
                 chunks[index] = chunk;
             }
         }
@@ -595,19 +606,29 @@ namespace Unascended.Destruction
         }
 
         /// <summary>Over how many square metres a chunk stands on the floor. 0 when it does not.</summary>
-        public double FloorArea(int index)
+        public double FloorArea(int index) => FloorArea(index, out _);
+
+        /// <param name="middle">The middle of where it stands on the floor, or zero when it does not.</param>
+        public double FloorArea(int index, out double3 middle)
         {
             ConvexPiece info = shapes.Pieces[index];
             double sum = 0.0;
+            middle = double3.zero;
             for (int f = 0; f < info.FaceCount; f++)
             {
                 ConvexFace face = shapes.Faces[info.FaceStart + f];
                 if (!LiesOnFloor(shapes, info, face)) continue;
                 double3 area = double3.zero, first = SeamTurner.Corner(shapes, info, face, 0);
                 for (int k = 1; k + 1 < face.LoopCount; k++)
-                    area += math.cross(SeamTurner.Corner(shapes, info, face, k) - first, SeamTurner.Corner(shapes, info, face, k + 1) - first) * 0.5;
+                {
+                    double3 b = SeamTurner.Corner(shapes, info, face, k), c = SeamTurner.Corner(shapes, info, face, k + 1);
+                    double3 triangle = math.cross(b - first, c - first) * 0.5;
+                    area += triangle;
+                    middle += math.length(triangle) * (first + b + c) / 3.0;
+                }
                 sum += math.length(area);
             }
+            middle = sum > 0.0 ? middle / sum : double3.zero;
             return sum;
         }
 
@@ -636,7 +657,8 @@ namespace Unascended.Destruction
                 Id = NextId++,
                 ParentId = origin.ParentId,
                 Level = origin.Level < ChunkLevel.Rubble ? origin.Level + 1 : ChunkLevel.Rubble,
-                Anchored = origin.Anchored && StandsOnFloor(shapes, shapes.Count - 1),
+                // What was let go does not get hold of the floor again, also when it is joined with a piece that stands.
+                Anchored = origin.Anchored && (origin.Side == 0 || origin.Body != 0) && StandsOnFloor(shapes, shapes.Count - 1),
                 PartOfWall = origin.PartOfWall,
                 Loose = origin.Loose,
                 Body = origin.Body,

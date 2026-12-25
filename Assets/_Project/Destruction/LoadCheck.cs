@@ -4,6 +4,25 @@ using Unity.Mathematics;
 
 namespace Unascended.Destruction
 {
+    /// <summary>A place where a structure cannot carry its weight, and the chunk that cracks there (slice L2).</summary>
+    public struct OverloadedSpot
+    {
+        /// <summary>The smaller of the two chunks that touch there, or the one that stands on the floor there.</summary>
+        public int Chunk;
+
+        /// <summary>The middle of where they touch.</summary>
+        public float3 Point;
+
+        /// <summary>How much they touch, in square metres. All of it is overloaded, so more area means more weight.</summary>
+        public double Area;
+
+        /// <summary>
+        /// True for a second spot at the same place: the other chunk gives way too, but most often the cracks of the first
+        /// have broken it already.
+        /// </summary>
+        public bool Other;
+    }
+
     /// <summary>
     /// Load-bearing failure, slice L1: can what stands carry its own weight? Each connection between two chunks, and between
     /// a chunk and the floor, carries at most its contact area times the material's
@@ -32,9 +51,11 @@ namespace Unascended.Destruction
 
         private NativeList<int> queue, way;   // working space
         private NativeList<bool> marked, isPillar;
+        private NativeList<OverloadedSpot> spots;
 
         public LoadCheck()
         {
+            spots = new NativeList<OverloadedSpot>(32, Allocator.Persistent);
             left = new NativeList<long>(256, Allocator.Persistent);
             floorLeft = new NativeList<long>(256, Allocator.Persistent);
             steps = new NativeList<int>(256, Allocator.Persistent);
@@ -54,6 +75,7 @@ namespace Unascended.Destruction
         public void Dispose()
         {
             if (!left.IsCreated) return;
+            spots.Dispose();
             left.Dispose();
             floorLeft.Dispose();
             steps.Dispose();
@@ -69,6 +91,12 @@ namespace Unascended.Destruction
             marked.Dispose();
             isPillar.Dispose();
         }
+
+        /// <summary>
+        /// Where the latest <see cref="Find"/> found overloaded connections: the most weight first, all second spots after all
+        /// first ones, otherwise in the order of the list. Read only.
+        /// </summary>
+        public NativeArray<OverloadedSpot> Spots => spots.AsArray();
 
         /// <summary>
         /// For a straight wall or tower that stands on its whole base: the share of the base that must be left to hold it up, when
@@ -93,6 +121,7 @@ namespace Unascended.Destruction
         {
             tooHeavy.Clear();
             pillars.Clear();
+            spots.Clear();
             Fill(live, holds, density, loadStrength, gravity);
             while (MeasureSteps()) SendWeightDown();
 
@@ -127,13 +156,40 @@ namespace Unascended.Destruction
                 bool thin = Thickness(live, under) * loadStrength < partWeight[above];
                 if (thin) isPillar[under] = true;
                 if (!thin || volumes[above] < volumes[under]) isPillar[above] = true;
+
+                int smaller = volumes[above] < volumes[under] || volumes[above] == volumes[under] && !thin ? above : under;
+                int other = smaller == above ? under : above;
+                double area = holds.TouchingArea(live.Shapes, math.min(above, under), math.max(above, under), out double3 middle);
+                var spot = new OverloadedSpot { Chunk = live[smaller].Id, Point = (float3)middle, Area = area };
+                spots.Add(spot);
+                if (!isPillar[other]) continue;
+                spot.Chunk = live[other].Id;
+                spot.Other = true;
+                spots.Add(spot);
             }
             for (int i = 0; i < count; i++)
             {
                 if (marked[i]) tooHeavy.Add(live[i].Id);
                 if (isPillar[i] || marked[i] && live[i].Anchored) pillars.Add(live[i].Id);
+                if (!marked[i] || !live[i].Anchored) continue;
+                double area = live.FloorArea(i, out double3 middle);
+                spots.Add(new OverloadedSpot { Chunk = live[i].Id, Point = (float3)middle, Area = area });
             }
+            spots.Sort(new MostWeightFirst());
             return true;
+        }
+
+        private struct MostWeightFirst : System.Collections.Generic.IComparer<OverloadedSpot>
+        {
+            public int Compare(OverloadedSpot a, OverloadedSpot b)
+            {
+                if (a.Other != b.Other) return a.Other ? 1 : -1;
+                if (a.Area != b.Area) return b.Area.CompareTo(a.Area);
+                if (a.Chunk != b.Chunk) return a.Chunk.CompareTo(b.Chunk);
+                // The same chunk and area at two places: any fixed order will do.
+                return a.Point.x != b.Point.x ? a.Point.x.CompareTo(b.Point.x)
+                    : a.Point.y != b.Point.y ? a.Point.y.CompareTo(b.Point.y) : a.Point.z.CompareTo(b.Point.z);
+            }
         }
 
         /// <summary>Fills partWeight: for each chunk that is too heavy, the weight of everything it still hangs together with.</summary>

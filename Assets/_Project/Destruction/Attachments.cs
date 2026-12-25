@@ -186,10 +186,14 @@ namespace Unascended.Destruction
         }
 
         /// <summary>The area over which two shapes touch, in square metres. 0 when they only meet at an edge or not at all.</summary>
-        public double TouchingArea(in ConvexPieces shapes, int first, int second)
+        public double TouchingArea(in ConvexPieces shapes, int first, int second) => TouchingArea(shapes, first, second, out _);
+
+        /// <param name="middle">The middle of where they touch, or zero when they do not.</param>
+        public double TouchingArea(in ConvexPieces shapes, int first, int second, out double3 middle)
         {
             ConvexPiece a = shapes.Pieces[first], b = shapes.Pieces[second];
             double sum = 0.0;
+            middle = double3.zero;
             for (int f = 0; f < a.FaceCount; f++)
             {
                 ConvexFace face = shapes.Faces[a.FaceStart + f];
@@ -208,10 +212,15 @@ namespace Unascended.Destruction
                         if (h != g) SeamTurner.Trim(shapes, b, shapes.Faces[b.FaceStart + h], ref polygon, ref next);
                     double3 area = double3.zero;
                     for (int k = 1; k + 1 < polygon.Length; k++)
-                        area += math.cross(polygon[k] - polygon[0], polygon[k + 1] - polygon[0]) * 0.5;
+                    {
+                        double3 triangle = math.cross(polygon[k] - polygon[0], polygon[k + 1] - polygon[0]) * 0.5;
+                        area += triangle;
+                        middle += math.length(triangle) * (polygon[0] + polygon[k] + polygon[k + 1]) / 3.0;
+                    }
                     sum += math.length(area);
                 }
             }
+            middle = sum > 0.0 ? middle / sum : double3.zero;
             return sum;
         }
     }
