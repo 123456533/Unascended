@@ -198,7 +198,7 @@ Rubble from high up breaks again when it lands, into about 8 pieces each time. N
 - Once or twice per start of Unity, the whole main thread has one frame of 62 to 125 ms while the game's own part is mostly short (2 to 32 ms). It also happens with the untouched tower and with the old code, so it is probably the Editor. Not proven, and a built game was not measured.
 - Not measured: a built game, tiers 1 to 3, a full-size (3840 x 2160) view.
 
-## Step 5: debris cap (2026-12-24, in progress)
+## Step 5: debris cap (2026-12-24, done)
 
 ### Before the cap (slice 5a)
 
