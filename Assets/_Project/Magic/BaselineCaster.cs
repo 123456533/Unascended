@@ -91,6 +91,7 @@ namespace Unascended.Magic
         private InputAction loadAction;
         private BaseCut baseCut;
         private string saveLine = "Save: none this time";
+        private bool saveWaiting, loadWaiting;   // until the break is built, and until that save is written
 
         /// <summary>Seconds between looks at the debris: the numbers change too fast to read, and new text costs memory.</summary>
         private const float DebrisLookSeconds = 0.25f;
@@ -109,6 +110,9 @@ namespace Unascended.Magic
 
         /// <summary>The save file. Tests use another one, so they never touch the player's.</summary>
         public string SavePath { get; set; }
+
+        /// <summary>The recorded hits. A new list after loading, which goes on with the save's seed and hit number.</summary>
+        public HitLog Hits => hits;
 
         /// <summary>Current power. 0 before the scene starts.</summary>
         public float Power => state != null ? state.Power : 0f;
@@ -168,6 +172,9 @@ namespace Unascended.Magic
 
         private void Update()
         {
+            // Before this frame's hits, or quick shots could keep a waiting save waiting.
+            if (saveWaiting) SaveTower();
+
             // Refill when idle, drain while casting. True on the frame the cast finishes.
             bool castFinished = state.Tick(Time.deltaTime);
 
@@ -228,20 +235,38 @@ namespace Unascended.Magic
             if (changed) RefreshReadout();
         }
 
-        /// <summary>Writes what stands of the tower to the save file, over the save before.</summary>
+        /// <summary>
+        /// Writes what stands of the tower and the hit counters to the save file, over the save before. While a break is still
+        /// being built it waits, usually a few frames, and saves the tower as it is then.
+        /// </summary>
         public void SaveTower()
         {
             var spawner = FindAnyObjectByType<TowerSpawner>();
             if (spawner == null || spawner.Structure == null) return;
+            if (spawner.Structure.IsBuilding)
+            {
+                if (saveWaiting) return;
+                saveWaiting = true;
+                saveLine = "Saving when the break is finished...";
+                RefreshReadout();
+                return;
+            }
+            saveWaiting = false;
             var watch = Stopwatch.StartNew();
             StructureSnapshot snapshot = spawner.TakeSnapshot(hits);
             long bytes = SaveFile.Write(SavePath, snapshot);
             ShowSave("Saved", snapshot.chunks.Length, bytes, watch.Elapsed.TotalMilliseconds);
+            if (loadWaiting) LoadTower();
         }
 
-        /// <summary>Replaces the tower with the saved one. All debris disappears. Without a save it only says so.</summary>
+        /// <summary>
+        /// Replaces the tower with the saved one. All debris disappears. Without a save it only says so. While a save is waiting,
+        /// it waits for that one.
+        /// </summary>
         public void LoadTower()
         {
+            loadWaiting = saveWaiting;
+            if (loadWaiting) return;
             var spawner = FindAnyObjectByType<TowerSpawner>();
             if (spawner == null) return;
             if (!File.Exists(SavePath))
@@ -254,6 +279,7 @@ namespace Unascended.Magic
             var watch = Stopwatch.StartNew();
             StructureSnapshot snapshot = SaveFile.Read(SavePath);   // before the old tower goes: this throws for a bad file
             spawner.Load(snapshot);
+            hits = new HitLog(snapshot.saveSeed, snapshot.nextHit);
             double milliseconds = watch.Elapsed.TotalMilliseconds;
 
             // Nothing of the old tower goes on: icicles in the air, markers, a running base cut, the last break.

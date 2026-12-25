@@ -655,6 +655,15 @@ Newest at the bottom. Add the date, the decision and the reason.
   - First sizes, from tests: untouched tower 114.9 KB (180 chunks), after one tier 4 hit 144.2 KB (199 chunks). Already over the old 100 KB guess. 6e measures properly.
   - Tests: EditMode 645 to 653, PlayMode 14 to 17.
 
+- Slice 6b built (2026-12-24, waits for the owner's Play check): a broken tower comes back complete, and later hits do the same as without saving. Code choices (not game rules):
+  - Each chunk's line in the file lists the earlier chunks it holds on to and the area they touch over. Loading takes these as they are (`Attachments.SetSaved`) and no longer works them out from the shapes. Only new pieces are compared with their neighbours after that.
+  - The first line also has the save seed and the next hit number. After loading, the caster starts a new, empty hit list that goes on with them (`HitLog.SaveSeed`, `NextNumber`), so the next hit gets the seed it would have had.
+  - `K` during a break waits until every piece has its object and the falling parts are let go (3 frames in the test), then saves the tower as it is then. `L` pressed meanwhile waits for that save. A waiting save goes before the hits of its frame, so quick shots cannot hold it up.
+  - Files from slice 6a are refused with a clear error in the Console: they have no attachments, so the whole tower would fall at the first hit. The version stays 1, because the format is only fixed in 6d.
+  - A tower of which nothing stands saves and loads as an empty one with its floor.
+  - Size in the test: 310.2 KB after 50 mixed hits (271 chunks, 545 attachments). 6e measures properly.
+  - Tests: EditMode 653 to 661, PlayMode 17 to 19. The 50-hit test loads without fracture data and without hit records.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes.
@@ -667,7 +676,11 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, Step 6 slice 6a closed)
+## Work stopped here (2026-12-24, Step 6 slice 6b built, waits for the owner's Play check)
+
+Slice 6b (broken towers) is built and committed in two parts: EditMode 661 of 661, PlayMode 19 of 19. The owner's Play check is still open. After it, in a fresh session: slice 6c (hit log as a debug tool, capped; see "Hit log is debug-only and capped"). Its cap of 4,000 hits is proposed and needs the owner's answer. Nothing of 6c is built.
+
+### Before that (Step 6 slice 6a closed)
 
 Slice 6a (thin save and load) is done: EditMode 653 of 653, PlayMode 17 of 17, checked by the owner in Play mode. Next, in a fresh session: slice 6b (broken towers) of the approved Step 6 plan above, in two commits (logic, then scene). Nothing of 6b is built.
 - Build: save the attachments, the save seed and the next hit number, and use them when loading. Each chunk's marks and the next chunk number are saved already.

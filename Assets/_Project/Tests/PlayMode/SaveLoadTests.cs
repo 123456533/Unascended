@@ -13,7 +13,7 @@ namespace Unascended.Tests
 {
     /// <summary>
     /// Saves the tower to a real file and loads it into a freshly started scene, like stopping Play and starting it again (Step 6
-    /// slice 6a). Uses its own file, never the player's save.
+    /// slices 6a and 6b). Uses its own file, never the player's save.
     /// </summary>
     public class SaveLoadTests
     {
@@ -119,6 +119,124 @@ namespace Unascended.Tests
             yield return null;
             Assert.AreSame(tower, spawner.Structure);
             Assert.AreEqual(180, tower.Live.Count);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator SavingWaitsForTheBreakAndLoadingForTheSave()
+        {
+            Hit(RayFrom(new Vector3(10f, 9f, 0.25f)), 4, finish: false);
+            Assert.IsTrue(spawner.Structure.IsBuilding);
+            float3[] corners = Corners();
+            DestructibleStructure before = spawner.Structure;
+            caster.SaveTower();
+            caster.LoadTower();
+            Assert.IsFalse(File.Exists(path), "Not while the break is being built");
+            Assert.AreSame(before, spawner.Structure);
+            int frames = 0;
+            for (; !File.Exists(path); frames++)
+            {
+                Assert.Less(frames, 300);
+                yield return null;
+            }
+            Debug.Log($"Saved after {frames} frames");
+            yield return null;
+            Assert.AreNotSame(before, spawner.Structure, "Then it loaded");
+            CollectionAssert.AreEqual(corners, Corners());
+            Assert.AreEqual(0, Object.FindObjectsByType<Rigidbody>().Length);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AfterARestartHitsGoOnTheSameAndTheTopStillFalls()
+        {
+            int[] tiers = { 4, 1, 2, 3, 1, 2, 1, 3 };
+            for (int n = 0; n < tiers.Length; n++)
+            {
+                Hit(RayFrom(Quaternion.Euler(0f, 100f * n, 0f) * new Vector3(10f, 0f, 0.25f) + (7f + 1.5f * n) * Vector3.up), tiers[n]);
+                yield return null;
+            }
+            caster.SaveTower();
+            string saved = File.ReadAllText(path);
+            var before = Objects();
+            RaycastHit next = RayFrom(new Vector3(10f, 12.7f, 0.25f));
+            int chunk = next.collider.GetComponent<ImpactTarget>().SlabId;
+            HitRecord expected = Hit(next, 4);
+            float3[] corners = Corners();
+
+            yield return StartScene();
+            Assert.AreEqual(0, caster.Hits.NextNumber);
+            caster.LoadTower();
+            yield return null;
+            AssertSameObjects(before);
+            Assert.AreEqual(8, caster.Hits.NextNumber);
+            Assert.AreEqual(0, caster.Hits.Hits.Count, "The hits themselves are not in the save");
+            caster.SaveTower();
+            Assert.AreEqual(saved, File.ReadAllText(path), "Saved again");
+
+            // The same hit again, at exactly the same spot. A new shot meets the new colliders there too.
+            RaycastHit again = RayFrom(new Vector3(10f, 12.7f, 0.25f));
+            Assert.AreEqual(chunk, again.collider.GetComponent<ImpactTarget>().SlabId);
+            Debug.Log($"The same shot lands {Vector3.Distance(again.point, next.point) * 1e6f:0.000} micrometres away");
+            Assert.Less(Vector3.Distance(again.point, next.point), 1e-4f);
+            again.point = next.point;
+            HitRecord record = Hit(again, 4);
+            Assert.AreEqual((expected.Number, expected.Seed), (record.Number, record.Seed));
+            CollectionAssert.AreEqual(corners, Corners());
+
+            // Cut the base, as key B does: the top must come off and come down.
+            var cut = new BaseCut(Resources.FindObjectsOfTypeAll<BaselineCasterData>().First());
+            cut.Start(spawner.Structure);
+            int standing = spawner.Structure.Live.Count, largest = 0;
+            for (int frame = 0; cut.IsRunning; frame++)
+            {
+                Assert.Less(frame, 5000);
+                yield return null;
+                if (!cut.TryNextShot(Time.deltaTime, out RaycastHit at, out Vector3 way)) continue;
+                Hit(at, 4, way, false);
+                largest = math.max(largest, spawner.Structure.LastBreak.LargestFall);
+                cut.Report(spawner.Structure.LastBreak);
+            }
+            Assert.Greater(largest, standing / 4);
+            while (spawner.Structure.IsBuilding) yield return null;
+            Rigidbody top = spawner.Structure.Bodies.OrderByDescending(b => b.mass).First();
+            float height = top.worldCenterOfMass.y;
+            float until = Time.time + 1.5f;
+            while (Time.time < until && top != null) yield return null;
+            if (top != null) Assert.Less(top.worldCenterOfMass.y, height - 0.5f, "The top came down");
+
+            // Save in the middle of the collapse: the stump comes back, and nothing that fell.
+            File.Delete(path);
+            corners = Corners();
+            caster.SaveTower();
+            int frames = 0;
+            for (; !File.Exists(path); frames++)
+            {
+                Assert.Less(frames, 600);
+                yield return null;
+            }
+            Debug.Log($"Largest group {largest} of {standing} chunks. Saved in the collapse after {frames} frames, {spawner.Structure.Live.Count} stand");
+            caster.LoadTower();
+            yield return null;
+            CollectionAssert.AreEqual(corners, Corners());
+            Assert.AreEqual(0, Object.FindObjectsByType<Rigidbody>().Length);
+            Assert.AreEqual(spawner.Structure.Live.Count, spawner.TowerRoot.childCount);
+        }
+
+        private float3[] Corners() => spawner.Structure.Live.Shapes.Corners.AsArray().ToArray();
+
+        /// <summary>A level shot at the tower's middle line from outside.</summary>
+        private RaycastHit RayFrom(Vector3 from)
+        {
+            Vector3 way = new Vector3(-from.x, 0f, -from.z).normalized;
+            Assert.IsTrue(spawner.Structure.RaycastStanding(from, way, 100f, out RaycastHit hit), $"Shot from {from}");
+            return hit;
+        }
+
+        private HitRecord Hit(RaycastHit at, int tier, Vector3? way = null, bool finish = true)
+        {
+            Assert.IsTrue(DestructibleStructure.ApplyHit(caster.Hits, at.collider.GetComponent<ImpactTarget>(), 0.25f * tier, tier,
+                at.point, way ?? Vector3.left, out HitRecord record, out _));
+            if (finish) spawner.Structure.FinishBuilding();
+            return record;
         }
 
         private void Shoot()
