@@ -46,6 +46,7 @@ namespace Unascended.Tests
             if (Wants("b")) yield return Session("collapse-b", _ => CheckBaseCut());
             if (Wants("side")) yield return Session("collapse-side", CheckSideCut);
             if (Wants("keys")) yield return Session("keys", CheckSaveKeys);
+            if (Wants("worn")) yield return Session("worn", CheckWornTower);
             Line("\n=== Table (times in ms; frames are the game's own part; checks: most in one frame)");
             Line("what | average fps | longest frame | longest break frame | frames over 33 | load check | balance check | pillar cracks | standing chunks");
             foreach (string row in checkTable) Line(row);
@@ -99,6 +100,29 @@ namespace Unascended.Tests
             yield return Seconds(CollapseSeconds);
             DescribeCollapse(start.Row, Recorded);
             AddCheckRow("cut from one side", start);
+        }
+
+        /// <summary>
+        /// The fixed tier 1 hits of the save measurement (-Save -Pattern tier1), until the worn-down tower falls. It has several times
+        /// as many chunks as a new one by then.
+        /// </summary>
+        private static IEnumerator CheckWornTower(BaselineCaster caster)
+        {
+            MethodInfo applyHit = typeof(BaselineCaster).GetMethod("ApplyHit", BindingFlags.Instance | BindingFlags.NonPublic);
+            Mark start = Now(), last = start;
+            int aim = 0, hits = 0, before = 0;
+            while (tower.LastHitBreak.LargestFall < 100)
+            {
+                if (!NextFixedHit(false, ref aim, out RaycastHit hit, out Vector3 direction)) throw new InvalidOperationException("The tower did not fall.");
+                last = Now();
+                before = tower.Live.Count;
+                yield return InGame(() => applyHit.Invoke(caster, new object[] { hit.collider.GetComponent<ImpactTarget>(), 0.2f, hit.point, direction, null }));
+                hits++;
+                while (tower.IsBuilding) yield return null;
+            }
+            yield return Frames(3);
+            AddCheckRow($"{hits} weak hits, until it falls", start);
+            AddCheckRow($"only the last hit, {before} chunks before", last);
         }
 
         /// <summary>K and L three times each on a damaged tower, then one more shot at the loaded tower.</summary>

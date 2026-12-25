@@ -124,6 +124,8 @@ namespace Unascended.Destruction
         private NativeList<int> brokenIds;
         private NativeList<int> pieceIds;   // working space
         private NativeList<int> splitIds;   // working space
+        private NativeList<int> removedIds;   // chunks of bodies that are removed together
+        private bool removeTogether;
         private ConvexPieces evaporated;
         private float3 breakPoint;          // of the latest break, among the shapes
         private int tooSmallCount;          // of the latest look at what broke off
@@ -232,6 +234,7 @@ namespace Unascended.Destruction
             brokenIds = new NativeList<int>(32, Allocator.Persistent);
             pieceIds = new NativeList<int>(32, Allocator.Persistent);
             splitIds = new NativeList<int>(64, Allocator.Persistent);
+            removedIds = new NativeList<int>(256, Allocator.Persistent);
             evaporated = new ConvexPieces(Allocator.Persistent);
             dissolvedShapes = new ConvexPieces(Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
@@ -275,6 +278,7 @@ namespace Unascended.Destruction
             if (brokenIds.IsCreated) brokenIds.Dispose();
             if (pieceIds.IsCreated) pieceIds.Dispose();
             if (splitIds.IsCreated) splitIds.Dispose();
+            if (removedIds.IsCreated) removedIds.Dispose();
             if (evaporated.Pieces.IsCreated) evaporated.Dispose();
             if (dissolvedShapes.Pieces.IsCreated) dissolvedShapes.Dispose();
             dissolving?.Dispose();
@@ -709,7 +713,8 @@ namespace Unascended.Destruction
             foreach (int id in body.Chunks) if (objects.ContainsKey(id)) RemoveObject(id);   // one that just broke off has none yet
             var ids = new NativeArray<int>(body.Chunks.Count, Allocator.Temp);
             for (int i = 0; i < ids.Length; i++) ids[i] = body.Chunks[i];
-            Fallen.Remove(ids);
+            if (removeTogether) removedIds.AddRange(ids);
+            else Fallen.Remove(ids);
             ids.Dispose();
             fallenBodies.Remove(body.Number);
             if (body.Rb == null)
@@ -739,7 +744,12 @@ namespace Unascended.Destruction
             // First wake what rests on them, while they are all still there to be found.
             foreach (int number in tooMany)
                 foreach (int id in fallenBodies[number].Chunks) WakeWhatRestsOn(objects[id]);
+            // Taking hundreds of chunks out of the list one by one is slow, so all of them go at the end.
+            removedIds.Clear();
+            removeTogether = true;
             foreach (int number in tooMany) DissolveBody(fallenBodies[number]);
+            removeTogether = false;
+            Fallen.Remove(removedIds.AsArray());
         }
 
         /// <summary>
@@ -953,17 +963,20 @@ namespace Unascended.Destruction
             holds.Update(Live);
             holds.FindFalling(Live, fallIds, fallGroups);
             int largest = 0;
+            var bodyOf = new NativeArray<int>(fallIds.Length, Allocator.Temp);
             foreach (int2 g in fallGroups)
             {
                 bool loose = Live[Live.IndexOf(fallIds[g.x])].Loose;   // a loose piece is always a group of its own
                 FallenBody body = AddBody(null, loose, slippery: loose);
                 for (int i = 0; i < g.y; i++)
                 {
-                    Fallen.TakeFrom(Live, fallIds[g.x + i], body.Number);
+                    bodyOf[g.x + i] = body.Number;
                     body.Chunks.Add(fallIds[g.x + i]);
                 }
                 largest = math.max(largest, g.y);
             }
+            Fallen.TakeFrom(Live, fallIds.AsArray(), bodyOf);
+            bodyOf.Dispose();
             fallenHolds.TakeFrom(holds, Fallen);
             DissolveTooSmall();
             return largest;
@@ -1128,7 +1141,13 @@ namespace Unascended.Destruction
                 foreach (int id in body.Chunks) centre += (objects[id].transform.localPosition + origin) / body.Chunks.Count;
 
                 GameObject go = objects[body.Chunks[0]];
-                if (body.Chunks.Count > 1) go = new GameObject($"Fallen group of {body.Chunks.Count}");
+                if (body.Chunks.Count > 1)
+                {
+                    go = new GameObject($"Fallen group of {body.Chunks.Count}");
+                    // Put together while switched off, so Unity makes its colliders once, for the finished body, and not
+                    // again at every step. That saves about 20 ms for 500 chunks (slice L4).
+                    go.SetActive(false);
+                }
                 go.transform.SetParent(fallenRoot, false);
                 if (body.Source == null) go.transform.localPosition = centre;
                 else
@@ -1147,8 +1166,12 @@ namespace Unascended.Destruction
                 // Unity works out the balance point from the colliders.
                 body.Centre = centre;
                 body.Rb = go.AddComponent<Rigidbody>();
+                // Not again for every collider while they are switched on, but once at the end.
+                body.Rb.automaticCenterOfMass = body.Rb.automaticInertiaTensor = false;
                 body.Rb.mass = body.Mass;
                 body.Rb.interpolation = RigidbodyInterpolation.Interpolate;   // physics runs at 50 steps per second; this hides it
+                go.SetActive(true);
+                body.Rb.automaticCenterOfMass = body.Rb.automaticInertiaTensor = true;
                 bodies.Add(body.Rb);
                 AddSensor(body);
                 if (!body.Loose) continue;

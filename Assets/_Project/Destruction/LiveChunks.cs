@@ -281,10 +281,11 @@ namespace Unascended.Destruction
                     taken[i] = true;   // so cracks do not turn back before it either
                     continue;
                 }
-                if (i != hitIndex && !Reaches(i, hit, amounts.reach - grazeDepth)) continue;
-                if (chunks[i].Level != ChunkLevel.Slab && SizeOf(i) < smallestToBreak) continue;
+                // The quick questions first.
                 if (only.IsCreated && i != hitIndex && (chunks[i].Loose || leave.Contains(chunks[i].Id) ||
                                                         chunks[i].Side == 0 && !only.Contains(chunks[i].Id))) continue;
+                if (i != hitIndex && !Reaches(i, hit, amounts.reach - grazeDepth)) continue;
+                if (chunks[i].Level != ChunkLevel.Slab && SizeOf(i) < smallestToBreak) continue;
                 if (i == hitIndex) hitShape = inReach.Count;
                 shapes.CopyTo(i, ref shape);
                 inReach.Add(shape);
@@ -521,7 +522,13 @@ namespace Unascended.Destruction
         /// <summary>True when a chunk comes closer to a point than this distance.</summary>
         private bool Reaches(int index, double3 point, double distance)
         {
-            if (SpreadFracture.Outside(shapes, index, point) >= distance) return false;   // quick, rules out most
+            // Quick, rules out most: as far in front of any face as that, and it cannot be closer.
+            ConvexPiece info = shapes.Pieces[index];
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = shapes.Faces[info.FaceStart + f];
+                if (math.dot((double3)face.Normal, point - SeamTurner.Corner(shapes, info, face, 0)) >= distance) return false;
+            }
             return math.distance(SpreadFracture.ClosestPoint(shapes, index, point), point) < distance;
         }
 
@@ -539,15 +546,28 @@ namespace Unascended.Destruction
         /// </summary>
         public void TakeFrom(LiveChunks structure, int id, int body)
         {
+            using var ids = new NativeArray<int>(1, Allocator.Temp) { [0] = id };
+            using var bodies = new NativeArray<int>(1, Allocator.Temp) { [0] = body };
+            TakeFrom(structure, ids, bodies);
+        }
+
+        /// <summary>The same for many chunks, in this order. Much faster than one at a time.</summary>
+        /// <param name="bodies">The body of each.</param>
+        public void TakeFrom(LiveChunks structure, NativeArray<int> ids, NativeArray<int> bodies)
+        {
             if (!arrivals.IsCreated) throw new InvalidOperationException("Only a list of fallen chunks can take over chunks.");
-            int index = structure.IndexOf(id);
-            if (index < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(id));
-            structure.shapes.CopyTo(index, ref shape);
-            shapes.Add(shape);
-            LiveChunk chunk = structure.RemoveAt(index);
-            chunk.Anchored = false;
-            chunk.Body = body;
-            AddToList(chunk);
+            using NativeArray<bool> gone = structure.Find(ids);
+            for (int i = 0; i < ids.Length; i++)
+            {
+                int index = structure.IndexOf(ids[i]);
+                structure.shapes.CopyTo(index, ref shape);
+                shapes.Add(shape);
+                LiveChunk chunk = structure.chunks[index];
+                chunk.Anchored = false;
+                chunk.Body = bodies[i];
+                AddToList(chunk);
+            }
+            structure.RemoveWhere(gone, ids.Length);
         }
 
         /// <summary>
@@ -594,10 +614,42 @@ namespace Unascended.Destruction
         /// </summary>
         public void Remove(NativeArray<int> ids)
         {
-            // Check first, so a wrong number changes nothing.
+            using NativeArray<bool> gone = Find(ids);
+            RemoveWhere(gone, ids.Length);
+        }
+
+        /// <summary>For each place in the list, whether its chunk is one of these. A wrong or repeated number is an error, before anything changes.</summary>
+        private NativeArray<bool> Find(NativeArray<int> ids)
+        {
+            var found = new NativeArray<bool>(chunks.Length, Allocator.Temp);
             foreach (int id in ids)
-                if (IndexOf(id) < 0) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
-            foreach (int id in ids) RemoveAt(IndexOf(id));
+            {
+                int index = IndexOf(id);
+                if (index < 0 || found[index]) throw new ArgumentException($"Chunk {id} does not exist.", nameof(ids));
+                found[index] = true;
+            }
+            return found;
+        }
+
+        /// <summary>Takes chunks out and closes the gaps: a few one at a time, many in one pass over the whole list.</summary>
+        private void RemoveWhere(NativeArray<bool> gone, int howMany)
+        {
+            if (howMany <= 4)
+            {
+                for (int i = gone.Length - 1; i >= 0; i--) if (gone[i]) RemoveAt(i);
+                return;
+            }
+            shapes.RemoveWhere(gone);
+            int kept = 0;
+            for (int i = 0; i < gone.Length; i++)
+            {
+                if (gone[i]) continue;
+                chunks[kept] = chunks[i];
+                if (arrivals.IsCreated) arrivals[kept] = arrivals[i];
+                kept++;
+            }
+            chunks.Length = kept;
+            if (arrivals.IsCreated) arrivals.Length = kept;
         }
 
         /// <summary>Volume of a chunk that exists in cubic metres.</summary>

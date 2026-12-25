@@ -360,8 +360,14 @@ namespace Unascended.Destruction
             {
                 double below = from == 0 ? 0.0 : volumeUpTo[from - 1];
                 double pick = below + random.NextDouble() * (volumeUpTo[to - 1] - below);
-                int index = from;
-                while (index < to - 1 && volumeUpTo[index] <= pick) index++;
+                // The first solid that ends above the pick. The volumes only go up, so halve the stretch until one is left.
+                int index = from, last = to - 1;
+                while (index < last)
+                {
+                    int middle = (index + last) / 2;
+                    if (volumeUpTo[middle] <= pick) index = middle + 1;
+                    else last = middle;
+                }
                 double3x4 s = solids[index];
                 return VoronoiFracture.PointInSolid(s.c0, s.c1, s.c2, s.c3, ref random);
             }

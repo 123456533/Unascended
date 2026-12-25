@@ -130,6 +130,43 @@ namespace Unascended.Destruction
                 Pieces[i] = info;
             }
         }
+
+        /// <summary>
+        /// Removes many pieces in one pass. The same result as <see cref="RemoveAt"/> for each, but that moves everything behind
+        /// a piece every time, which took too long for a large collapse (slice L4).
+        /// </summary>
+        /// <param name="gone">For each piece, whether to remove it.</param>
+        public void RemoveWhere(NativeArray<bool> gone)
+        {
+            Span<float3> corners = Corners.AsArray().AsSpan();
+            Span<ConvexFace> faces = Faces.AsArray().AsSpan();
+            Span<int> loops = Loops.AsArray().AsSpan();
+            int piece = 0, corner = 0, face = 0, loop = 0;
+            for (int i = 0; i < Pieces.Length; i++)
+            {
+                if (gone[i]) continue;
+                // Everything of a piece sits together (see Add), and only ever moves forward.
+                ConvexPiece info = Pieces[i];
+                corners.Slice(info.CornerStart, info.CornerCount).CopyTo(corners.Slice(corner));
+                info.CornerStart = corner;
+                corner += info.CornerCount;
+                int firstFace = face;
+                for (int f = 0; f < info.FaceCount; f++)
+                {
+                    ConvexFace side = faces[info.FaceStart + f];
+                    loops.Slice(side.LoopStart, side.LoopCount).CopyTo(loops.Slice(loop));
+                    side.LoopStart = loop;
+                    loop += side.LoopCount;
+                    faces[face++] = side;
+                }
+                info.FaceStart = firstFace;
+                Pieces[piece++] = info;
+            }
+            Pieces.Length = piece;
+            Corners.Length = corner;
+            Faces.Length = face;
+            Loops.Length = loop;
+        }
     }
 
     /// <summary>The plane halfway between a crack point and another one, seen from the first.</summary>

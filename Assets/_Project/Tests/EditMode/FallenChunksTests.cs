@@ -112,6 +112,49 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void ManyChunksTakenOutTogetherLeaveTheSameAsOneByOne()
+        {
+            Build(live);
+            using var other = new LiveChunks();
+            using var otherFallen = LiveChunks.ForFallen();
+            Build(other);
+            // Pieces of different sizes too, not only slabs.
+            foreach (LiveChunks list in new[] { live, other }) list.BreakAround(40, new float3(0f, 5f, 3f), Tier4, 0.05f, 0.5f, 3u, broken);
+            int[] some = Enumerable.Range(0, live.Count).Where(i => i % 3 != 1).Select(i => live[i].Id).Reverse().ToArray();
+            using var all = new NativeArray<int>(some, Allocator.Temp);
+            using var bodies = new NativeArray<int>(some.Select(id => 1 + id % 4).ToArray(), Allocator.Temp);
+            fallen.TakeFrom(live, all, bodies);
+            for (int i = 0; i < some.Length; i++) otherFallen.TakeFrom(other, some[i], bodies[i]);
+            Assert.AreEqual(Everything(other), Everything(live));
+            Assert.AreEqual(Everything(otherFallen), Everything(fallen));
+
+            using var gone = new NativeArray<int>(some.Where((_, i) => i % 5 < 3).ToArray(), Allocator.Temp);
+            fallen.Remove(gone);
+            foreach (int id in gone)
+            {
+                using var one = new NativeArray<int>(new[] { id }, Allocator.Temp);
+                otherFallen.Remove(one);
+            }
+            Assert.AreEqual(some.Length - gone.Length, fallen.Count);
+            Assert.AreEqual(Everything(otherFallen), Everything(fallen));
+
+            string before = Everything(live);
+            using var wrong = new NativeArray<int>(new[] { live[0].Id, live[1].Id, live[2].Id, live[3].Id, live[4].Id, some[0] }, Allocator.Temp);
+            Assert.Throws<ArgumentException>(() => live.Remove(wrong));
+            Assert.AreEqual(before, Everything(live), "A wrong number changes nothing");
+        }
+
+        /// <summary>The whole list as text: numbers, bodies, order and every shape with its faces.</summary>
+        private static string Everything(LiveChunks list) => string.Join("\n", Enumerable.Range(0, list.Count).Select(i =>
+        {
+            ConvexPiece p = list.Shapes.Pieces[i];
+            return $"{list[i].Id} {list[i].ParentId} {list[i].Body} {list[i].Anchored} {list.OrderOf(i)} {p.CornerStart} {p.FaceStart} " +
+                   string.Join(" ", Enumerable.Range(0, p.CornerCount).Select(c => math.asuint(list.Shapes.Corners[p.CornerStart + c]))) + " " +
+                   string.Join(" ", Enumerable.Range(0, p.FaceCount).Select(f => list.Shapes.Faces[p.FaceStart + f]).Select(f =>
+                       $"{f.Normal} {f.LoopStart}: " + string.Join(",", Enumerable.Range(0, f.LoopCount).Select(k => list.Shapes.Loops[f.LoopStart + k]))));
+        }));
+
+        [Test]
         public void AFallenBodyBreaksExactlyLikeTheWallAndUsesNoNumbersOfTheStructure()
         {
             Build(live);
