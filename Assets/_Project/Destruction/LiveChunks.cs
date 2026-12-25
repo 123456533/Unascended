@@ -186,6 +186,23 @@ namespace Unascended.Destruction
             NextId++;
         }
 
+        /// <summary>Adds a chunk from a save (Step 6), exactly as it was. They must be added in number order.</summary>
+        public void AddSaved(in LiveChunk chunk, in ConvexShape savedShape)
+        {
+            if (arrivals.IsCreated) throw new InvalidOperationException("Fallen chunks are not saved.");
+            if (chunk.Id < NextId) throw new ArgumentException($"Chunk {chunk.Id} is not in number order.", nameof(chunk));
+            shapes.Add(savedShape);
+            chunks.Add(chunk);
+            NextId = chunk.Id + 1;
+        }
+
+        /// <summary>Sets the number the next new chunk gets, after loading. Numbers of chunks that are gone stay unused.</summary>
+        public void ContinueFrom(int nextId)
+        {
+            if (nextId < NextId) throw new ArgumentException($"Chunk number {nextId} was already used.", nameof(nextId));
+            NextId = nextId;
+        }
+
         /// <summary>Place of a chunk in the list, or -1 if it no longer exists.</summary>
         public int IndexOf(int id)
         {
