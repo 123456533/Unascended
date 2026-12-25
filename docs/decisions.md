@@ -637,6 +637,17 @@ Newest at the bottom. Add the date, the decision and the reason.
     - 6e: measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6.
   - If the file is too big: zip the JSON first (built into C#), binary only after that.
 
+- Slice 6a built (2026-12-24), waiting for the owner's Play check: what stands of the tower is saved to a JSON file and loaded back. Code choices (not game rules):
+  - `StructureSnapshot` (`Destruction/`) holds the chunks, turns them into JSON with one line per chunk, and fills an empty `LiveChunks`. `SaveFile` writes and reads the file. `TowerSpawner.TakeSnapshot` and `Load`, `DestructibleStructure.AddSaved`, and in `BaselineCaster` the keys `K` and `L` and a readout line with chunks, KB and milliseconds.
+  - The marks of each chunk and the next chunk number are saved already, because a loaded tower cannot be broken properly without them. Still for 6b: attachments (worked out from the shapes for now), the save seed and the hit number. So the first shot after a restart does not yet break the same as it would have without one.
+  - Unity's own JSON tool (`JsonUtility`) gives every number back exactly, except that it turns -0 into 0. That is the same number, so 0 is written from the start.
+  - Loading also removes icicles in the air, the yellow markers and a running base cut. Flux, power and mastery stay as they are.
+  - Saving works while a break is still being built: the list of standing chunks is complete at the hit.
+  - The save is read before the old tower is removed. A missing save only gives a message. A damaged one is not handled properly yet (6d).
+  - The file is `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Unascended\Saves\baseline.json`. `DefaultCompany` is Unity's placeholder company name; changing it in the project settings later moves the folder.
+  - First sizes, from tests: untouched tower 114.9 KB (180 chunks), after one tier 4 hit 144.2 KB (199 chunks). Already over the old 100 KB guess. 6e measures properly.
+  - Tests: EditMode 645 to 653, PlayMode 14 to 17.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
 - Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes.
@@ -649,7 +660,11 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 
-## Work stopped here (2026-12-24, slice 5f closed, Step 5 closed)
+## Work stopped here (2026-12-24, Step 6 slice 6a built)
+
+Slice 6a waits for the owner's Play check. After that comes 6b (broken towers), in a fresh session.
+
+### Before that (slice 5f closed, Step 5 closed)
 
 Step 5 (debris cap) is done: EditMode 645 of 645 and PlayMode 14 of 14 passed, no measured frame over 33 ms, never more than 300 bodies. The owner checked slice 5f in Play mode. Next, in a fresh session, propose a plan and wait for approval:
 1. The approved draw-call plan. It was set for after Step 5 and before Step 7; ask the owner whether it comes before or after Step 6.

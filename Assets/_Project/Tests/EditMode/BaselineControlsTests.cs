@@ -41,6 +41,8 @@ namespace Unascended.Tests
         [TestCase(BaselineCaster.MasteryUpActionName, "<Keyboard>/rightBracket")]
         [TestCase(BaselineCaster.RefillFluxActionName, "<Keyboard>/r")]
         [TestCase(BaselineCaster.CutBaseActionName, "<Keyboard>/b")]
+        [TestCase(BaselineCaster.SaveActionName, "<Keyboard>/k")]
+        [TestCase(BaselineCaster.LoadActionName, "<Keyboard>/l")]
         public void DebugKeysAreBound(string actionName, string path)
         {
             InputAction action = LoadControls().FindActionMap(BaselineCaster.ActionMapName, throwIfNotFound: true)

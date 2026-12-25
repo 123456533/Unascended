@@ -178,6 +178,7 @@ namespace Unascended.Destruction
         private BreakResult lastBreak;
         private Material[] outsideAndInterior;
         private Material[] interiorOnly;
+        private Material[] outsideOnly;
         private DestructibleMaterial material;
         private FractureData fracture;
         private DestructionBudgets budgets;
@@ -204,6 +205,7 @@ namespace Unascended.Destruction
             dissolvedShapes = new ConvexPieces(Allocator.Persistent);
             outsideAndInterior = new[] { outside, interior };
             interiorOnly = new[] { interior };
+            outsideOnly = new[] { outside };
             this.material = material;
             this.fracture = fracture;
             this.budgets = budgets;
@@ -280,6 +282,18 @@ namespace Unascended.Destruction
         {
             Live.AddSlab(slab, corners);
             objects.Add(slab.Id, slabObject);
+        }
+
+        /// <summary>
+        /// Fills a new structure from a save (Step 6) and makes the objects. Call right after <see cref="Init"/>. Nothing is broken
+        /// or dropped here, and there is no debris: only what stood is in a save.
+        /// </summary>
+        public void AddSaved(StructureSnapshot snapshot)
+        {
+            snapshot.CopyTo(Live);
+            using var ids = new NativeList<int>(Live.Count, Allocator.Temp);
+            for (int i = 0; i < Live.Count; i++) ids.Add(Live[i].Id);
+            AddPieceObjects(ids);
         }
 
         /// <summary>Works out which slabs hold on to which. Call once after adding them, so the first hit need not do it.</summary>
@@ -1175,14 +1189,15 @@ namespace Unascended.Destruction
                     LiveChunks list = Live.IndexOf(id) >= 0 ? Live : Fallen;
                     int i = list.IndexOf(id);
                     ConvexPieces shapes = list.Shapes;
-                    bool fullSize = list[i].PartOfWall;
+                    bool slab = list[i].Level == ChunkLevel.Slab;   // only from a save: breaking never makes one
+                    bool fullSize = slab || list[i].PartOfWall;
                     FallenBody carrier = Carrier(BodyOf(id));
                     vertices.Clear();
                     normals.Clear();
                     outside.Clear();
                     interior.Clear();
                     ConvexMesher.Append(shapes, i, vertices, normals, outside, interior);
-                    AddPieceObject(id, carrier, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
+                    AddPieceObject(id, slab, carrier, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
                 }
             }
             finally
@@ -1194,29 +1209,33 @@ namespace Unascended.Destruction
             }
         }
 
-        private void AddPieceObject(int id, FallenBody carrier, float3 centre, float drawnScale, NativeList<float3> vertices,
+        private void AddPieceObject(int id, bool slab, FallenBody carrier, float3 centre, float drawnScale, NativeList<float3> vertices,
             NativeList<float3> normals, NativeList<int> outside, NativeList<int> interior)
         {
-            string pieceName = $"Piece {id:000}";
+            string pieceName = $"{(slab ? "Slab" : "Piece")} {id:000}";
 
-            // Collider mesh: the exact shape, around the piece's centre.
+            // Collider mesh: the exact shape, around the piece's centre. A slab is drawn exactly, so one mesh does both.
             for (int v = 0; v < vertices.Length; v++) vertices[v] -= centre;
-            var exact = new Mesh { name = pieceName + " collider" };
-            exact.SetVertices(vertices.AsArray());
-            exact.subMeshCount = 2;
-            exact.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
-            exact.SetIndices(interior.AsArray(), MeshTopology.Triangles, 1);
-            pieceMeshes.Add(exact);
+            Mesh exact = null;
+            if (!slab)
+            {
+                exact = new Mesh { name = pieceName + " collider" };
+                exact.SetVertices(vertices.AsArray());
+                exact.subMeshCount = 2;
+                exact.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
+                exact.SetIndices(interior.AsArray(), MeshTopology.Triangles, 1);
+                pieceMeshes.Add(exact);
+            }
 
-            // Drawn mesh: slightly smaller, except leftovers. One part per material, skipping an empty outside part.
+            // Drawn mesh: slightly smaller, except leftovers. One part per material, skipping an empty one.
             for (int v = 0; v < vertices.Length; v++) vertices[v] *= drawnScale;
             bool hasOutside = outside.Length > 0;
             var drawn = new Mesh { name = pieceName };
             drawn.SetVertices(vertices.AsArray());
             drawn.SetNormals(normals.AsArray());
-            drawn.subMeshCount = hasOutside ? 2 : 1;
+            drawn.subMeshCount = hasOutside && !slab ? 2 : 1;
             if (hasOutside) drawn.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
-            drawn.SetIndices(interior.AsArray(), MeshTopology.Triangles, hasOutside ? 1 : 0);
+            if (!slab) drawn.SetIndices(interior.AsArray(), MeshTopology.Triangles, hasOutside ? 1 : 0);
             drawn.RecalculateBounds();
             pieceMeshes.Add(drawn);
 
@@ -1224,10 +1243,10 @@ namespace Unascended.Destruction
             go.transform.SetParent(carrier != null ? carrier.Rb.transform : transform, false);
             go.transform.localPosition = carrier != null ? (Vector3)centre - carrier.Centre : centre;
             go.AddComponent<MeshFilter>().sharedMesh = drawn;
-            go.AddComponent<MeshRenderer>().sharedMaterials = hasOutside ? outsideAndInterior : interiorOnly;
+            go.AddComponent<MeshRenderer>().sharedMaterials = slab ? outsideOnly : hasOutside ? outsideAndInterior : interiorOnly;
             var pieceCollider = go.AddComponent<MeshCollider>();
             pieceCollider.convex = true;
-            pieceCollider.sharedMesh = exact;
+            pieceCollider.sharedMesh = slab ? drawn : exact;
             ImpactTarget.AddTo(go, id, transform);
             objects.Add(id, go);
         }

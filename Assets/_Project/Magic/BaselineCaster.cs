@@ -1,8 +1,11 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using Unascended.Destruction;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Debug = UnityEngine.Debug;
 
 namespace Unascended.Magic
 {
@@ -28,6 +31,7 @@ namespace Unascended.Magic
     /// readout shows the last break: how many pieces, how long it took, and the tower's chunk count.
     /// Step 4 slice 4a2: debug key B cuts the tower's base with real tier 4 hits, without icicles (BaseCut).
     /// Step 5 slice 5a: the readout counts the debris, a few times per second.
+    /// Step 6 slice 6a: K saves what stands of the tower to a file, L replaces the tower with the saved one.
     /// Test-only placeholder, drawn with Unity's simple debug GUI (IMGUI), not real UI.
     /// </summary>
     public sealed class BaselineCaster : MonoBehaviour
@@ -40,6 +44,8 @@ namespace Unascended.Magic
         public const string RefillFluxActionName = "RefillFlux";
         public const string AimActionName = "Aim";
         public const string CutBaseActionName = "CutBase";
+        public const string SaveActionName = "Save";
+        public const string LoadActionName = "Load";
 
         [Tooltip("The baseline controls file (Assets/_Project/Core/BaselineControls.inputactions).")]
         [SerializeField] private InputActionAsset controls;
@@ -81,7 +87,10 @@ namespace Unascended.Magic
         private InputAction masteryUpAction;
         private InputAction refillAction;
         private InputAction cutBaseAction;
+        private InputAction saveAction;
+        private InputAction loadAction;
         private BaseCut baseCut;
+        private string saveLine = "Save: none this time";
 
         /// <summary>Seconds between looks at the debris: the numbers change too fast to read, and new text costs memory.</summary>
         private const float DebrisLookSeconds = 0.25f;
@@ -97,6 +106,9 @@ namespace Unascended.Magic
         private int shownFluxWhole = -1;
         private GUIStyle readoutStyle;
         private GUIStyle fluxLabelStyle;
+
+        /// <summary>The save file. Tests use another one, so they never touch the player's.</summary>
+        public string SavePath { get; set; }
 
         /// <summary>Current power. 0 before the scene starts.</summary>
         public float Power => state != null ? state.Power : 0f;
@@ -130,6 +142,9 @@ namespace Unascended.Magic
             refillAction = actionMap.FindAction(RefillFluxActionName, throwIfNotFound: true);
             aimAction = actionMap.FindAction(AimActionName, throwIfNotFound: true);
             cutBaseAction = actionMap.FindAction(CutBaseActionName, throwIfNotFound: true);
+            saveAction = actionMap.FindAction(SaveActionName, throwIfNotFound: true);
+            loadAction = actionMap.FindAction(LoadActionName, throwIfNotFound: true);
+            SavePath = SaveFile.DefaultPath;
             baseCut = new BaseCut(caster);
             state = new BaselineCasterState(caster, spell);
             icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
@@ -174,6 +189,9 @@ namespace Unascended.Magic
                 baseCut.Report(broke);
             }
 
+            if (saveAction.WasPressedThisFrame()) SaveTower();
+            if (loadAction.WasPressedThisFrame()) LoadTower();
+
             // The break times grow for a few frames, while pieces are still being made.
             if (lastBroken != null && lastBroken.LastBreak.Milliseconds != lastBreak.Milliseconds)
             {
@@ -208,6 +226,61 @@ namespace Unascended.Magic
             if (CastPercent(state) != shownCastPercent) changed = true;
 
             if (changed) RefreshReadout();
+        }
+
+        /// <summary>Writes what stands of the tower to the save file, over the save before.</summary>
+        public void SaveTower()
+        {
+            var spawner = FindAnyObjectByType<TowerSpawner>();
+            if (spawner == null || spawner.Structure == null) return;
+            var watch = Stopwatch.StartNew();
+            StructureSnapshot snapshot = spawner.TakeSnapshot();
+            long bytes = SaveFile.Write(SavePath, snapshot);
+            ShowSave("Saved", snapshot.chunks.Length, bytes, watch.Elapsed.TotalMilliseconds);
+        }
+
+        /// <summary>Replaces the tower with the saved one. All debris disappears. Without a save it only says so.</summary>
+        public void LoadTower()
+        {
+            var spawner = FindAnyObjectByType<TowerSpawner>();
+            if (spawner == null) return;
+            if (!File.Exists(SavePath))
+            {
+                saveLine = "No save to load. Press K first.";
+                Debug.LogWarning($"No save to load at {SavePath}", this);
+                RefreshReadout();
+                return;
+            }
+            var watch = Stopwatch.StartNew();
+            StructureSnapshot snapshot = SaveFile.Read(SavePath);   // before the old tower goes: this throws for a bad file
+            spawner.Load(snapshot);
+            double milliseconds = watch.Elapsed.TotalMilliseconds;
+
+            // Nothing of the old tower goes on: icicles in the air, markers, a running base cut, the last break.
+            icicles.Dispose();
+            icicles = new IcicleProjectiles(spell, icicleMaterial, transform);
+            markers.Dispose();
+            markers = new DebugMarkers(caster.HitMarkerSize, caster.HitMarkerMaxCount, markerMaterial, transform);
+            baseCut = new BaseCut(caster);
+            lastBroken = null;
+            lastBreak = default;
+            structure = null;
+            untilDebrisLook = 0f;
+            ShowSave("Loaded", spawner.Structure.Live.Count, new FileInfo(SavePath).Length, milliseconds);
+        }
+
+        private void ShowSave(string what, int chunks, long bytes, double milliseconds)
+        {
+            saveLine = DescribeSave(what, chunks, bytes, milliseconds);
+            Debug.Log($"{saveLine}\n{SavePath}", this);
+            RefreshReadout();
+        }
+
+        /// <summary>The readout's save line, e.g. "Saved 180 chunks   212.4 KB   8.1 ms".</summary>
+        public static string DescribeSave(string what, int chunks, long bytes, double milliseconds)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "{0} {1} chunk{2}   {3:0.0} KB   {4:0.0} ms",
+                what, chunks, chunks == 1 ? "" : "s", bytes / 1024.0, milliseconds);
         }
 
         /// <summary>Counts the debris again when it is time. Returns true if the readout must change.</summary>
@@ -256,7 +329,7 @@ namespace Unascended.Magic
                 fluxLabelStyle.normal.textColor = Color.white;
             }
 
-            GUI.Box(new Rect(10f, 10f, 560f, 298f), readout, readoutStyle);
+            GUI.Box(new Rect(10f, 10f, 560f, 346f), readout, readoutStyle);
             DrawFluxBar();
         }
 
@@ -294,7 +367,8 @@ namespace Unascended.Magic
                       DescribeLastHit(hits.Hits) + "\n" +
                       DescribeLastBreak(lastBreak) + "\n" +
                       DescribeDebris(debris, mostBodies) +
-                      "\nScroll: power   [ ]: mastery   R: refill   B: cut base";
+                      "\n" + saveLine +
+                      "\nScroll: power   [ ]: mastery   R: refill   B: cut base\nK: save   L: load";
         }
 
         /// <summary>The readout's first line, e.g. "Power 0.25 (tier 2 of 4)". Decimal point is always '.'.</summary>

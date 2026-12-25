@@ -61,7 +61,7 @@ namespace Unascended.Destruction
         /// <summary>The floor object, or null before spawning.</summary>
         public Transform Floor { get; private set; }
 
-        /// <summary>Number of slab objects made by the last spawn.</summary>
+        /// <summary>Number of whole slabs made by the last spawn or load.</summary>
         public int SlabCount { get; private set; }
 
         private void Start()
@@ -97,6 +97,33 @@ namespace Unascended.Destruction
             // Tell the physics system where the new colliders are now, so raycasts made before the
             // next physics step (and in Edit mode tests, where physics never steps) see them.
             Physics.SyncTransforms();
+        }
+
+        /// <summary>What a save stores of the tower as it stands now (Step 6). Needs a spawned tower.</summary>
+        public StructureSnapshot TakeSnapshot() => StructureSnapshot.Take(Structure.Live, tower.name);
+
+        /// <summary>
+        /// Replaces the tower with the one from a save, directly from its chunks. All debris goes with the old tower, and none
+        /// comes back (owner decision 2026-12-24).
+        /// </summary>
+        public void Load(StructureSnapshot snapshot)
+        {
+            Clear();
+            MakeStructure();
+            Structure.AddSaved(snapshot);
+            Structure.FindAttachments();
+            foreach (SavedChunk chunk in snapshot.chunks) if (chunk.level == (int)ChunkLevel.Slab) SlabCount++;
+            SpawnFloor();
+            Physics.SyncTransforms();
+        }
+
+        private void MakeStructure()
+        {
+            var root = new GameObject("Tower");
+            TowerRoot = root.transform;
+            TowerRoot.SetParent(transform, false);
+            Structure = root.AddComponent<DestructibleStructure>();
+            Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture, budgets);
         }
 
         /// <summary>
@@ -188,11 +215,7 @@ namespace Unascended.Destruction
                 TowerBuilder.Build(shape, chunks, corners);
                 NativeArray<float3> cornerArray = corners.AsArray();
 
-                var root = new GameObject("Tower");
-                TowerRoot = root.transform;
-                TowerRoot.SetParent(transform, false);
-                Structure = root.AddComponent<DestructibleStructure>();
-                Structure.Init(slabMaterial, interiorMaterial, tower.Material, fracture, budgets);
+                MakeStructure();
 
                 for (int i = 0; i < chunks.Length; i++)
                 {
