@@ -31,7 +31,7 @@ Taken from the owner's own example in magic.md. Not a final spell.
 6. Save a snapshot of the tower to disk: its remaining chunks, with shapes, positions and attachments. Reload by building the tower directly from the snapshot, with no re-simulation (see Persistence in destruction.md).
    - Debris is not saved, and loading clears it (owner decision 2026-12-24, see Persistence in destruction.md).
    - Keep the hit records and seeds for fracture variety, debugging and the determinism test. Loading must work without them.
-7. Write down the measurements.
+7. Write down the measurements. At least one is of a built game, not the Editor (owner, 2026-12-25).
 
 ## Pass/fail (starting numbers; tune and record changes)
 - Frame rate: average 60 fps or better during and after a collapse, on the dev laptop. No single frame longer than about 33 ms during fracture (tune).

@@ -796,11 +796,26 @@ Newest at the bottom. Add the date, the decision and the reason.
   - New: `WarmUpAlsoPractisesTheLoadAndTheBalanceCheck`, `GivingWayInTheNextFrameLeavesTheSameTowerAlsoWithAHitInBetween`. EditMode 802 to 804, PlayMode 25.
   - The save measurement makes its fixed hits inside the game's own part of a frame now. Before, that part left them out.
 
+- Draw-call plan approved by the owner (2026-12-25), slices D1 to D5, one per session. It replaces the order in the entries of 2026-12-23.
+  - D1 measure. D2 one stone material. D3 one drawn mesh per fallen body. D4 merged drawn meshes for the standing tower, in sections about 2 m high. D5, only if the targets are missed: small debris casts no shadow (under 0.5 m, tune), and the owner judges the look.
+  - Why fallen bodies come before the standing tower: most chunks have fallen by the time it matters (407 fallen and 81 standing after 50 shots, none standing after `B`).
+  - Merged meshes are only drawn copies. Every chunk keeps its object, collider and own mesh. A hit switches the area back to single chunks at once, and it is merged again when there is room. Fracture, attachments, checks, saves and the debris cap do not change.
+  - Targets: at most 100 draw calls untouched, 1,100 after `B`, 1,500 after 50 quick shots. No frame over 33 ms except loading, and the longest frame of a hit at most 2 ms longer. CPU time for drawing after 50 shots: half of D1. GPU time at most 10% worse.
+  - Colour (owner): a tiny two-colour image, not vertex colours, so Unity's standard material can be used. Point filtering, no mipmaps, and each face points at the centre of its colour square, so colours can't blur at the edges.
+  - If a slice saves less than half of what was expected, or makes a frame over 33 ms that can't be fixed within the slice: undo it, record the numbers, ask the owner. D2 stays if it only saves less, because D3 and D4 need it. If the targets are still missed after D5: stop and bring options.
+  - `SamePiecesTests`, `SameTowerTests` and the save tests stay unchanged, apart from the material check in `SaveLoadTests` (D2). Any other changed test is listed here with the reason.
+  - Step 7 gets one measurement of a built game (owner).
+- Slice D1 built (2026-12-25): `tools/measure-breaks.ps1 -Draw` (one run, about a minute and a half) and `-Draw -Full` (three runs, middle values, about 4 minutes). Numbers: `docs/spike-results.md`. Only measuring code changed, not the game.
+  - The setting "Frame Timing Stats", which the owner allowed, was not needed and stays off. Unity's own GPU counter sometimes reports the Editor's windows instead of the game, so the script times the camera's drawing.
+  - The measuring assembly now also refers to URP's own code, to switch ambient occlusion off while measuring. No package was added.
+  - Found: ambient occlusion from depth only saves no draw calls, so that idea is dropped.
+  - No test changed. EditMode 805 of 805, PlayMode 25 of 25.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23).
-3. Step 7: final measurements.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 is built.
+3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
 6. The Icicle as a solid object: high density, penetration and impact worked out from its mass and speed. The pieces it hits directly dissolve. See "Penetration" in `docs/design/destruction.md`.
@@ -822,19 +837,34 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - A tipping part comes off along the seams between chunks, so straight slab edges can show there (L3). The owner had no objection in the Play check. When: with the full stress version.
 - Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
 - The time for the checks grows with the number of chunks (measured in L4): load 0.5 ms and balance 1.4 ms with 180 chunks, 2.9 and 9.3 ms with about 550. Checking only near the damage did not help on this tower (tried in L4). Buildings with many more chunks need another way: with 673 chunks a collapse already takes 26 to 32 ms of the 33. When: with cities.
-- The first strong hit after starting Unity has no room left (L4): 23 to 34 ms, limit 33. When: Burst pass, or the owner decides.
+- Strong hits have little room left: the first one after starting Unity takes 23 to 34 ms (L4), and one frame during quick shots took 36 ms (D1). Limit 33. When: Burst pass, or the owner decides.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
 - Debris is not saved (owner, 2026-12-24): fallen sections, even a large fallen top, are gone after loading. If it feels wrong, save large fallen sections later. When: not set.
 - The debris cap is per structure (Step 5 plan, 2026-12-24). With several structures the scene needs one shared cap.
 - Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judged in 5b; 5e was skipped.
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
-- Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). See the draw-call plan.
+- Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). Slice D3 of the draw-call plan is meant to solve this.
+- Up to 300 loose pieces are still drawn one by one, also after the draw-call plan: about 1,300 draw calls (estimate). Several buildings need the shared debris cap. When: with several structures.
+- During quick shots, areas that were just hit will be drawn piece by piece, so draw calls rise for a moment (draw-call plan, from D3 on).
+- Merged copies of the drawn meshes will use extra mesh memory (draw-call plan, from D3 on). Measure it in D3 and D4.
+- One material fits stone that differs only in colour (draw-call plan, from D2 on). Glowing or shiny materials need their own.
+- All numbers are from the Editor. A built game is measured in Step 7.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, load-bearing slice L4 closed, load-bearing failure done)
+## Work stopped here (2026-12-25, draw-call slice D1 built)
+
+D1 (measure the drawing) is built and committed: EditMode 805 of 805, PlayMode 25 of 25. The game itself did not change, so there is nothing to check in Play mode. Next, when the owner says so and in a fresh session: D2 (one stone material with a two-colour image), in two commits. Nothing of D2 is built. Plan and rules: the draw-call entry above "Planned after the baseline test".
+- Before: 782 draw calls untouched, 3,322 after `B`, 4,068 after 50 quick shots. Expected after D2: about 1,700 after `B` and 2,200 after 50 shots.
+- For the owner to confirm: "CPU time" in the targets is read as preparing plus sending, 5.26 ms after 50 shots, so the target is 2.6 ms. Preparing alone (1.54 ms) can't be halved, it already takes 1.28 ms untouched.
+- Judge the GPU target by the 50 shots only, the other two moments vary too much between runs.
+- One frame of 36.3 ms was measured during quick shots, with unchanged game code (`docs/spike-results.md`).
+- For D2: `DestructibleStructureTests` and `SaveLoadTests` expect two materials per piece, and `DissolveSplitter` draws two parts too.
+- Pictures from before are in `Logs/measure/pictures-before-draw-plan/`, the full output in `Logs/measure/draw-before.txt` (this machine only).
+
+### Before that (load-bearing slice L4 closed, load-bearing failure done)
 
 L4 (measure and close) is built and committed: EditMode 805 of 805, PlayMode 25 of 25. The owner checked it in Play mode, and with it load-bearing failure (L1 to L4) is closed. Next, in a fresh session: the draw-call plan (approved 2026-12-23), before Step 7. Nothing of it is built.
 - For the draw-call plan: draw calls now are about 776 for the untouched tower, 3,300 to 3,400 after `B`, and about 4,200 after 50 quick shots (`docs/spike-results.md`, L4). The owner judges the change in looks.

@@ -436,3 +436,40 @@ Same settings, `-Checks -Part worn`: fixed weak hits until the tower falls (hit 
 - The pieces and the tower are the same to the last bit: compared by a fingerprint before and after the one-pass change, and by the existing tests.
 - 31.5 ms leaves little room. The limit is kept with one tower of this size, not with bigger ones.
 - All other cases again with the final code, 1 run: no frame over 33 ms except loading (39.2 ms). `B` 17.4 ms, cut from one side 16.2 ms, first hit after starting Unity 25.6 ms.
+
+## Draw-call plan: before (slice D1, 2026-12-25)
+
+`tools/measure-breaks.ps1 -Draw -Full`, in the Editor's Play mode, power 1.00 (tier 4), Game view 1707 x 768, VSync off. Three runs, middle value, everything standing still for 1 second. Times are milliseconds per frame. Every later slice is compared with this table.
+
+- "Draw calls" counts all of them. Earlier tables left out 6 that are always there.
+- "CPU preparing": the main thread works out what to draw. "CPU sending": a second thread passes the draw calls on. They run partly side by side, so their sum is work, not waiting time.
+- "GPU": the time the graphics card needs for the camera's picture, without the Editor's own windows.
+
+| | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 782 | 3,322 | 4,068 |
+| of the three runs | 782 | 3,197 to 3,338 | 3,891 to 4,155 |
+| CPU preparing | 1.28 | 1.43 | 1.54 |
+| CPU sending | 0.86 | 2.61 | 3.72 (3.09 to 3.97) |
+| GPU | 1.06 (0.40 to 1.07) | 1.35 (0.71 to 1.36) | 1.52 (1.47 to 1.53) |
+| Average fps | 316 | 235 | 226 |
+| Standing chunks | 180 | 0 | 81 |
+| Fallen chunks, in bodies | 0 | 483 in 220 | 407 in 300 |
+
+What shadows and ambient occlusion (soft contact shadows) cost, by switching them off for a moment:
+
+| Draw calls / CPU sending / GPU | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| As it is | 782 / 0.86 / 1.06 | 3,322 / 2.61 / 1.35 | 4,068 / 3.72 / 1.52 |
+| Without shadows | 368 / 0.36 / 0.90 | 1,790 / 1.52 / 1.07 | 2,000 / 2.03 / 1.19 |
+| Without ambient occlusion | 601 / 0.68 / 0.52 | 2,432 / 1.66 / 0.76 | 3,069 / 2.29 / 0.89 |
+| Ambient occlusion from depth only | 782 / 0.86 / 1.12 | 3,326 / 2.56 / 1.37 | 4,066 / 3.68 / 1.54 |
+
+- **Sending the draw calls is what grows with damage:** from 0.86 to 3.72 ms. Preparing hardly grows.
+- **Shadows are about half of all draw calls.** Ambient occlusion is about a quarter, and up to half of the GPU time.
+- **Ambient occlusion from depth only saves nothing.** That idea is dropped.
+- The frame rate still has a lot of room with one tower. The gain is for several buildings and slower computers.
+- GPU times of the same picture differ up to 2.7 times between runs (untouched and after `B`), probably because the graphics card slows itself down when it has little to do. Only the 50 shots are steady enough to judge a change of 10%.
+- **One frame of 36.3 ms, over the limit of 33,** during the first 15 quick shots of one of the runs. The game code is the same as in L4. The longest break of those shots took 24.3 ms, and Unity's memory clean-up 3.1 ms of that frame. It is not caused by the draw-call plan, but there is no room there.
+- Pictures for comparing the look are in `Logs/measure/pictures-before-draw-plan/`, on the dev machine only.
+- Not measured: a built game (planned for Step 7), a 3840 x 2160 view, more than one tower.

@@ -46,9 +46,12 @@ namespace Unascended.Tests
         /// <summary>From when the top comes off. It lands after about 5 s and is done breaking about 2 s later.</summary>
         private const float CollapseSeconds = 9f;
         private const int FrameCapacity = 30000;
-        private static double TimeLimitSeconds => FullSave ? 1500.0 : 300.0;
+        private static double TimeLimitSeconds => OnlyDraw ? 600.0 : FullSave ? 1500.0 : 300.0;
 
         private const string LoadName = "Break.17 Load", PillarsName = "Break.18 Pillars", BalanceName = "Break.19 Balance";
+
+        /// <summary>In front of a marker's name: the time its work takes on the graphics card, not on the processor.</summary>
+        private const string GpuPrefix = "GPU time of ";
 
         // Name of each counter or marker, and what to divide by for a readable unit.
         private static readonly (string name, double divide)[] Wanted =
@@ -62,6 +65,7 @@ namespace Unascended.Tests
             ("Break.13 Shove", 1e6), ("Break.14 Tend", 1e6), ("Break.15 Particles", 1e6), ("Break.16 MakeRoom", 1e6),
             (LoadName, 1e6), (PillarsName, 1e6), (BalanceName, 1e6),
             ("FixedUpdate.PhysicsFixedUpdate", 1e6), ("Physics.Simulate", 1e6), ("Update.ScriptRunBehaviourUpdate", 1e6),
+            (DrawMainName, 1e6), (DrawThreadName, 1e6), (DrawGpuName, 1e6),
         };
 
         private static readonly StringBuilder report = new StringBuilder();
@@ -150,6 +154,11 @@ namespace Unascended.Tests
             if (OnlyChecks)
             {
                 yield return CheckSessions();
+                yield break;
+            }
+            if (OnlyDraw)
+            {
+                yield return DrawSessions();
                 yield break;
             }
             if (!OnlyCollapse && !OnlyRapid) yield return Session("single1", Singles);
@@ -458,12 +467,14 @@ namespace Unascended.Tests
             recorders = new ProfilerRecorder[Wanted.Length];
             for (int i = 0; i < Wanted.Length; i++)
             {
-                if (!byName.TryGetValue(Wanted[i].name, out ProfilerRecorderHandle handle))
+                bool gpu = Wanted[i].name.StartsWith(GpuPrefix);
+                if (!byName.TryGetValue(gpu ? Wanted[i].name.Substring(GpuPrefix.Length) : Wanted[i].name, out ProfilerRecorderHandle handle))
                 {
                     Line("Not available: " + Wanted[i].name);
                     continue;
                 }
-                recorders[i] = new ProfilerRecorder(handle, FrameCapacity);
+                recorders[i] = new ProfilerRecorder(handle, FrameCapacity,
+                    gpu ? ProfilerRecorderOptions.Default | ProfilerRecorderOptions.GpuRecorder : ProfilerRecorderOptions.Default);
                 recorders[i].Start();
             }
             if (!recorders[0].Valid) throw new InvalidOperationException("PlayerLoop cannot be recorded.");
