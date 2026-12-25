@@ -632,10 +632,20 @@ namespace Unascended.Destruction
             Dissolved = total;
 
             FallenBody carrier = Carrier(body);
-            dissolving ??= new DissolveEffect("Dissolving debris", fracture.DissolveLook, transform.parent);
+            MakeDissolving();
             if (carrier != null) dissolving.Show(dissolvedShapes, PoseOf(carrier), new DissolveMotion(carrier.Rb));
             else dissolving.Show(dissolvedShapes, new Pose(transform.position, transform.rotation));
             RemoveBody(body);
+        }
+
+        private void MakeDissolving() =>
+            dissolving ??= new DissolveEffect("Dissolving debris", fracture.DissolveLook, transform.parent);
+
+        /// <summary>Practises drawing removed debris, large chunks that split first included. See <see cref="TowerSpawner.WarmUp"/>.</summary>
+        public void WarmUpDissolving()
+        {
+            MakeDissolving();
+            dissolving.WarmUp();
         }
 
         /// <summary>

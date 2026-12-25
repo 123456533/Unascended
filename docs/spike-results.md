@@ -281,3 +281,28 @@ Same script and settings, one run, bodies under 1 m³ no longer break by landing
 - The whole main thread had one frame each of 55, 59 and 126 ms, like the single long frames noted before (probably the Editor, not proven).
 
 With part 3 (large chunks split first), `-Collapse` again, two base cuts without and two with 12 shots: longest frame of the game's own part 24.1 and 18.6 ms without shots, 23.5 and 25.5 ms with. None over 33 ms. The 36.6 ms frame did not come back, but physics differs from run to run, so that does not prove it is gone.
+
+### All of it again, with removal in the warm-up (slice 5f)
+
+`tools/measure-breaks.ps1`, same settings (power 1.00, Game view 1707 x 768, VSync off). The hidden warm-up now also practises removing debris and splitting a large removed chunk. Longest frame is the game's own part.
+
+| Shots at the standing tower | 7 single | 15 quick | 50 quick (shots 16 to 50) |
+|---|---|---|---|
+| Most bodies (limit 300) | 300 | 300 | 300 |
+| Average fps while shooting / right after | not measured / 243 | 255 / 268 | 221 / 270 |
+| Longest frame | 30.2 ms | 31.0 ms | 17.1 ms |
+| Draw calls right after | 4,270 | 4,450 | 4,236 |
+
+| Base cut, two runs each | Without shots | With 12 quick shots |
+|---|---|---|
+| Longest frame, cutting | 29.7 and 20.1 ms | 19.0 and 18.3 ms |
+| Longest frame, falling and landing | 15.9 and 14.0 ms | 26.6 and 24.6 ms |
+| Most bodies | 185 and 179 | 300 and 300 |
+| Average fps right after | 312 and 291 | 258 and 254 |
+
+- **No frame over 33 ms**, so clearing still pieces early was not built (it was planned only for that case).
+- The first removal of a scene took 4.0 to 6.2 ms before (three scenes) and 0.5 to 2.1 ms after.
+- **Little room at the first hit after starting Unity:** 29.7 to 31.0 ms. It varies with how busy the computer is, not with this slice: old and new code taking turns gave 25.7 and 32.6 ms (old) and 30.2 and 30.7 ms (new). In the "before" run it was 22.6 ms. A small slowdown by this slice cannot be ruled out.
+- With a game (BloonsTD6) running beside it everything took about twice as long, and four frames passed 33 ms: the first hit (39.7, 39.2 and 36.3 ms) and the sixth single shot (35.9 ms). Those runs are not in the tables.
+- The whole main thread had single frames of 36 to 113 ms, like those noted before (probably the Editor, not proven).
+- Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.

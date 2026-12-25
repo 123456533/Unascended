@@ -114,7 +114,7 @@ namespace Unascended.Tests
             Rigidbody top = MovedTop();
             float3[] standing = CornersOf(tower.Live);
             int nextNumber = tower.Live.NextId;
-            double volume = FallenVolume();
+            double volume = FallenVolume() + tower.Dissolved.Volume;
             float mass = tower.Bodies.Sum(b => b.mass);
             var before = new HashSet<Rigidbody>(tower.Bodies);
             top.linearVelocity = new Vector3(3f, -12f, 1f);
@@ -130,7 +130,7 @@ namespace Unascended.Tests
 
             AssertBodiesMatchTheList();
             Assert.Less(tower.Fallen.IndexOf(record.SlabId), 0, "The chunk that was hit broke");
-            Assert.AreEqual(volume, FallenVolume(), volume * 1e-5);
+            Assert.AreEqual(volume, FallenVolume() + tower.Dissolved.Volume, volume * 1e-5);
             Assert.AreEqual(mass, tower.Bodies.Sum(b => b.mass), mass * 1e-5);
             Rigidbody[] parts = tower.Bodies.Where(b => b == top || !before.Contains(b)).ToArray();
             Assert.AreEqual(result.BodiesNow, parts.Length);
@@ -155,7 +155,7 @@ namespace Unascended.Tests
         {
             tower.MostBodies = 10000;   // it compares or adds up all debris, more than the cap of 300
             Rigidbody top = MovedTop();
-            double volume = FallenVolume();
+            double volume = FallenVolume() + tower.Dissolved.Volume;
             float whole = top.mass;
             for (int n = 0; n < 36 && top.mass > 0.75f * whole; n++)
             {
@@ -170,7 +170,7 @@ namespace Unascended.Tests
             float[] heaviest = tower.Bodies.Select(b => b.mass).OrderByDescending(m => m).ToArray();
             TestContext.WriteLine($"{whole / 1000f:0} t became {heaviest[0] / 1000f:0} t and {heaviest[1] / 1000f:0} t");
             Assert.Greater(heaviest[1], 0.1f * whole, "Two big parts");
-            Assert.AreEqual(volume, FallenVolume(), volume * 1e-5);
+            Assert.AreEqual(volume, FallenVolume() + tower.Dissolved.Volume, volume * 1e-5);
         }
 
         [Test]

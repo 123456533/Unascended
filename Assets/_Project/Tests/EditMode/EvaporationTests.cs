@@ -76,7 +76,7 @@ namespace Unascended.Tests
         public void DissolvingWorksTheSameOnAMovedBody()
         {
             Rigidbody top = MovedTop();
-            double before = FallenVolume();
+            double before = FallenVolume() + tower.Dissolved.Volume;
             Vector3 from = top.worldCenterOfMass - top.rotation * Vector3.right * 40f;
             Assert.IsTrue(Physics.Raycast(from, top.rotation * Vector3.right, out RaycastHit hit, 80f));
             Assert.IsTrue(DestructibleStructure.ApplyHit(log, hit.collider.GetComponent<ImpactTarget>(), 1f, 4, hit.point,
@@ -90,7 +90,7 @@ namespace Unascended.Tests
             }
             tower.FinishBuilding();
             AssertBodiesMatchTheList();
-            Assert.AreEqual(before, FallenVolume() + result.EvaporatedVolume, before * 1e-5);
+            Assert.AreEqual(before, FallenVolume() + tower.Dissolved.Volume + result.EvaporatedVolume, before * 1e-5);
         }
 
         [Test]

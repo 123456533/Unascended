@@ -133,6 +133,34 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void WarmUpAlsoPractisesRemovingDebris()
+        {
+            spawner.Practise();
+            Assert.AreEqual(0, tower.Bodies.Count, "All debris was removed, so removing was practised");
+            Assert.Greater(tower.Dissolved.Chunks, 50, "Not only the few that are too small");
+            Assert.IsFalse(tower.IsBuilding);
+            Assert.AreEqual(0, tower.DebrisSplitting, "Splitting went through all its rounds");
+            Assert.AreEqual(0, tower.DebrisParticles);
+        }
+
+        [Test]
+        public void PractisingToDissolveALargeChunkSplitsItAndLeavesNothing()
+        {
+            var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            int meshes = Resources.FindObjectsOfTypeAll<Mesh>().Length;
+            foreach (int rounds in new[] { 0, 1, 3 })
+            {
+                var effect = new DissolveEffect("Practice", new DissolveLook(material, 10, 0.4f, 0.5f, new DissolveSplit(2f, 4, rounds, 0.15f, 200)), host.transform);
+                effect.WarmUp();
+                Assert.AreEqual(0, effect.SplittingCount);
+                Assert.AreEqual(0, effect.Count);
+                effect.Dispose();
+                Assert.AreEqual(meshes, Resources.FindObjectsOfTypeAll<Mesh>().Length, "No meshes left behind");
+            }
+            Object.DestroyImmediate(material);
+        }
+
+        [Test]
         public void HitSwapsTheSlabsInReachForPiecesAndLeavesTheOthersAlone([Values(1, 2, 3, 4)] int tier)
         {
             var before = new Dictionary<int, (GameObject go, Mesh mesh, Vector3 at)>();

@@ -82,17 +82,34 @@ namespace Unascended.Destruction
         public int Count => particles != null ? particles.particleCount : 0;
 
         /// <summary>
-        /// Practises once, so the first real hit does not wait for the code to be compiled (Step 4 slice 4f). Leaves nothing.
+        /// Practises once, so the first real hit does not wait for the code to be compiled (Step 4 slice 4f). If the look
+        /// splits large chunks, that too, through all its rounds (Step 5 slice 5f). Leaves nothing.
         /// </summary>
         public void WarmUp()
         {
             if (particles == null) return;
+            Practise(1f);
+            if (splitter != null)
+            {
+                Practise(2f * look.Split.WholeSize);
+                for (int round = 0; round < look.Split.Rounds; round++)
+                {
+                    splitter.Draw(null, null);   // builds the meshes. Without materials nothing shows up in the first picture
+                    splitter.Tick(look.Split.RoundSeconds);
+                }
+            }
+            particles.Clear();
+        }
+
+        /// <summary>Dissolves a cube of this size.</summary>
+        private void Practise(float size)
+        {
             var box = new ConvexShape(Allocator.Temp);
             var corners = new NativeArray<float3>(SlabGeometry.CornerCount, Allocator.Temp);
             for (int i = 0; i < 4; i++)
             {
-                corners[i] = new float3(i == 1 || i == 2 ? 1f : 0f, 0f, i > 1 ? 1f : 0f);
-                corners[i + 4] = corners[i] + math.up();
+                corners[i] = new float3(i == 1 || i == 2 ? 1f : 0f, 0f, i > 1 ? 1f : 0f) * size;
+                corners[i + 4] = corners[i] + math.up() * size;
             }
             box.SetFromSlab(corners, 0);
             var one = new ConvexPieces(Allocator.Temp);
@@ -101,7 +118,6 @@ namespace Unascended.Destruction
             one.Dispose();
             corners.Dispose();
             box.Dispose();
-            particles.Clear();
         }
 
         /// <summary>Breaks these pieces into particles. Large ones split first, if the look says so.</summary>

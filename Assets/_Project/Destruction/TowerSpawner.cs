@@ -108,6 +108,13 @@ namespace Unascended.Destruction
         public void WarmUp()
         {
             if (Structure == null || fracture == null || budgets == null || tower.Material == null) return;
+            Practise();
+            Spawn();
+        }
+
+        /// <summary>The practice of <see cref="WarmUp"/>. Leaves the tower broken. Only separate so tests can look at it.</summary>
+        public void Practise()
+        {
             int strongest = tower.Material.HardnessTier + fracture.DepthCount - 1;
             int slab = SlabCount / 2;
             float3 spot = Structure.ObjectFor(slab).transform.localPosition;
@@ -135,10 +142,19 @@ namespace Unascended.Destruction
             DestructibleStructure.ApplyHit(new HitLog(1u), chunk.GetComponent<ImpactTarget>(), 1f, strongest, chunk.position,
                 Vector3.forward, out _, out _, 1f, 1f, new Evaporation(1f, 0.5f));
             Structure.FinishBuilding();
+            // And removing debris (Step 5 slice 5f): one more break while no bodies are allowed, so all of them go, old and new.
+            Structure.MostBodies = 0;
+            for (int i = 0; i < live.Count; i++)
+            {
+                if (live[i].Level != ChunkLevel.Slab) continue;
+                spot = Structure.ObjectFor(live[i].Id).transform.localPosition;
+                if (Structure.TryBreak(live[i].Id, spot, strongest, 5u, out _)) break;
+            }
+            Structure.FinishBuilding();
+            Structure.WarmUpDissolving();
             // And large cracks, through everything that stands.
             using (var cracked = new NativeList<int>(Allocator.Temp))
                 Structure.Live.SplitWide(0, fracture.MostSplitParts, fracture.GrazeDepth, budgets.SmallestToBreak, 4u, cracked);
-            Spawn();
         }
 
         /// <summary>Destroys the spawned objects and their meshes.</summary>
