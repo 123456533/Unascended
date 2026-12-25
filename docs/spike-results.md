@@ -306,3 +306,60 @@ With part 3 (large chunks split first), `-Collapse` again, two base cuts without
 - With a game (BloonsTD6) running beside it everything took about twice as long, and four frames passed 33 ms: the first hit (39.7, 39.2 and 36.3 ms) and the sixth single shot (35.9 ms). Those runs are not in the tables.
 - The whole main thread had single frames of 36 to 113 ms, like those noted before (probably the Editor, not proven).
 - Not measured: a built game, a 3840 x 2160 view, tiers 1 to 3 in Play mode.
+
+## Step 6: save and reload (slice 6e, 2026-12-24)
+
+`tools/measure-breaks.ps1 -Save -Full`, in the Editor's Play mode, Game view 1707 x 768, VSync off. Everything twice, 5 saves and 3 loads each time, with the real keys `K` and `L`. Saves went to `Logs/measure/saves/`, not to the player's save. "Frame" is the longest frame of the game's own part around the save or load. KB = 1,024 bytes. Zipped = gzip, only tried out: the game does not zip.
+
+**500 hits cannot be reached on this tower.** Tier 4 hits all around bring the top down at hit 21, and after hit 27 nothing is left in any line of the fixed pattern. So three more fixed patterns were added: tier 4 from the top down (45 hits possible), tiers 1 to 4 in turn (53) and tier 1 only (387).
+
+Times are the median and the longest of 10 saves (hit file off) or 6 loads.
+
+| Pattern, hits | Standing chunks | File, plain | File, zipped | Save, ms | Save frame, ms | Load, ms | Load frame, ms |
+|---|---|---|---|---|---|---|---|
+| Untouched (tier 4 series) | 180 | 126.7 KB | 9.0 KB | 14 / 25 | 19 / 30 | 16 / 19 | 22 / 24 |
+| **Tier 4 all around, 10** | 259 | 274.4 KB | 65.4 KB | 22 / 32 | 26 / 38 | 33 / 39 | 42 / 52 |
+| Tier 4 all around, 20 | 206 | 229.2 KB | 62.7 KB | 18 / 40 | 23 / 46 | 28 / 35 | 37 / 47 |
+| Tier 4 all around, 27 (nothing left to hit) | 7 | 6.7 KB | 2.7 KB | 4 / 9 | 8 / 12 | 2 / 5 | 5 / 11 |
+| Tier 4 all around, 50, 100, 200, 500 | not possible | | | | | | |
+| Tier 4 top down, 10 | 169 | 140.2 KB | 22.3 KB | 22 / 29 | 27 / 33 | 18 / 27 | 24 / 38 |
+| Tier 4 top down, 45 (nothing left to hit) | 16 | 14.4 KB | 5.1 KB | 19 / 27 | 23 / 33 | 4 / 6 | 8 / 13 |
+| Tiers 1 to 4, 20 | 296 | 312.7 KB | 74.7 KB | 23 / 29 | 27 / 33 | 39 / 42 | 47 / 54 |
+| **Tiers 1 to 4, 50** (top fell at hit 43) | 20 | 20.2 KB | 7.1 KB | 17 / 25 | 22 / 32 | 4 / 9 | 7 / 23 |
+| **Tier 1, 50** | 405 | 492.4 KB | 126.2 KB | 30 / 35 | 34 / 39 | 54 / 62 | 65 / 73 |
+| Tier 1, 100 | 554 | 734.1 KB | 209.7 KB | 40 / 44 | 44 / 48 | 79 / 90 | 94 / 105 |
+| Tier 1, 200 | 715 | 980.9 KB | 312.3 KB | 40 / 51 | 45 / 55 | 108 / 124 | 126 / 141 |
+| Tier 1, 387 (fell at hit 343, nothing left to hit) | 40 | 52.5 KB | 18.5 KB | 14 / 23 | 19 / 31 | 6 / 24 | 13 / 43 |
+| **Base cut (key `B`, 5 hits)** | 3 | 3.1 KB | 1.3 KB | 4 / 11 | 7 / 14 | 2 / 5 | 5 / 13 |
+
+- **Correct:** all 126 loads gave the same save again, character for character. Run 2 gave the same files as run 1 at all 21 stages.
+- **Size follows the chunks that are left, not the hits.** 387 tier 1 hits leave a smaller file (52.5 KB) than no hits at all (126.7 KB).
+- **But it grows with every hit while the tower stands.** Largest save along the way: 286.0 KB (tier 4), 152.9 KB (top down), 358.8 KB (all tiers), and **1,085.4 KB** (tier 1, 785 chunks after 295 hits). After about 200 hits it grows only slowly.
+- One chunk takes 0.70 KB while the tower is untouched and up to 1.39 KB in a badly damaged one, because broken pieces have more corners.
+- **Old limit (100 KB with 50 hits):** missed at 492.4 KB (tier 1). With all tiers it was 20.2 KB at 50 hits, but only because the tower had fallen. An untouched tower alone is already 126.7 KB.
+- **Warning for whole cities:** 1,000 towers in the worst state measured would be about 1 GB plain, by arithmetic, and roughly 0.3 GB zipped. Every save writes everything again.
+- **Saving makes frames over 33 ms.** 36 of 210 saves (hit file off): 6 of 10 with 405 chunks, all 20 with 554 and 715, and 10 now and then with fewer, twice with the untouched tower (up to 47.1 ms). While the top fell after a base cut: 8 saves, longest frame 13.5 ms.
+- Where the time goes with 715 chunks (run 1, measured apart): copying the chunks 1.9 ms, making the text 16.2, writing and waiting for the disk 5.6, reading and checking the old save 5.9. The rest was not measured apart, probably the swap of the files on the disk. With few chunks the disk is nearly everything, and it varies a lot: a save of 20 chunks took 11 to 25 ms.
+- **Loading makes frames over 33 ms:** 50 of 126 loads, nearly all of those with 259 chunks or more, up to 140.7 ms with 715 chunks.
+- Zipping takes up to 47 ms (715 chunks), unzipping up to about 4 ms.
+- With the hit file on (debug, as in the Editor) saves take about as long: the difference is smaller than the spread between saves. 42 of 210 frames were over 33 ms.
+- `-Save` without `-Full` does only the tier 4 series and the base cut, once, in about a minute.
+- Not measured: a built game, a slower disk, several structures, 500 hits on a structure large enough to take them.
+
+### Saving in the background (slice 6f, 2026-12-24)
+
+Same script, `-Save -Pattern tier1` and `-Save`, one run each. The game now only copies the chunks in the frame. Another thread makes the text and writes the file. "Before" is the table above.
+
+| Pattern, hits | Standing chunks | Save frame before, ms | Save frame now, ms | Cost in the frame now, ms | In the background, ms |
+|---|---|---|---|---|---|
+| Untouched | 180 | 19 / 30 | 3.8 / 6.8 | 0.4 / 0.5 | 20 / 24 |
+| Tier 4 all around, 10 | 259 | 26 / 38 | 5.0 / 6.5 | 0.6 / 3.6 | 22 / 31 |
+| Tier 1, 50 | 405 | 34 / 39 | 4.2 / 6.9 | 1.0 / 1.4 | 36 / 40 |
+| Tier 1, 100 | 554 | 44 / 48 | 6.1 / 12.0 | 1.5 / 1.6 | 40 / 44 |
+| Tier 1, 200 | 715 | 45 / 55 | 6.7 / 8.7 | 1.9 / 2.1 | 53 / 55 |
+
+Median / longest of 5 saves with the hit file off.
+
+- **No save makes a frame over 33 ms any more:** longest 15.7 ms in 124 saves (hit file on and off, and while the top fell).
+- The files have the same sizes as before. That they are the same to the last byte as a direct save is an automated test.
+- Loading was not changed: up to 120 ms in one frame with 715 chunks.

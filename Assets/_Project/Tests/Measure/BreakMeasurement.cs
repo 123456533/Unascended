@@ -27,7 +27,7 @@ namespace Unascended.Tests
     /// and reads the same counters the Profiler window shows. The game code knows nothing about it.
     /// Writes Logs/measure/summary.txt and one file per session with a line per frame.
     /// </summary>
-    public static class BreakMeasurement
+    public static partial class BreakMeasurement
     {
         private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
         private const string OutDir = "Logs/measure";
@@ -46,7 +46,7 @@ namespace Unascended.Tests
         /// <summary>From when the top comes off. It lands after about 5 s and is done breaking about 2 s later.</summary>
         private const float CollapseSeconds = 9f;
         private const int FrameCapacity = 30000;
-        private const double TimeLimitSeconds = 300.0;
+        private static double TimeLimitSeconds => FullSave ? 1500.0 : 300.0;
 
         // Name of each counter or marker, and what to divide by for a readable unit.
         private static readonly (string name, double divide)[] Wanted =
@@ -130,6 +130,7 @@ namespace Unascended.Tests
         private static void Finish(int code)
         {
             EditorApplication.update -= Step;
+            Application.logMessageReceived -= ListenToSaves;
             StopRecorders();
             File.WriteAllText(Path.Combine(OutDir, "summary.txt"), report.ToString());
             EditorApplication.Exit(code);
@@ -138,6 +139,11 @@ namespace Unascended.Tests
         private static IEnumerator Everything()
         {
             PrepareGameView();
+            if (OnlySave)
+            {
+                yield return SaveSessions();
+                yield break;
+            }
             if (!OnlyCollapse && !OnlyRapid) yield return Session("single1", Singles);
             if (!OnlyCollapse && !Quick) yield return Session("rapid1", RapidShots);
             for (int s = 1; s <= Collapses && !Quick && !OnlyRapid; s++)
