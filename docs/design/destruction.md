@@ -39,7 +39,7 @@ Snapshot-first (owner decision 2026-12-23): a save stores the result of the dest
 
 - Each save holds a snapshot of every modified structure: its remaining chunks, with their shapes, positions and attachments (which chunks are joined to each other and to the anchor). Structures the player never changed are not saved.
 - Loading reads the snapshot and builds the chunks directly. Nothing is re-simulated: no fracture, no collapse, no replayed hits.
-- Settled debris is saved as transforms or dissolved after a cap.
+- Debris is not saved, neither settled nor moving (owner decision 2026-12-24). Loading clears any debris there is and never restores any. So fallen sections, a fallen top included, do not exist after loading: only what still stands does. Large fallen sections could be saved later if this feels wrong.
 - Every hit still makes a hit record with a deterministic random seed. The seed gives fracture its variety, and the records are used for debugging and for a determinism test (same hits and seeds on a fresh structure give the same chunks). A save must load correctly without them.
 - Exception, planet-scale events far away: these are stored as parametric event records (a short description of the event: what, where, how big, and its seed). Their detail is regenerated on demand when the player comes near. This is the only case where a save relies on regeneration.
 - The shared world (baked terrain and cities) is never saved per player. Only the player's destruction is.
@@ -54,6 +54,7 @@ Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
 - A thin pillar never snaps under the weight above it.
 - Falling debris does not damage structures that are still standing.
 - Large cracks through a body that lands hard are flat planes.
+- Fallen sections are gone after loading, even large ones.
 - The falling top breaks up inconsistently on big drops: sometimes it sinks onto its own rubble and stays one piece.
 
 ## Open

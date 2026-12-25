@@ -29,6 +29,7 @@ Taken from the owner's own example in magic.md. Not a final spell.
 4. Build the attachment graph. Chunks no longer connected to the anchor detach and fall as physics debris.
 5. Cap live debris. Debris below the minimum size dissolves.
 6. Save a snapshot of the tower to disk: its remaining chunks, with shapes, positions and attachments. Reload by building the tower directly from the snapshot, with no re-simulation (see Persistence in destruction.md).
+   - Debris is not saved, and loading clears it (owner decision 2026-12-24, see Persistence in destruction.md).
    - Keep the hit records and seeds for fracture variety, debugging and the determinism test. Loading must work without them.
 7. Write down the measurements.
 
@@ -38,7 +39,7 @@ Taken from the owner's own example in magic.md. Not a final spell.
 - Save and reload: the loaded tower matches the saved one (same attached chunks, same shapes, positions and attachments, within a small tolerance), with no hit records available and no fracture or collapse code run. This must be an automated test.
 - Determinism (separate from saving): applying the same hit records and seeds to a fresh tower gives the same attached chunks (same count, same positions within a small tolerance). This must be an automated test.
 - Load time: measure it for a tower with 50 hits. No limit set yet.
-- Save size: a tower with 50 hits stays well under 100 KB (tune). This number was set for the old event log. A snapshot grows with the number of remaining chunks, not hits, and will be larger, so measure it and set the limit again.
+- Save size: a tower with 50 hits stays well under 100 KB (tune). This number was set for the old event log. A snapshot grows with the number of remaining chunks, not hits, and will be larger, so measure it and set the limit again. The owner sets the new limit from the Step 6 measurements (2026-12-24).
 - Unit tests (no rendering needed): fracture conserves volume within tolerance, the connectivity check finds disconnected pieces, and tier comparison picks the right depth.
 
 ## Results

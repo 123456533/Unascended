@@ -620,12 +620,29 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `CuttingABodyAllAroundSplitsItInTwo` failed once: since 5d it did not count tiny pieces that dissolve. Repeated 30 times on the old code, it would have failed 5 times. It and two other tests now count them.
   - Tests: EditMode 643 to 645, PlayMode 14.
 
+- Step 6 plan (save and reload) approved by the owner (2026-12-24), with one change: debris is not saved. A *snapshot* is a file that lists the chunks that exist now. Only slice 6a may be built first.
+  - Answers:
+    1. Debris is not saved, neither settled nor moving. Loading always clears existing debris and never restores any. Fallen sections, a fallen top included, do not exist after loading. Large fallen sections could be saved later if it feels wrong (Revisit list). This settles the open question from Step 5.
+    2. The hit log goes in a separate, optional file. Loading must work without it.
+    3. Debug keys `K` (save) and `L` (load), one save slot, and loading only when `L` is pressed.
+    4. Save files go in Windows' per-user game folder, outside the project, so they are never committed. The Console prints the path.
+    5. If a save is damaged, say that a backup exists but do not load it automatically, so an older tower never appears unnoticed.
+    6. Order: Step 6, then load-bearing failure (thin pillars), then the draw-call plan, then Step 7. Raise the pillars as soon as slice 6e closes.
+    7. The 100 KB limit was an early guess. The new limit is set from measurements.
+  - Slices:
+    - 6a: thin version. Standing chunks to JSON and back, keys, readout.
+    - 6b: broken towers. All marks, attachments, save seed, next chunk and hit numbers. The same next hit on the original and the loaded tower gives identical pieces. A second save and load changes nothing.
+    - 6c: hit log file, optional, with the separate determinism test.
+    - 6d: file safety and versions. Write to a temporary file and swap it in, keep a backup, clear errors for missing, damaged or wrong-tower files. Freeze the format as version 1, with a sample file that must always load.
+    - 6e: measure size, save time and load time at 0, 10, 50, 100, 200 and 500 hits, then close Step 6.
+  - If the file is too big: zip the JSON first (built into C#), binary only after that.
+
 ## Revisit list
 Temporary simplifications the owner wants to come back to. They are not the final design.
-- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: after Step 6 works (owner, 2026-12-24). Bring it up again right after Step 6, before Step 7.
+- Load-bearing failure: a thin pillar holds any weight, because any real connection counts as support (2026-12-23). Reason for now: it keeps Step 4 to one simple rule (connected or not), so the first full collapse can be built and judged. Final design: thin supports should give way under the weight above them. When: right after Step 6, before the draw-call plan and Step 7 (owner, 2026-12-24). Raise it as soon as slice 6e closes.
 - Falling debris damages standing structures: wanted eventually, not yet (2026-12-23). Reason: determinism. Unity physics doesn't give exactly the same result every run, so debris would land differently and the same hits could leave different towers, which fails the determinism test. It needs a way to keep results repeatable first.
 - Falling top breaks up inconsistently on big drops (2026-12-24). After `B`, the top landed hard and split in only about half of the cuts (26 of 48); otherwise it sank onto its own rubble and stayed one piece. Reason for now: the owner finds it fine for the moment. When: not set.
-- Is settled debris saved? Decide when Step 6 is planned (owner, 2026-12-24). The owner wants destruction stored and leans toward saving debris up to the cap. `destruction.md` allows it; the Step 6 text in `baseline-test.md` only saves the tower, so rubble would be gone after loading.
+- Debris is not saved (owner, 2026-12-24): fallen sections, even a large fallen top, are gone after loading. If it feels wrong, save large fallen sections later. When: not set.
 - The debris cap is per structure (Step 5 plan, 2026-12-24). With several structures the scene needs one shared cap.
 - Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judged in 5b; 5e was skipped.
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
