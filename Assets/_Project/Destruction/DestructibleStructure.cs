@@ -1376,6 +1376,7 @@ namespace Unascended.Destruction
             var normals = new NativeList<float3>(128, Allocator.Temp);
             var outside = new NativeList<int>(128, Allocator.Temp);
             var interior = new NativeList<int>(128, Allocator.Temp);
+            var colours = new NativeList<float2>(128, Allocator.Temp);
             try
             {
                 foreach (int id in ids)
@@ -1391,8 +1392,10 @@ namespace Unascended.Destruction
                     normals.Clear();
                     outside.Clear();
                     interior.Clear();
+                    colours.Clear();
                     ConvexMesher.Append(shapes, i, vertices, normals, outside, interior);
-                    AddPieceObject(id, slab, carrier, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, outside, interior);
+                    ConvexMesher.AppendColours(shapes, i, colours);
+                    AddPieceObject(id, slab, carrier, Centre(shapes, i), fullSize ? 1f : fracture.PieceDrawnScale, vertices, normals, colours, outside, interior);
                 }
             }
             finally
@@ -1401,11 +1404,12 @@ namespace Unascended.Destruction
                 normals.Dispose();
                 outside.Dispose();
                 interior.Dispose();
+                colours.Dispose();
             }
         }
 
         private void AddPieceObject(int id, bool slab, FallenBody carrier, float3 centre, float drawnScale, NativeList<float3> vertices,
-            NativeList<float3> normals, NativeList<int> outside, NativeList<int> interior)
+            NativeList<float3> normals, NativeList<float2> colours, NativeList<int> outside, NativeList<int> interior)
         {
             string pieceName = $"{(slab ? "Slab" : "Piece")} {id:000}";
 
@@ -1428,6 +1432,7 @@ namespace Unascended.Destruction
             var drawn = new Mesh { name = pieceName };
             drawn.SetVertices(vertices.AsArray());
             drawn.SetNormals(normals.AsArray());
+            drawn.SetUVs(0, colours.AsArray());
             drawn.subMeshCount = hasOutside && !slab ? 2 : 1;
             if (hasOutside) drawn.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
             if (!slab) drawn.SetIndices(interior.AsArray(), MeshTopology.Triangles, hasOutside ? 1 : 0);

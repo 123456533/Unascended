@@ -42,5 +42,20 @@ namespace Unascended.Destruction
                 }
             }
         }
+
+        /// <summary>
+        /// Appends the colour of every vertex that <see cref="Append"/> makes for this piece, in the same order: its place in the image of
+        /// <see cref="StoneColours"/> (draw-call slice D2).
+        /// </summary>
+        public static void AppendColours(in ConvexPieces pieces, int piece, NativeList<float2> colours)
+        {
+            ConvexPiece info = pieces.Pieces[piece];
+            for (int f = 0; f < info.FaceCount; f++)
+            {
+                ConvexFace face = pieces.Faces[info.FaceStart + f];
+                float2 colour = face.Interior ? StoneColours.Interior : StoneColours.Outside;
+                for (int k = 0; k < face.LoopCount; k++) colours.Add(colour);
+            }
+        }
     }
 }

@@ -64,6 +64,12 @@ namespace Unascended.Destruction
             return sum;
         }
 
+        /// <summary>Meshes and shapes of the pieces that are splitting now, once they were drawn. For tests.</summary>
+        public IEnumerable<(Mesh mesh, ConvexPieces shape)> Drawn()
+        {
+            foreach (Piece p in pieces) if (p.Mesh != null) yield return (p.Mesh, p.Shape);
+        }
+
         /// <summary>
         /// Splits a chunk for the first time. Returns false, changing nothing, when it is small enough to dissolve right away
         /// or when there are too many splitting pieces already.
@@ -154,12 +160,15 @@ namespace Unascended.Destruction
             var normals = new NativeList<float3>(128, Allocator.Temp);
             var outside = new NativeList<int>(128, Allocator.Temp);
             var interior = new NativeList<int>(128, Allocator.Temp);
+            var colours = new NativeList<float2>(128, Allocator.Temp);
             ConvexMesher.Append(p.Shape, 0, vertices, normals, outside, interior);
+            ConvexMesher.AppendColours(p.Shape, 0, colours);
             for (int v = 0; v < vertices.Length; v++) vertices[v] -= (float3)p.Middle;
             p.HasOutside = outside.Length > 0;
             p.Mesh = new Mesh { name = "Splitting debris" };
             p.Mesh.SetVertices(vertices.AsArray());
             p.Mesh.SetNormals(normals.AsArray());
+            p.Mesh.SetUVs(0, colours.AsArray());
             p.Mesh.subMeshCount = p.HasOutside ? 2 : 1;
             if (p.HasOutside) p.Mesh.SetIndices(outside.AsArray(), MeshTopology.Triangles, 0);
             p.Mesh.SetIndices(interior.AsArray(), MeshTopology.Triangles, p.HasOutside ? 1 : 0);
@@ -168,6 +177,7 @@ namespace Unascended.Destruction
             normals.Dispose();
             outside.Dispose();
             interior.Dispose();
+            colours.Dispose();
         }
 
         private static void DrawPart(Mesh mesh, int part, Material material, Matrix4x4 place)

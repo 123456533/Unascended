@@ -262,6 +262,8 @@ namespace Unascended.Destruction
             var vertices = new NativeList<float3>(SlabMesher.VerticesPerSlab, Allocator.Temp);
             var normals = new NativeList<float3>(SlabMesher.VerticesPerSlab, Allocator.Temp);
             var triangles = new NativeList<int>(SlabMesher.IndicesPerSlab, Allocator.Temp);
+            var colours = new NativeArray<float2>(SlabMesher.VerticesPerSlab, Allocator.Temp);
+            for (int v = 0; v < colours.Length; v++) colours[v] = StoneColours.Outside;   // a whole slab has no broken faces
             try
             {
                 TowerBuilder.Build(shape, chunks, corners);
@@ -279,6 +281,7 @@ namespace Unascended.Destruction
                     SlabMesher.AppendSlab(cornerArray, chunk.CornerStart, vertices, normals, triangles);
 
                     Mesh mesh = MakeMesh($"Slab {chunk.Id:000}", vertices, normals, triangles, centre);
+                    mesh.SetUVs(0, colours);
                     GameObject slab = MakeObject($"Slab {chunk.Id:000}", TowerRoot, centre, mesh, slabMaterial);
 
                     // Convex: PhysX wraps the mesh's 8 corners, which for a convex slab is the slab itself.
@@ -298,6 +301,7 @@ namespace Unascended.Destruction
                 vertices.Dispose();
                 normals.Dispose();
                 triangles.Dispose();
+                colours.Dispose();
             }
         }
 
