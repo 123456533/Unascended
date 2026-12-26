@@ -857,6 +857,14 @@ Newest at the bottom. Add the date, the decision and the reason.
 - Found in D4: the draw-call targets are reached, and on mains power the CPU target after 50 shots too (2.36 ms of 2.6), with no frame over 33 ms. D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots.
 - Draw-call plan ended by the owner (2026-12-25), after D4. D5 is not built. All targets are met on D4 on mains power: draw calls (62, 914 and 1,363), CPU for drawing (2.36 ms of 2.6), GPU, and frame times. The 36.3 ms frame seen in D1 did not repeat (longest 27.4 ms). The owner's Play check is good. The numbers: `docs/spike-results.md`, "Draw-call plan: final summary". The other ideas for less drawing work, with what they save and cost, are in the Revisit list.
 
+- Test cleanup before Step 7 (2026-12-25): `TipOverTests.RealHitsOnOneSideTipItThatWay` rewritten, because it failed now and then by chance. Only this test changed, no game code.
+  - Cause: it allowed 1 jam in 8 cuts, and sometimes 2 jam. Jams are not spread evenly: nearly all come from two of the 16 cuts (side 5, saves 1 and 5). Measured with 35 repeats: 28 jams in 560 cuts (5%), and 7 of 70 series had 2 jams, so the old rule would have failed those.
+  - It is two tests now. `RealHitsOnOneSideLetGoOfWhatIsOutOfBalanceTowardThatSide` checks the decision and runs no physics, so chance plays no part. After every hit it works out in a simpler, separate way what is out of balance, and compares: exactly that part lets go, it is out of balance toward the cut, the stones at the edge it tips over are crushed, sound stones that still have a way to the floor stay, and hits before that tip nothing.
+  - `RealHitsOnOneSideTipItThatWay` checks the fall. A top that comes down must set off toward the cut (under 60 degrees as before, but measured after the first 25 cm, because rubble can turn it aside later; the most seen is 45). A jammed top must not have moved away from the cut. At least 4 of 8 cuts must come down.
+  - Why 4: it lies between the two cases it must tell apart. Now at most 2 of 8 jammed. With the crushing of the edge switched off (tried in a copy of the project) all 8 stay up, and both tests fail.
+  - Tried and dropped: "take the rubble away, then a jammed top must fall". It failed once, which showed that rubble is often not what holds the top (Revisit list).
+  - Verified: EditMode 834 of 834 and PlayMode 27 of 27, three full runs each. EditMode went from 832 to 834.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
@@ -880,6 +888,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Buildings over about 50 m (L1, calculated): `loadStrength` is far below real stone, so an untouched straight stone wall that high falls at its first hit. Taller buildings need another value or rule. When: with cities.
 - Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same (L1). The full stress version replaces this.
 - A tipping top jams on the rubble of its crushed edge in about 5% of cuts (L3). Another hit may free it. Related: the top that sinks onto its own rubble below. The owner finds it fine for now (2026-12-25). When: not set.
+  - Found (2026-12-25, test cleanup): rubble is often not the reason. Unity puts bodies that hardly move to sleep (it stops computing them), and a 690 t top that starts to tip hardly moves. Of 20 jams in a trial, 12 came down when the top was only kept awake, with all its rubble there. Others stuck even without rubble, with only the stump under them, 0.3 m behind the balance point, and came free with a push of 0.3 to 0.6 m/s. A real tower would fall. Possible fix, not built: keep a tipping top awake and give it a small push toward the side it tips to. The owner decides.
 - A tipping part comes off along the seams between chunks, so straight slab edges can show there (L3). The owner had no objection in the Play check. When: with the full stress version.
 - Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
 - The time for the checks grows with the number of chunks (measured in L4): load 0.5 ms and balance 1.4 ms with 180 chunks, 2.9 and 9.3 ms with about 550. Checking only near the damage did not help on this tower (tried in L4). Buildings with many more chunks need another way: with 673 chunks a collapse already takes 26 to 32 ms of the 33. When: with cities.
@@ -899,13 +908,24 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - During quick shots, what was just hit is drawn piece by piece, so draw calls rise for a moment (fallen bodies since D3: about 0.5 s; the standing tower since D4: about 0.5 s).
 - Merged copies of the drawn meshes use extra mesh memory: about 0.6 MB after `B` (D3) and 0.3 MB for the untouched tower (D4).
 - One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
-- `TipOverTests.RealHitsOnOneSideTipItThatWay(5)` fails now and then in a full run (seen while closing D2): it lets a cut tower fall 8 times and allows 1 jam, and sometimes 2 jam. The code from before the cleanup does it too (1 of 2 full runs, the same two cuts). Run alone it passed 4 of 4 times. Cause: Unity's physics differs a little between runs, and about 5% of cuts jam (L3). The test was not loosened. Planned (owner, 2026-12-25), as a small cleanup before Step 7: rewrite the test so it checks the decision to tip (which part lets go, and toward which side) and allows jams. Not done yet.
+- Tests that depend on Unity's physics and could fail by chance (looked through on 2026-12-25). None of them failed in this cleanup, and none was changed: the owner decides first.
+  - Likely enough to fix: `TipOverPlayTests.ATowerCutFromOneSideTipsThatWayAndLeavesTheSameStumpAtAnyFrameRate` has the same flaw as the old test (allows 1 jam in 4 falls, and measures the direction after 3 m). 0 jams in 32 falls so far, because its cut is not one of those that jam.
+  - No room: `MergedDrawingPlayTests.EveryChunkIsDrawnOnceInEveryFrameOfACollapse` needs a landing on a merged body and a landing that splits the top, and got exactly one of each in all 8 runs. `FallingTests.EveryChunkIsDrawnOnceThroughACollapseWithShots(300)` needs more than 2 switches back and gets 3.
+  - Unlikely: `FallingTests.TheTopDropsInsteadOfJammingOnTheRubble` allows no jam (32 of 32 came down, the slowest in 2.0 s of 6). `LandingTests.TheTopSplitsWhereItLandsAndThenComesToRest` needs 2 parts over 20 t and fewer than 5 late landings (8 of 8 passed). `SaveLoadTests.AfterARestartHitsGoOnTheSameAndTheTopStillFalls` needs the top 0.5 m down within 1.5 s (8 of 8 passed, the drop is not logged).
+  - Looked at and steady: `TheTopDoesNotHangOnTheRubbleOfItsPillars` (0.5 s of 3), `FiveOfTwelveOnOneSideTipsTowardTheMissingSide` (2.9 to 3.0 s of 8), and the tests that drop single pieces. `SameTowerTests` and the save tests compare only what stands, which does not depend on physics.
 - All numbers are from the Editor. A built game is measured in Step 7.
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, draw-call plan done)
+## Work stopped here (2026-12-25, test cleanup done)
+
+The small cleanup before Step 7 is done: `TipOverTests.RealHitsOnOneSideTipItThatWay` no longer fails by chance (entry above "Planned after the baseline test"). EditMode 834 of 834, PlayMode 27 of 27, three full runs each. No game code changed, so there is nothing to check in Play mode.
+- Next, in a fresh session and when the owner says so: Step 7, final measurements, one of them of a built game. It needs a short plan and the owner's approval first. It ends the baseline test: passed or failed, with numbers.
+- For the owner to decide (both in the Revisit list): which of the other tests that could fail by chance to fix, and whether to fix the jams themselves, now that their cause is known.
+- Measure on mains power, and compare times only with runs of the same day.
+
+### Before that (draw-call plan done)
 
 D4 is closed after the owner's Play check, and with it the draw-call plan (D1 to D4; D5 is not built). EditMode 832 of 832, PlayMode 27 of 27, run again at closing. Next, each in a fresh session and when the owner says so:
 1. Small cleanup: rewrite `TipOverTests.RealHitsOnOneSideTipItThatWay` so it checks the decision to tip and allows jams (Revisit list).
