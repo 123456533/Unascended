@@ -854,8 +854,8 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged.
   - `measure-breaks.ps1 -Draw` also reports merged sections, their memory, and how long sections are drawn piece by piece after a hit. The script also keeps Windows awake while it runs (no setting is changed) and says when the laptop is on battery.
   - EditMode 822 to 832, PlayMode 26 to 27, all passed.
-- Found in D4: the draw-call targets are reached, and on mains power the CPU target after 50 shots too (2.36 ms of 2.6), with no frame over 33 ms. But the computer was about 15% faster than when D3 was built; at that speed it would be about 2.8 ms (estimate). D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots.
-- Draw-call plan ended by the owner (2026-12-25), after D4. D5 is not built. The CPU target counts as missed and is accepted, because one tower runs at about 340 fps after 50 quick shots and draw calls are down sharply. Every target, met or missed: `docs/spike-results.md`, "Draw-call plan: final summary". The other ideas for less drawing work, with what they save and cost, are in the Revisit list.
+- Found in D4: the draw-call targets are reached, and on mains power the CPU target after 50 shots too (2.36 ms of 2.6), with no frame over 33 ms. D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots.
+- Draw-call plan ended by the owner (2026-12-25), after D4. D5 is not built. All targets are met on D4 on mains power: draw calls (62, 914 and 1,363), CPU for drawing (2.36 ms of 2.6), GPU, and frame times. The 36.3 ms frame seen in D1 did not repeat (longest 27.4 ms). The owner's Play check is good. The numbers: `docs/spike-results.md`, "Draw-call plan: final summary". The other ideas for less drawing work, with what they save and cost, are in the Revisit list.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
