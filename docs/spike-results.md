@@ -526,3 +526,25 @@ Same script and settings, three runs, middle value. Ranges are the lowest and hi
 - No other frame of the game was over 33 ms. In the first of the three runs three frames took 46 to 56 ms in the Editor, with 1 to 2 ms of game in them. They come where the script saves its pictures, which only the first run does.
 - **Mesh memory:** about 0.6 MB more after `B`, for the merged copies.
 - Not measured: a built game, a 3840 x 2160 view, loading (`L`) times.
+
+### One mesh per 2 m of the standing tower (slice D4, 2026-12-25)
+
+Same script and settings. **The laptop ran on battery**, before and after, and is slower then. So times are only compared with a "before" run of the same afternoon (the code of D3, three runs), not with the tables above. Draw calls do not depend on that. After: five runs, middle value, lowest and highest in brackets. A sixth run is left out after 50 shots, because the computer went to sleep during it.
+
+| D3 → D4, both on battery | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 782 → 62 | 908 → 914 (906 to 1,002) | 1,597 → 1,370 (1,358 to 1,401) |
+| target at the end of the plan | 100, reached | 1,100, reached | 1,500, reached |
+| CPU together (preparing plus sending) | 2.70 → 1.80 | 3.04 → 3.00 | 4.49 → 4.10 (3.94 to 4.25) |
+| GPU | 1.97 → 1.85 | 1.89 → 1.91 | 2.06 → 2.04 |
+| Mesh memory (MB) | 0.79 → 1.10 | 3.40 → 3.40 | 3.60 → 3.77 |
+| Standing chunks | 180 | 0 | 52 → 56 |
+
+- **All three draw-call targets are reached.** After `B` nothing stands, so D4 changes nothing there.
+- **The CPU target (2.6 ms after 50 shots) is probably missed, not proven.** D4 saves about 9% there. D3 took 3.17 ms on mains power and 4.49 on battery. By the same ratio D4 would take about 2.9 ms on mains power (estimate).
+- **D5 as planned would not help.** Tried while measuring (one run): without shadows of pieces under 0.5 m, draw calls after 50 shots go from 1,358 to 1,356, because no piece that small is left (the debris cap removes the smallest first). After `B` 26 are left, 931 to 890.
+- **Merging is cheap:** at most 0.57 ms for one section, at most 0.26 ms in a frame for switching back, and at most 13 ms for a whole frame with a section merge in it. Sections are drawn as single chunks for about 0.5 s after a hit.
+- **During the quick shots** 95% of the frames have at most about 1,660 draw calls (one run 2,215).
+- **Frames over 33 ms on battery, before and after D4:** the biggest break of the quick shots (known, Revisit list), up to 41.0 ms before and up to 40.2 after, and the first hit of `B`, 84.4 ms in one run before and 33.7 and 34.9 after. No merging was seen to cause one. Whether they stay under 33 on mains power has to be measured there.
+- **Look:** the picture of the untouched tower is the same as after D3, to the last byte. Broken stone was compared by eye only.
+- Not measured: times on mains power, a built game, a 3840 x 2160 view, loading (`L`) times.

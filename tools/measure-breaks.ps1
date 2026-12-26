@@ -40,6 +40,15 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 if (Test-Path $summary) { Remove-Item $summary -Force }
 if (Test-Path $logFile) { Remove-Item $logFile -Force }
 
+# Windows must not go to sleep or switch the screen off meanwhile: that stops the game and spoils the numbers. This only asks
+# for it while this script runs. No setting is changed.
+Add-Type -Namespace Measure -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+$null = [Measure.Power]::SetThreadExecutionState([uint32]2147483651)   # stay on, system and screen
+Add-Type -AssemblyName System.Windows.Forms
+if ([System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne "Online") {
+    Write-Host "NOTE: running on battery. The computer is slower then, so do not compare the times with runs on mains power."
+}
+
 $editorArgs = @("-projectPath", "`"$projectPath`"",
     "-executeMethod", "Unascended.Tests.BreakMeasurement.Run", "-logFile", "`"$logFile`"")
 if ($Quick) { $editorArgs += "-measureQuick" }

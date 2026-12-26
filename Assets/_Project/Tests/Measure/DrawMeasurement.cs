@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Unascended.Destruction;
 using Unascended.Magic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -26,7 +27,7 @@ namespace Unascended.Tests
         private const string DrawMainName = "Inl_UniversalRenderTotal", DrawThreadName = "DrawBuffersBatchMode",
             DrawGpuName = GpuPrefix + "UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera";
 
-        private const string AsIs = "as it is", NoShadows = "no shadows", NoOcclusion = "no ambient occlusion", DepthOcclusion = "occlusion from depth only";
+        private const string AsIs = "as it is", NoShadows = "no shadows", NoSmallShadows = "no shadows of pieces under 0.5 m", NoOcclusion = "no ambient occlusion", DepthOcclusion = "occlusion from depth only";
         private static readonly string[] DrawColumns =
             { "fps", "draw calls", "SetPass calls", "CPU preparing", "CPU sending", "GPU", "standing chunks", "fallen chunks", "bodies", "merged bodies", "mesh memory MB", "merged sections", "their mesh memory MB" };
 
@@ -86,6 +87,19 @@ namespace Unascended.Tests
             foreach (Light l in lights) l.shadows = LightShadows.None;
             yield return MeasureDrawing($"{moment}, {NoShadows}");
             for (int i = 0; i < lights.Length; i++) lights[i].shadows = before[i];
+
+            // What slice D5 of the plan would bring.
+            var small = new List<MeshRenderer>();
+            foreach (LiveChunks list in new[] { tower.Live, tower.Fallen })
+                for (int i = 0; i < list.Count; i++)
+                {
+                    GameObject chunk = tower.ObjectFor(list[i].Id);
+                    if (chunk != null && list.SizeOf(i) < 0.5f && chunk.TryGetComponent(out MeshRenderer r) && r.enabled) small.Add(r);
+                }
+            foreach (MeshRenderer r in small) r.shadowCastingMode = ShadowCastingMode.Off;
+            Line($"{small.Count} pieces under 0.5 m are drawn by themselves");
+            yield return MeasureDrawing($"{moment}, {NoSmallShadows}");
+            foreach (MeshRenderer r in small) if (r != null) r.shadowCastingMode = ShadowCastingMode.On;
 
             // A setting on top of the project's own, for as long as this object exists.
             var over = new GameObject("Measuring: other ambient occlusion").AddComponent<Volume>();

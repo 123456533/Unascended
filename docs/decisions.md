@@ -838,10 +838,28 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged. EditMode 810 to 822, PlayMode 25 to 26.
   - `measure-breaks.ps1 -Draw` also reports merged bodies, mesh memory and the slowest merge.
 
+- Slice D4 built (2026-12-25), not closed: it waits for the owner's Play check. What stands is drawn as one mesh per section of 2 m in height. Numbers: `docs/spike-results.md`. Code choices (not game rules):
+  - `DestructibleStructure.Sections.cs` decides when, and uses the merging code of D3. A chunk belongs to the section its middle is in. The height is a data value (`Merge Section Height`, fracture file, tune).
+  - Every chunk keeps its object, collider and own mesh, and only stops drawing itself meanwhile. The merged drawings sit beside the `Tower` object, not under it, so the tower's children are still its chunks and nothing else.
+  - Back to single chunks in the same frame: every section in which something breaks or falls, and the section that was hit, even when the hit is too weak to break anything. Sections the hit does not change stay merged.
+  - Merged again 0.5 s after the last change (the same `Merge After Seconds` as for fallen bodies), one section or body per frame, never in a frame with breaking work or while a break waits. A new and a loaded tower start with single chunks and follow the same rule.
+  - The warm-up practises it on the whole tower (`TowerSpawner.PractiseChecks`), because nothing stands any more after its practice collapse.
+  - Rules, amounts, colliders and the save format did not change.
+- Tests changed by slice D4, nothing loosened:
+  - `DrawnChecks.AssertEachChunkDrawnOnce` (shared by the D3 tests) also accepts merged sections now. It compares each one with the triangles of the chunks it stands for, and still fails when a chunk is drawn twice or not at all. All checks for fallen bodies stay.
+  - The validator tests got 2 more cases (`mergeSectionHeight`). `MergedDrawingPlayTests` has a second test, and the first one is unchanged.
+  - New, EditMode: `MergedSectionTests` (8 cases): nothing but the drawing changes, a save included; full size and 98% compared with the exact shapes, also after loading; switching back and merging again, checked after every step of a break; the same hits leave the same tower with and without sections; no meshes left behind; the warm-up.
+  - New, PlayMode: `EveryStandingChunkIsDrawnOnceInEveryFrameOfQuickShotsAndAfterLoading`.
+  - By the rules every small piece comes loose and falls, so none that is drawn at 98% ever stands. The test for them marks some chunks as small in a save and loads it.
+  - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged.
+  - `measure-breaks.ps1 -Draw` also reports merged sections, their memory, and how long sections are drawn piece by piece after a hit. The script also keeps Windows awake while it runs (no setting is changed) and says when the laptop is on battery.
+  - EditMode 822 to 832, PlayMode 26 to 27, all passed.
+- Found in D4: the draw-call targets are reached, the CPU target after 50 shots (2.6 ms) is probably missed (about 2.9 ms, estimate from runs on battery). D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots. Open, for the owner: what to do instead of D5, once D4 is measured on mains power.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 to D3 are done.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 to D3 are done, D4 is built and waits for the owner's Play check.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -873,8 +891,8 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). Since slice D3 each big body is one draw call while nothing hits it, so this only matters for a moment after a hit.
 - Up to 300 loose pieces are still drawn one by one, also after the draw-call plan: about 1,300 draw calls (estimate). Several buildings need the shared debris cap. When: with several structures.
-- During quick shots, what was just hit is drawn piece by piece, so draw calls rise for a moment (fallen bodies since D3: about 0.5 s; the standing tower from D4 on).
-- Merged copies of the drawn meshes use extra mesh memory: about 0.6 MB after `B` (D3). Measure it again in D4.
+- During quick shots, what was just hit is drawn piece by piece, so draw calls rise for a moment (fallen bodies since D3: about 0.5 s; the standing tower since D4: about 0.5 s).
+- Merged copies of the drawn meshes use extra mesh memory: about 0.6 MB after `B` (D3) and 0.3 MB for the untouched tower (D4).
 - One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
 - `TipOverTests.RealHitsOnOneSideTipItThatWay(5)` fails now and then in a full run (seen while closing D2): it lets a cut tower fall 8 times and allows 1 jam, and sometimes 2 jam. The code from before the cleanup does it too (1 of 2 full runs, the same two cuts). Run alone it passed 4 of 4 times. Cause: Unity's physics differs a little between runs, and about 5% of cuts jam (L3). The test was not loosened. Planned (owner, 2026-12-25), as a small cleanup before Step 7: rewrite the test so it checks the decision to tip (which part lets go, and toward which side) and allows jams. Not done yet.
 - All numbers are from the Editor. A built game is measured in Step 7.
@@ -882,7 +900,16 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, draw-call slice D3 closed)
+## Work stopped here (2026-12-25, draw-call slice D4 built, not closed)
+
+D4 (one drawn mesh per 2 m of the standing tower) is built and committed in two parts: EditMode 832 of 832, PlayMode 27 of 27. Draw calls: 62 untouched, 914 after `B`, 1,370 after 50 quick shots, all three targets reached. To do before closing it:
+- The owner's Play check.
+- `tools/measure-breaks.ps1 -Draw -Full` on mains power, to compare CPU times and frames over 33 ms with D1 to D3. All runs of D4 were on battery.
+- Then the owner decides about D5 (see "Found in D4"). Nothing of D5 is built.
+- Small cleanup before Step 7: rewrite `TipOverTests.RealHitsOnOneSideTipItThatWay` (Revisit list). It passed in the full run of D4.
+- Measurements and pictures: `Logs/measure/d4/` and `pictures-after-d4/` (this machine only).
+
+### Before that (draw-call slice D3 closed)
 
 D3 (one drawn mesh per fallen body) is built, committed, checked by the owner in Play mode and closed: EditMode 822 of 822, PlayMode 26 of 26. Next, when the owner says so and in a fresh session: D4 (merged drawn meshes for the standing tower, in sections about 2 m high). Nothing of D4 is built. Plan and rules: the draw-call entries above "Planned after the baseline test".
 - Now: 782 draw calls untouched, 953 after `B`, 1,591 after 50 quick shots. Targets at the end of the plan: 100, 1,100 and 1,500.
