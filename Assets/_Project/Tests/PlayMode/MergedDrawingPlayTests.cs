@@ -12,9 +12,10 @@ using UnityEngine.TestTools;
 namespace Unascended.Tests
 {
     /// <summary>
-    /// Fallen bodies drawn as one mesh (draw-call slice D3) in the real scene with the game running: in every frame of a
-    /// collapse, with shots at the falling and the landed top and with landings that split it, each chunk is drawn exactly once. Then a save
-    /// and a load. How it looks is checked by eye in Play mode.
+    /// Fallen bodies drawn as one mesh (draw-call slice D3) and what stands as one mesh per section (slice D4), in the real scene with the
+    /// game running: in every frame of a collapse, with shots at the falling and the landed top and with landings that split it, each
+    /// chunk is drawn exactly once. Then a save and a load. The same with quick shots at a tower that keeps standing.
+    /// How it looks is checked by eye in Play mode.
     /// </summary>
     public class MergedDrawingPlayTests
     {
@@ -104,6 +105,82 @@ namespace Unascended.Tests
                 Assert.AreNotSame(tower, spawner.Structure, "Loaded");
                 Assert.AreEqual(0, DrawnChecks.AssertEachChunkDrawnOnce(spawner.Structure, compared, "after loading"));
                 Assert.AreEqual(0, Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name == "Merged drawing"), "No merged mesh left behind");
+            }
+            finally
+            {
+                foreach (string file in new[] { path, HitFile.PathFor(path), SaveFile.BackupPathFor(path) }) File.Delete(file);
+            }
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator EveryStandingChunkIsDrawnOnceInEveryFrameOfQuickShotsAndAfterLoading()
+        {
+            yield return SceneManager.LoadSceneAsync("BaselineTest");
+            yield return null;
+            var spawner = Object.FindAnyObjectByType<TowerSpawner>();
+            var caster = Object.FindAnyObjectByType<BaselineCaster>();
+            DestructibleStructure tower = spawner.Structure;
+            var spell = Resources.FindObjectsOfTypeAll<IcicleSpellData>().First();
+            var log = new HitLog(5u);
+            var compared = new HashSet<Mesh>();
+            int frames = 0, duringBreaks = 0, switched = 0;
+
+            IEnumerator Watch(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += Time.deltaTime)
+                {
+                    yield return null;
+                    if (tower.IsBuilding) duringBreaks++;
+                    DrawnChecks.AssertEachChunkDrawnOnce(tower, compared, $"frame {++frames}");
+                }
+            }
+            IEnumerator UntilMerged()
+            {
+                for (float t = 0f; t < 15f && (tower.IsBuilding || tower.SectionsMergedNow < 10); t += Time.deltaTime) yield return Watch(0.001f);   // one frame
+                yield return Watch(0.1f);
+                Assert.AreEqual(10, tower.SectionsMergedNow, "All 20 m of it");
+            }
+
+            yield return UntilMerged();
+            Assert.AreEqual(10, tower.SectionMergesSoFar, "Once each, one per frame");
+            for (int shot = 0; shot < 10; shot++)   // tier 3: more or stronger ones bring the tower down
+            {
+                Quaternion around = Quaternion.Euler(0f, 75f * shot, 0f);
+                Vector3 from = around * new Vector3(10f, 0f, 0f) + (5f + 1f * shot) * Vector3.up, way = around * Vector3.left;
+                tower.FinishBuilding();   // the search needs it
+                if (!tower.RaycastStanding(from, way, 100f, out RaycastHit wall)) continue;
+                int before = tower.SectionsMergedNow;
+                Assert.IsTrue(DestructibleStructure.ApplyHit(log, wall.collider.GetComponent<ImpactTarget>(), 0.75f, 3, wall.point, way, out _, out _,
+                    spell.MassForPower(0.75f), spell.FlightSpeed, spell.EvaporationForPower(0.75f)));
+                if (tower.SectionsMergedNow < before) switched++;
+                if (tower.IsBuilding) duringBreaks++;
+                DrawnChecks.AssertEachChunkDrawnOnce(tower, compared, $"right after shot {shot}");
+                yield return Watch(shot % 3 == 0 ? 0.8f : 0.2f);
+            }
+            yield return UntilMerged();
+            Debug.Log($"{frames} frames, {duringBreaks} checks during a break, {switched} shots switched sections back, {tower.SectionMergesSoFar} section merges, " +
+                      $"{tower.Live.Count} standing chunks");
+            Assert.Greater(switched, 5);
+            Assert.Greater(duringBreaks, 5, "Breaks that were still being built were seen");
+            Assert.Greater(tower.SectionMergesSoFar, 15);
+            Assert.Greater(tower.Live.Count, 180);
+
+            string path = Path.Combine(Application.temporaryCachePath, "MergedDrawingPlayTests", "standing.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            caster.SavePath = path;
+            try
+            {
+                int standing = tower.Live.Count;
+                caster.SaveTower();
+                caster.FinishSaving();
+                caster.LoadTower();
+                tower = spawner.Structure;
+                DrawnChecks.AssertEachChunkDrawnOnce(tower, compared, "right after loading");
+                Assert.AreEqual(0, tower.SectionsMergedNow);
+                yield return null;
+                yield return UntilMerged();
+                Assert.AreEqual(standing, tower.Live.Count);
+                Assert.AreEqual(10, Resources.FindObjectsOfTypeAll<Mesh>().Count(m => m.name == "Merged section"), "None of the old tower left behind");
             }
             finally
             {

@@ -28,7 +28,7 @@ namespace Unascended.Tests
 
         private const string AsIs = "as it is", NoShadows = "no shadows", NoOcclusion = "no ambient occlusion", DepthOcclusion = "occlusion from depth only";
         private static readonly string[] DrawColumns =
-            { "fps", "draw calls", "SetPass calls", "CPU preparing", "CPU sending", "GPU", "standing chunks", "fallen chunks", "bodies", "merged bodies", "mesh memory MB" };
+            { "fps", "draw calls", "SetPass calls", "CPU preparing", "CPU sending", "GPU", "standing chunks", "fallen chunks", "bodies", "merged bodies", "mesh memory MB", "merged sections", "their mesh memory MB" };
 
         private static readonly List<(string what, double[] values)> drawRows = new List<(string, double[])>();
 
@@ -77,7 +77,8 @@ namespace Unascended.Tests
                 yield return Frames(5);
             }
 
-            Line($"{tower.MergesSoFar} merges so far, the slowest {F(Column(Index(MergeName), 0, Recorded).Max())} ms");
+            Line($"{tower.MergesSoFar} merges of bodies so far, the slowest {F(Column(Index(MergeName), 0, Recorded).Max())} ms; " +
+                 $"{tower.SectionMergesSoFar} of sections, the slowest {F(Column(Index(MergeSectionName), 0, Recorded).Max())} ms");
             yield return MeasureDrawing($"{moment}, {AsIs}");
 
             Light[] lights = UnityEngine.Object.FindObjectsByType<Light>().Where(l => l.shadows != LightShadows.None).ToArray();
@@ -120,10 +121,61 @@ namespace Unascended.Tests
             {
                 fps, calls, Typical("SetPass Calls Count"), Typical(DrawMainName), Typical(DrawThreadName), Typical(DrawGpuName),
                 tower.Live.Count, tower.Fallen.Count, tower.Bodies.Count, tower.MergedNow, Typical("Mesh Memory"),
+                tower.SectionsMergedNow, SectionMemory(),
             };
             drawRows.Add((what, values));
             Line($"{what} | {string.Join(" | ", values.Select(F))}");
         }
+
+        private const int MostSections = 32;
+        private static readonly bool[] sectionMerged = new bool[MostSections];
+        private static readonly float[] singleSince = new float[MostSections];
+
+        // How long each section was drawn chunk by chunk after a hit, by the row in which it was merged again.
+        private static readonly List<(int row, float seconds)> singleTimes = new List<(int, float)>();
+        private static readonly List<int> switches = new List<int>();   // rows
+
+        private static void ForgetSections()
+        {
+            singleTimes.Clear();
+            switches.Clear();
+            for (int s = 0; s < MostSections; s++) sectionMerged[s] = tower.MergedSection(s) != null;
+        }
+
+        /// <summary>Notes when sections of the standing tower switch back to single chunks and when they are merged again.</summary>
+        private static void WatchSections()
+        {
+            if (tower == null || recorders == null) return;
+            for (int s = 0; s < MostSections; s++)
+            {
+                bool merged = tower.MergedSection(s) != null;
+                if (merged == sectionMerged[s]) continue;
+                sectionMerged[s] = merged;
+                if (!merged)
+                {
+                    singleSince[s] = Time.realtimeSinceStartup;
+                    switches.Add(Recorded);
+                }
+                else if (singleSince[s] > 0f) singleTimes.Add((Recorded, Time.realtimeSinceStartup - singleSince[s]));
+            }
+        }
+
+        private static void DescribeSections(int from, int to)
+        {
+            double[] times = singleTimes.Where(t => t.row >= from && t.row <= to).Select(t => (double)t.seconds).ToArray();
+            double[] calls = Enumerable.Range(from, to - from)
+                .Select(row => Value(Index("SRP Batcher Draw Calls Count"), row) + Value(Index("Standard Draw Calls Count"), row)).ToArray();
+            Line($"   sections of the standing tower: switched back to single chunks {switches.Count(r => r >= from && r <= to)} times, merged again {times.Length} times" +
+                 (times.Length > 0 ? $", after {F(Middle(times))} s in the middle, {F(times.Min())} to {F(times.Max())} s" : ""));
+            // Not the highest: Unity now and then counts a picture twice, so single frames show double.
+            Line($"   draw calls meanwhile: average {F(calls.Average())}, 95% of the frames at most {F(calls.OrderBy(c => c).ElementAt((int)(0.95 * (calls.Length - 1))))}");
+            Line($"   slowest section merge {F(Column(Index(MergeSectionName), from, to).Max())} ms, most switching back in a frame {F(Column(Index(SwitchBackName), from, to).Max())} ms, " +
+                 $"longest frame with a section merge {F(Enumerable.Range(from, to - from).Where(r => Value(Index(MergeSectionName), r) > 0).Select(r => Value(0, r)).DefaultIfEmpty().Max())} ms");
+        }
+
+        /// <summary>Memory of the merged copies of the standing sections, in megabytes.</summary>
+        private static double SectionMemory() => Enumerable.Range(0, MostSections).Select(tower.MergedSection).Where(s => s != null)
+            .Sum(s => UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(s.GetComponent<MeshFilter>().sharedMesh)) / 1048576.0;
 
         /// <summary>The middle one when sorted, or 0 when there is none.</summary>
         private static double Middle(IEnumerable<double> values)

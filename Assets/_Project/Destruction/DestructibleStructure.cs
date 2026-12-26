@@ -115,7 +115,8 @@ namespace Unascended.Destruction
     /// Small pieces are drawn slightly smaller so cracks show. Large leftovers still look like part of the wall
     /// and are drawn at full size, so the slab edges around them do not show. Every collider has the exact
     /// shape, so a shot cannot slip through a crack. Amounts come from <see cref="FractureData"/>.
-    /// A fallen body of several chunks is drawn as one mesh while nothing happens to it (slice D3, DestructibleStructure.Merging.cs).
+    /// A fallen body of several chunks is drawn as one mesh while nothing happens to it (slice D3, DestructibleStructure.Merging.cs),
+    /// and so is each section of what stands (slice D4, DestructibleStructure.Sections.cs).
     /// </summary>
     public sealed partial class DestructibleStructure : MonoBehaviour
     {
@@ -243,6 +244,7 @@ namespace Unascended.Destruction
             this.fracture = fracture;
             this.budgets = budgets;
             MostBodies = budgets != null ? budgets.MaxLivePhysicsChunks : 0;
+            sectionHeight = fracture != null ? fracture.MergeSectionHeight : 0f;
             fallIds = new NativeList<int>(256, Allocator.Persistent);
             fallGroups = new NativeList<int2>(64, Allocator.Persistent);
             load = new LoadCheck();
@@ -308,6 +310,7 @@ namespace Unascended.Destruction
             looseBodies.Clear();
             toMerge.Clear();
             MergedNow = MergesSoFar = 0;
+            ReleaseSections();
             blows.Clear();
             slipperyPieces.Clear();
             landings.Clear();
@@ -335,6 +338,7 @@ namespace Unascended.Destruction
         {
             Live.AddSlab(slab, corners);
             objects.Add(slab.Id, slabObject);
+            MergeSectionLater(slabObject);
         }
 
         /// <summary>
@@ -422,6 +426,7 @@ namespace Unascended.Destruction
             if (!log.TryRecord(target, power, tier, worldPoint, worldDirection, out record, pose, evaporation)) return false;
             if (structure == null) return true;
             if (body != null) structure.DrawSingly(body);
+            else structure.DrawSectionSingly(record.SlabId);
             bool broke = structure.TryBreak(record.SlabId, record.LocalPosition, record.Tier, record.Seed, out result, evaporation);
             FallenBody[] targets = body == null ? null : broke ? structure.remains.ToArray() : new[] { body };
             structure.Shove(worldPoint, worldDirection.normalized, tier, mass, speed, targets, carrier, record.LocalPosition);
@@ -609,12 +614,16 @@ namespace Unascended.Destruction
 
         /// <summary>
         /// Notes broken chunks to be swapped for their pieces, except the one that was hit, which goes right away. One
-        /// without an object comes from a chunk that is still waiting, and is covered by that one's turn.
+        /// without an object comes from a chunk that is still waiting, and is covered by that one's turn. All of them draw
+        /// themselves from now on.
         /// </summary>
         private void AddWaiting(NativeList<int> ids, int hitId)
         {
             for (int i = 0; i < ids.Length; i++)
+            {
+                DrawSectionSingly(ids[i]);
                 if (ids[i] != hitId && objects.ContainsKey(ids[i])) waiting.Add(ids[i]);
+            }
         }
 
         /// <summary>The latest break. Its times grow until every piece has its object.</summary>
@@ -967,6 +976,7 @@ namespace Unascended.Destruction
             using var timing = BreakMarkers.Fall.Auto();
             holds.Update(Live);
             holds.FindFalling(Live, fallIds, fallGroups);
+            foreach (int id in fallIds) DrawSectionSingly(id);
             int largest = 0;
             var bodyOf = new NativeArray<int>(fallIds.Length, Allocator.Temp);
             foreach (int2 g in fallGroups)
@@ -1454,6 +1464,7 @@ namespace Unascended.Destruction
             pieceCollider.sharedMesh = slab ? drawn : exact;
             ImpactTarget.AddTo(go, id, transform);
             objects.Add(id, go);
+            if (carrier == null && Live.IndexOf(id) >= 0) MergeSectionLater(go);
         }
 
         /// <summary>Average of a chunk's corners. Always inside it.</summary>

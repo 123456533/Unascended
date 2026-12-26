@@ -199,6 +199,7 @@ namespace Unascended.Destruction
         public void PractiseChecks(out int tipped, out int gaveWay)
         {
             TowerShape shape = TowerShape.FromData(tower);
+            Structure.WarmUpMerging();   // drawing what stands as sections (slice D4), while all of it stands
             // Just under half of the sides stay, all next to each other. The hit is at the top.
             int cut = shape.Layers * 2 / 3;
             tipped = HitWithout(shape, cut, side => side >= (shape.Sides - 1) / 2, shape.Layers - 1).TippedCount;

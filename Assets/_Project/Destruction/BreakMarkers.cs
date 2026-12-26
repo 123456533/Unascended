@@ -42,5 +42,9 @@ namespace Unascended.Destruction
 
         // Draw-call slice D3. Not part of a break: done in a frame without one.
         public static readonly ProfilerMarker Merge = new ProfilerMarker(Prefix + "20 Merge");
+
+        // Slice D4, for what stands. Switching back to single chunks is part of a break, and counts inside its other parts too.
+        public static readonly ProfilerMarker MergeSection = new ProfilerMarker(Prefix + "21 Merge section");
+        public static readonly ProfilerMarker SwitchBack = new ProfilerMarker(Prefix + "22 Switch back");
     }
 }

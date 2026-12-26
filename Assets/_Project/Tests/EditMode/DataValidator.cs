@@ -183,6 +183,8 @@ namespace Unascended.Tests
                     if (float.IsInfinity(fracture.LyingStillSpeed)) problems.Add($"{label}: lying still speed must be a finite number.");
                     CheckAtLeast(fracture.MergeAfterSeconds, "merge after seconds", label, problems);
                     if (float.IsInfinity(fracture.MergeAfterSeconds)) problems.Add($"{label}: merge after seconds must be a finite number.");
+                    CheckAbove(fracture.MergeSectionHeight, 0f, "merge section height", label, problems);
+                    if (float.IsInfinity(fracture.MergeSectionHeight)) problems.Add($"{label}: merge section height must be a finite number.");
                     CheckLook(fracture.DissolveLook, label, problems);
                     if (!(fracture.PieceDrawnScale > 0f && fracture.PieceDrawnScale <= 1f))
                         problems.Add($"{label}: drawn piece size is {fracture.PieceDrawnScale}, it must be above 0 and at most 1.");

@@ -26,13 +26,13 @@ namespace Unascended.Destruction
         public int MergesSoFar { get; private set; }
 
         /// <summary>
-        /// Merges the drawing of the next body whose turn it is, if there is room in this frame: no breaking work was done in it, and none
-        /// waits. Returns true if it did. Call once per frame, after the breaking.
+        /// Merges the drawing of the next body or section of the structure whose turn it is, if there is room in this frame: no
+        /// breaking work was done in it, and none waits. Returns true if it did. Call once per frame, after the breaking.
         /// </summary>
         /// <param name="time">Seconds, on the same clock as <see cref="Time.time"/>.</param>
         public bool MergeNext(int frame, float time)
         {
-            if (toMerge.Count == 0 || IsBuilding || anyLanding || frame == workFrame) return false;
+            if (toMerge.Count == 0 && sectionsToMerge.Count == 0 || IsBuilding || anyLanding || frame == workFrame) return false;
             for (int i = 0; i < toMerge.Count; i++)
             {
                 FallenBody body = toMerge[i];
@@ -43,14 +43,15 @@ namespace Unascended.Destruction
                 Merge(body);
                 return true;
             }
-            return false;
+            return MergeNextSection(time);
         }
 
-        /// <summary>Practises merging and switching back on everything that fell. See <see cref="TowerSpawner.WarmUp"/>.</summary>
+        /// <summary>Practises merging and switching back on everything that fell and stands. See <see cref="TowerSpawner.WarmUp"/>.</summary>
         public void WarmUpMerging()
         {
             while (MergeNext(workFrame + 1, float.PositiveInfinity)) { }
             foreach (KeyValuePair<int, FallenBody> b in fallenBodies) DrawSingly(b.Value);
+            foreach (KeyValuePair<int, Section> s in sections) SwitchBack(s.Value);
         }
 
         private void MergeLater(FallenBody body)
@@ -72,14 +73,30 @@ namespace Unascended.Destruction
                 mergePlaces.Add(chunk.transform.localPosition);
                 chunk.GetComponent<MeshRenderer>().enabled = false;
             }
-            Mesh mesh = DrawnMeshMerger.Merge("Merged drawing", mergeMeshes, mergePlaces);
-            pieceMeshes.Add(mesh);
-            body.Merged = new GameObject("Merged drawing");
-            body.Merged.transform.SetParent(body.Rb.transform, false);
-            body.Merged.AddComponent<MeshFilter>().sharedMesh = mesh;
-            body.Merged.AddComponent<MeshRenderer>().sharedMaterial = stone;
+            body.Merged = MakeMergedDrawing("Merged drawing", body.Rb.transform);
             MergedNow++;
             MergesSoFar++;
+        }
+
+        /// <summary>An object that draws everything in <see cref="mergeMeshes"/> at once.</summary>
+        private GameObject MakeMergedDrawing(string drawingName, Transform parent)
+        {
+            Mesh mesh = DrawnMeshMerger.Merge(drawingName, mergeMeshes, mergePlaces);
+            pieceMeshes.Add(mesh);
+            var drawing = new GameObject(drawingName);
+            drawing.transform.SetParent(parent, false);
+            drawing.AddComponent<MeshFilter>().sharedMesh = mesh;
+            drawing.AddComponent<MeshRenderer>().sharedMaterial = stone;
+            return drawing;
+        }
+
+        private void DestroyMergedDrawing(GameObject drawing)
+        {
+            Mesh mesh = drawing.GetComponent<MeshFilter>().sharedMesh;
+            drawing.SetActive(false);   // Destroy waits until the end of the frame
+            DestroySafely(drawing);
+            pieceMeshes.Remove(mesh);
+            DestroySafely(mesh);
         }
 
         /// <summary>Draws the chunks of a body one by one again, right away. It is merged again after a while without being touched.</summary>
@@ -96,12 +113,8 @@ namespace Unascended.Destruction
         private void RemoveMerged(FallenBody body)
         {
             if (body.Merged == null) return;
-            Mesh mesh = body.Merged.GetComponent<MeshFilter>().sharedMesh;
-            body.Merged.SetActive(false);   // Destroy waits until the end of the frame
-            DestroySafely(body.Merged);
+            DestroyMergedDrawing(body.Merged);
             body.Merged = null;
-            pieceMeshes.Remove(mesh);
-            DestroySafely(mesh);
             MergedNow--;
         }
     }

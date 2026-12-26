@@ -48,7 +48,8 @@ namespace Unascended.Tests
         private const int FrameCapacity = 30000;
         private static double TimeLimitSeconds => OnlyDraw ? 600.0 : FullSave ? 1500.0 : 300.0;
 
-        private const string LoadName = "Break.17 Load", PillarsName = "Break.18 Pillars", BalanceName = "Break.19 Balance", MergeName = "Break.20 Merge";
+        private const string LoadName = "Break.17 Load", PillarsName = "Break.18 Pillars", BalanceName = "Break.19 Balance", MergeName = "Break.20 Merge",
+            MergeSectionName = "Break.21 Merge section", SwitchBackName = "Break.22 Switch back";
 
         /// <summary>In front of a marker's name: the time its work takes on the graphics card, not on the processor.</summary>
         private const string GpuPrefix = "GPU time of ";
@@ -64,6 +65,7 @@ namespace Unascended.Tests
             ("Break.9 Fall", 1e6), ("Break.10 LetGo", 1e6), ("Break.11 Evaporate", 1e6), ("Break.12 Wide cracks", 1e6),
             ("Break.13 Shove", 1e6), ("Break.14 Tend", 1e6), ("Break.15 Particles", 1e6), ("Break.16 MakeRoom", 1e6),
             (LoadName, 1e6), (PillarsName, 1e6), (BalanceName, 1e6), (MergeName, 1e6),
+            (MergeSectionName, 1e6), (SwitchBackName, 1e6),
             ("FixedUpdate.PhysicsFixedUpdate", 1e6), ("Physics.Simulate", 1e6), ("Update.ScriptRunBehaviourUpdate", 1e6),
             (DrawMainName, 1e6), (DrawThreadName, 1e6), (DrawGpuName, 1e6),
         };
@@ -115,6 +117,7 @@ namespace Unascended.Tests
                     lastFrame = Time.frameCount;
                     WatchBreaks();
                     WatchCollapse();
+                    WatchSections();
                     if (watched != null) RemoveRealDevices();
                 }
                 IEnumerator top = work.Peek();
@@ -189,6 +192,7 @@ namespace Unascended.Tests
             events.Clear();
             counts.Clear();
             castsSeen = hitsSeen = landingsSeen = 0;
+            ForgetSections();
             InputSystem.onAfterUpdate += WatchInput;
             breaks.Clear();
             StartRecorders();
@@ -282,6 +286,7 @@ namespace Unascended.Tests
             Line($"falling and landing, {CollapseSeconds} s{(shots > 0 ? $", with {shots} shots" : "")}: {tower.Landings.Count} landings broke something, " +
                  $"large splits: {string.Join(", ", tower.Landings.Where(l => l.Parts > 1).Select(l => $"{l.Mass / 1000f:0} t in {l.Parts}"))}");
             DescribeCollapse(off, Recorded);
+            DescribeSections(start, Recorded);
             Line($"   bodies at the end {tower.Bodies.Count}, fallen chunks {tower.Fallen.Count}, standing chunks {tower.Live.Count}");
             yield return Still("after the collapse");
         }
@@ -340,6 +345,7 @@ namespace Unascended.Tests
             foreach (BreakResult b in mine) Line("   " + Describe(b));
             DescribeFrames(from, Recorded);
             DescribeDebris(from, Recorded);
+            DescribeSections(from, Recorded);
         }
 
         /// <summary>How much debris there was, and where it came from (Step 5 slice 5a).</summary>

@@ -127,9 +127,13 @@ namespace Unascended.Destruction
         [SerializeField] private float lyingStillSpeed = 0.5f;
 
         [Header("Drawing")]
-        [Tooltip("Seconds after something fallen last broke or was hit until all its chunks are drawn as one mesh, which saves draw calls. It looks the same.")]
+        [Tooltip("Seconds after something fallen or a section of what stands last broke or was hit until all its chunks are drawn as one mesh, which saves draw calls. It looks the same.")]
         [Min(0f)]
         [SerializeField] private float mergeAfterSeconds = 0.5f;
+
+        [Tooltip("Height of the sections in which what stands is drawn as one mesh each, in metres. A hit switches only the sections it changes back to single chunks. Counts from the next time the tower is built or loaded.")]
+        [Min(0.1f)]
+        [SerializeField] private float mergeSectionHeight = 2f;
 
         [Header("Removed debris (Step 5 slice 5d). What spells dissolve has its look in the spell's file.")]
         [Tooltip("Material of the small particles that removed debris breaks into. None: it just disappears.")]
@@ -191,6 +195,7 @@ namespace Unascended.Destruction
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
         public float MergeAfterSeconds => mergeAfterSeconds;
+        public float MergeSectionHeight => mergeSectionHeight;
         public float LandingLeastVolume => landingLeastVolume;
         public float SplitLeastVolume => splitLeastVolume;
         public int MostSplitParts => mostSplitParts;

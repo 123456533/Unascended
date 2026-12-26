@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Unascended.Tests
 {
-    /// <summary>Checks on what is drawn (draw-call slice D3), shared by the EditMode and the PlayMode tests.</summary>
+    /// <summary>Checks on what is drawn (draw-call slices D3 and D4), shared by the EditMode and the PlayMode tests.</summary>
     public static class DrawnChecks
     {
         /// <summary>
@@ -40,16 +40,25 @@ namespace Unascended.Tests
         }
 
         /// <summary>
-        /// Everything that can be hit is drawn exactly once: by itself, or as part of the merged drawing of its body. Looks at what is
-        /// switched on in the scene, not at what the tower says. Works at any moment, also while a break is still being built.
-        /// Returns the number of merged drawings.
+        /// Everything that can be hit is drawn exactly once: by itself, or as part of the merged drawing of its body or of its section of
+        /// what stands. Looks at what is switched on in the scene. Which chunks a section claims to draw comes from the tower, and
+        /// is compared with its triangles. Works at any moment, also while a break is still being built.
+        /// Returns the number of merged bodies. How many sections there are is compared with the tower's own number.
         /// </summary>
         /// <param name="compared">Merged meshes whose triangles were compared before. Each is compared in full once, then only its size.</param>
         public static int AssertEachChunkDrawnOnce(DestructibleStructure tower, HashSet<Mesh> compared, string when)
         {
             var times = new Dictionary<GameObject, int>();
             void Drawn(GameObject chunk) => times[chunk] = times.TryGetValue(chunk, out int before) ? before + 1 : 1;
-            int merged = 0;
+            int merged = 0, sections = 0;
+            var inSection = new Dictionary<GameObject, List<ImpactTarget>>();
+            foreach (ImpactTarget target in Object.FindObjectsByType<ImpactTarget>())
+            {
+                GameObject drawing = target.IsFloor ? null : tower.MergedDrawingOf(target.SlabId);
+                if (drawing == null) continue;
+                if (!inSection.TryGetValue(drawing, out List<ImpactTarget> chunks)) inSection.Add(drawing, chunks = new List<ImpactTarget>());
+                chunks.Add(target);
+            }
             foreach (MeshRenderer renderer in Object.FindObjectsByType<MeshRenderer>())
             {
                 if (!renderer.enabled || renderer.GetComponent<MeshFilter>() == null) continue;
@@ -58,12 +67,31 @@ namespace Unascended.Tests
                     Drawn(renderer.gameObject);
                     continue;
                 }
+                Transform t = renderer.transform;
+                if (renderer.name == "Merged section")
+                {
+                    sections++;
+                    Assert.IsTrue(inSection.TryGetValue(renderer.gameObject, out List<ImpactTarget> standing), $"A drawing of nothing, {when}");
+                    Assert.IsFalse(renderer.TryGetComponent(out Collider _), $"Only a drawing, {when}");
+                    Assert.Less(Vector3.Distance(t.position, tower.transform.position), 1e-5f, when);
+                    Assert.Less(Quaternion.Angle(t.rotation, tower.transform.rotation), 1e-2f, when);
+                    Assert.AreEqual(tower.transform.lossyScale, t.lossyScale, when);
+                    Assert.Greater(standing.Count, 1, when);
+                    foreach (ImpactTarget chunk in standing)
+                    {
+                        Transform c = chunk.transform;
+                        Assert.IsTrue(c.parent == tower.transform && c.localRotation == Quaternion.identity && c.localScale == Vector3.one, when);
+                        Assert.GreaterOrEqual(tower.Live.IndexOf(chunk.SlabId), 0, $"{chunk.name} still stands, {when}");
+                        Drawn(chunk.gameObject);
+                    }
+                    AssertDraws(renderer, standing, compared, when);
+                    continue;
+                }
                 var body = renderer.GetComponentInParent<Rigidbody>();
                 if (body == null) continue;   // an icicle or a marker
                 merged++;
                 CollectionAssert.Contains(tower.Bodies, body, when);
                 Assert.IsFalse(renderer.TryGetComponent(out Collider _), $"Only a drawing, {when}");
-                Transform t = renderer.transform;
                 Assert.IsTrue(t.parent == body.transform && t.localPosition == Vector3.zero && t.localRotation == Quaternion.identity && t.localScale == Vector3.one, when);
                 ImpactTarget[] chunks = body.GetComponentsInChildren<ImpactTarget>();
                 Assert.Greater(chunks.Length, 1, when);
@@ -73,11 +101,7 @@ namespace Unascended.Tests
                     Assert.IsTrue(c.parent == t.parent && c.localRotation == Quaternion.identity && c.localScale == Vector3.one, when);
                     Drawn(chunk.gameObject);
                 }
-                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
-                Mesh[] own = chunks.Select(c => c.GetComponent<MeshFilter>().sharedMesh).ToArray();
-                Assert.AreEqual(own.Sum(m => m.vertexCount), mesh.vertexCount, $"Still the same chunks, {when}");
-                Assert.AreEqual("Stone", renderer.sharedMaterial.name);
-                if (compared.Add(mesh)) AssertExactlyTheTrianglesOf(own, chunks.Select(c => c.transform.localPosition).ToArray(), mesh);
+                AssertDraws(renderer, chunks, compared, when);
             }
             int solid = 0;
             foreach (ImpactTarget target in Object.FindObjectsByType<ImpactTarget>())
@@ -95,7 +119,18 @@ namespace Unascended.Tests
                     Assert.IsTrue(go != null ? times.ContainsKey(go) : tower.IsBuilding, $"Chunk {list[i].Id} is not drawn, {when}");
                 }
             Assert.AreEqual(merged, tower.MergedNow, when);
+            Assert.AreEqual(sections, tower.SectionsMergedNow, when);
+            Assert.AreEqual(sections, inSection.Count, when);
             return merged;
+        }
+
+        private static void AssertDraws(MeshRenderer renderer, IReadOnlyList<ImpactTarget> chunks, HashSet<Mesh> compared, string when)
+        {
+            Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            Mesh[] own = chunks.Select(c => c.GetComponent<MeshFilter>().sharedMesh).ToArray();
+            Assert.AreEqual(own.Sum(m => m.vertexCount), mesh.vertexCount, $"Still the same chunks, {when}");
+            Assert.AreEqual("Stone", renderer.sharedMaterial.name);
+            if (compared.Add(mesh)) AssertExactlyTheTrianglesOf(own, chunks.Select(c => c.transform.localPosition).ToArray(), mesh);
         }
 
         /// <summary>Every triangle, starting at its first corner in some fixed order, so only the winding matters.</summary>

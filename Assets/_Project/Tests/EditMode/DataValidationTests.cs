@@ -288,6 +288,8 @@ namespace Unascended.Tests
         [TestCase("lyingStillSpeed", float.PositiveInfinity, "lying still speed must be a finite")]
         [TestCase("mergeAfterSeconds", -1f, "merge after seconds is -1")]
         [TestCase("mergeAfterSeconds", float.PositiveInfinity, "merge after seconds must be a finite")]
+        [TestCase("mergeSectionHeight", 0f, "merge section height is 0")]
+        [TestCase("mergeSectionHeight", float.PositiveInfinity, "merge section height must be a finite")]
         public void BadLandingValueIsCaught(string field, float value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
