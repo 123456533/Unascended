@@ -838,7 +838,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged. EditMode 810 to 822, PlayMode 25 to 26.
   - `measure-breaks.ps1 -Draw` also reports merged bodies, mesh memory and the slowest merge.
 
-- Slice D4 built (2026-12-25), checked by the owner in Play mode, not closed: it waits for the owner's approval of the numbers. What stands is drawn as one mesh per section of 2 m in height. Numbers: `docs/spike-results.md`. Code choices (not game rules):
+- Slice D4 built (2026-12-25), checked by the owner in Play mode and closed. What stands is drawn as one mesh per section of 2 m in height. Numbers: `docs/spike-results.md`. Code choices (not game rules):
   - `DestructibleStructure.Sections.cs` decides when, and uses the merging code of D3. A chunk belongs to the section its middle is in. The height is a data value (`Merge Section Height`, fracture file, tune).
   - Every chunk keeps its object, collider and own mesh, and only stops drawing itself meanwhile. The merged drawings sit beside the `Tower` object, not under it, so the tower's children are still its chunks and nothing else.
   - Back to single chunks in the same frame: every section in which something breaks or falls, and the section that was hit, even when the hit is too weak to break anything. Sections the hit does not change stay merged.
@@ -855,17 +855,12 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `measure-breaks.ps1 -Draw` also reports merged sections, their memory, and how long sections are drawn piece by piece after a hit. The script also keeps Windows awake while it runs (no setting is changed) and says when the laptop is on battery.
   - EditMode 822 to 832, PlayMode 26 to 27, all passed.
 - Found in D4: the draw-call targets are reached, and on mains power the CPU target after 50 shots too (2.36 ms of 2.6), with no frame over 33 ms. But the computer was about 15% faster than when D3 was built; at that speed it would be about 2.8 ms (estimate). D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots.
-- Options for more CPU time after 50 shots, for the owner to decide (2026-12-25). None is built. "Measured" means switched off for a moment in the D4 run; the rest are estimates.
-  1. Stop here: D4 is enough for one tower. Costs nothing, saves nothing more. Recommended.
-  2. Draw resting debris together, one mesh per area, and singly again when something in it moves or is hit. Saves the most without a change of look: up to about 1,000 draw calls and 1 ms (estimate). Costs one or two slices, a little mesh memory, and more switching back during quick shots, when most debris moves. Best done with several structures and the shared debris cap.
-  3. Fewer or no debris shadows. All shadows off, the tower's included, saves 687 draw calls and 0.97 ms (measured), so debris alone saves somewhat less. Small to build, but debris looks as if it floats. A size limit above 0.5 m saves only part of it (not measured).
-  4. Fewer shadow steps (cascades: the shadow is drawn 4 times at different sharpness), 2 instead of 4. One setting, not measured, saves part of the 0.97 ms. Shadows get blurrier near the camera. It is an engine setting, so it needs approval.
-  5. No ambient occlusion: saves 339 draw calls, 0.47 ms CPU and half of the GPU time (measured). One setting, but the soft contact shadows between stones are gone everywhere.
+- Draw-call plan ended by the owner (2026-12-25), after D4. D5 is not built. The CPU target counts as missed and is accepted, because one tower runs at about 340 fps after 50 quick shots and draw calls are down sharply. Every target, met or missed: `docs/spike-results.md`, "Draw-call plan: final summary". The other ideas for less drawing work, with what they save and cost, are in the Revisit list.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 to D3 are done, D4 is built and checked in Play mode, and waits for the owner's approval.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). Done (2026-12-25): D1 to D4, D5 is not needed.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -896,7 +891,11 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Removing rubble under a resting top can make it sink or tip (Step 5 plan). Judged in 5b; 5e was skipped.
 - Small stones never break on landing, however far they fall (Step 5 plan, from 5c on).
 - Chunks inside big bodies are not capped, so draw calls can still grow (Step 5 plan). Since slice D3 each big body is one draw call while nothing hits it, so this only matters for a moment after a hit.
-- Up to 300 loose pieces are still drawn one by one, also after the draw-call plan: about 1,300 draw calls (estimate). Several buildings need the shared debris cap. When: with several structures.
+- Up to 300 loose pieces are still drawn one by one, also after the draw-call plan: about 1,300 draw calls (estimate). Wanted (owner, 2026-12-25): draw resting debris as one mesh per area, and piece by piece again when something in it moves or is hit. Saves up to about 1,000 draw calls and 1 ms of CPU time (estimate), with the same look. Costs one or two slices, a little mesh memory, and more switching back during quick shots. When: with several buildings that share the debris cap.
+- Fallbacks if drawing is too slow on slower computers (owner, 2026-12-25). None is built. Savings are after 50 quick shots with one tower (1,363 draw calls, 2.36 ms CPU, 0.61 ms GPU), measured by switching things off for a moment in the D4 run:
+  - Cheapest to try first: two shadow detail levels (cascades) instead of four. One engine setting, so ask first. Saves part of what shadows cost; not measured by itself. Shadows get blurrier near the camera.
+  - No debris shadows: less than 687 draw calls, 0.97 ms CPU and 0.15 ms GPU, which is what all shadows together cost, the tower's included. A small change, but debris looks as if it floats.
+  - No ambient occlusion (soft contact shadows): 339 draw calls, 0.47 ms CPU and 0.31 ms GPU, half of the GPU time. One setting, but stones look flatter everywhere.
 - During quick shots, what was just hit is drawn piece by piece, so draw calls rise for a moment (fallen bodies since D3: about 0.5 s; the standing tower since D4: about 0.5 s).
 - Merged copies of the drawn meshes use extra mesh memory: about 0.6 MB after `B` (D3) and 0.3 MB for the untouched tower (D4).
 - One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
@@ -906,11 +905,13 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, draw-call slice D4 built, not closed)
+## Work stopped here (2026-12-25, draw-call plan done)
 
-D4 (one drawn mesh per 2 m of the standing tower) is built and committed in two parts: EditMode 832 of 832, PlayMode 27 of 27. Draw calls: 62 untouched, 914 after `B`, 1,363 after 50 quick shots, all three targets reached. The owner's Play check is good. D3 and D4 are measured again on mains power, one after the other: CPU after 50 shots 2.68 and 2.36 ms (target 2.6), no frame over 33 ms. To do:
-- The owner approves closing D4, and picks one of the options under "Found in D4" (or none). Nothing of D5 or the options is built.
-- Small cleanup before Step 7: rewrite `TipOverTests.RealHitsOnOneSideTipItThatWay` (Revisit list). It passed in the full run of D4.
+D4 is closed after the owner's Play check, and with it the draw-call plan (D1 to D4; D5 is not built). EditMode 832 of 832, PlayMode 27 of 27, run again at closing. Next, each in a fresh session and when the owner says so:
+1. Small cleanup: rewrite `TipOverTests.RealHitsOnOneSideTipItThatWay` so it checks the decision to tip and allows jams (Revisit list).
+2. Step 7, final measurements, one of them of a built game. It needs a short plan and the owner's approval first. It ends the baseline test: passed or failed, with numbers.
+- Now: 62 draw calls untouched, 914 after `B`, 1,363 after 50 quick shots. CPU for drawing 2.36 ms after 50 shots, longest frame of the game 27.4 ms, about 340 fps.
+- Measure on mains power, and compare times only with runs of the same day: the same code took 3.17 ms on one occasion and 2.68 on another. Windows' power mode was Balanced.
 - Measurements and pictures: `Logs/measure/mains-d3/`, `mains-d4/` (mains power), `d4/` (battery) and `pictures-after-d4/` (this machine only).
 
 ### Before that (draw-call slice D3 closed)

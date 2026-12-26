@@ -575,3 +575,23 @@ Same script and settings. **The laptop ran on battery**, before and after, and i
 - The first `B` run of D4 had a larger Game view (2560 x 1220) than all others (1707 x 768). The middle values hide it, and its times were not worse.
 - What is left after 50 shots with D4, by switching things off for a moment (draw calls / CPU / GPU): as it is 1,363 / 2.36 / 0.61, without any shadows 676 / 1.39 / 0.46, without ambient occlusion 1,024 / 1.89 / 0.30.
 - Not measured: a built game, a 3840 x 2160 view, loading (`L`) times.
+
+### Draw-call plan: final summary (D4 closed, 2026-12-25)
+
+Both on mains power, the same day, middle of three runs (table above). "Longest frame" is the longest of all three runs.
+
+| Target | D3 | D4 |
+|---|---|---|
+| At most 100 draw calls untouched | 782, missed | 62, **met** |
+| At most 1,100 after `B` | 909, met | 914, **met** |
+| At most 1,500 after 50 quick shots | 1,606, missed | 1,363, **met** |
+| CPU for drawing after 50 shots: half of D1, 2.6 ms | 2.68, missed | 2.36, under 2.6 today, but **counted as missed**: about 2.8 at the computer's speed when D3 was built (estimate) |
+| GPU at most 10% worse than D1 (1.06, 1.35 and 1.52 ms) | 0.40, 0.52 and 0.61, met | 0.34, 0.48 and 0.61, **met** |
+| No frame of the game over 33 ms, except loading | longest 29.5, met | longest 27.4, **met** |
+| Longest frame of a hit at most 2 ms longer | compared with | 27.4 against 29.5, **met** |
+
+- **The owner accepted the missed CPU target** (2026-12-25), because one tower runs at about 340 fps after 50 quick shots and draw calls are down sharply: from 782, 3,322 and 4,068 in D1 to 62, 914 and 1,363.
+- The 36.3 ms frame of D1 did not repeat, in any run of D3 or D4 on mains power.
+- D5 is not built: it would save almost nothing after 50 shots. What could be done later is in the Revisit list of `docs/decisions.md`.
+- The owner's Play check of D4 is good.
+- Not measured: a built game (Step 7), a 3840 x 2160 view, more than one tower, slower computers, loading (`L`) times.
