@@ -838,7 +838,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged. EditMode 810 to 822, PlayMode 25 to 26.
   - `measure-breaks.ps1 -Draw` also reports merged bodies, mesh memory and the slowest merge.
 
-- Slice D4 built (2026-12-25), not closed: it waits for the owner's Play check. What stands is drawn as one mesh per section of 2 m in height. Numbers: `docs/spike-results.md`. Code choices (not game rules):
+- Slice D4 built (2026-12-25), checked by the owner in Play mode, not closed: it waits for the owner's approval of the numbers. What stands is drawn as one mesh per section of 2 m in height. Numbers: `docs/spike-results.md`. Code choices (not game rules):
   - `DestructibleStructure.Sections.cs` decides when, and uses the merging code of D3. A chunk belongs to the section its middle is in. The height is a data value (`Merge Section Height`, fracture file, tune).
   - Every chunk keeps its object, collider and own mesh, and only stops drawing itself meanwhile. The merged drawings sit beside the `Tower` object, not under it, so the tower's children are still its chunks and nothing else.
   - Back to single chunks in the same frame: every section in which something breaks or falls, and the section that was hit, even when the hit is too weak to break anything. Sections the hit does not change stay merged.
@@ -854,12 +854,18 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `SamePiecesTests`, `SameTowerTests` and the save tests passed unchanged.
   - `measure-breaks.ps1 -Draw` also reports merged sections, their memory, and how long sections are drawn piece by piece after a hit. The script also keeps Windows awake while it runs (no setting is changed) and says when the laptop is on battery.
   - EditMode 822 to 832, PlayMode 26 to 27, all passed.
-- Found in D4: the draw-call targets are reached, the CPU target after 50 shots (2.6 ms) is probably missed (about 2.9 ms, estimate from runs on battery). D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots. Open, for the owner: what to do instead of D5, once D4 is measured on mains power.
+- Found in D4: the draw-call targets are reached, and on mains power the CPU target after 50 shots too (2.36 ms of 2.6), with no frame over 33 ms. But the computer was about 15% faster than when D3 was built; at that speed it would be about 2.8 ms (estimate). D5 as planned saves nothing there, because no pieces under 0.5 m are left after 50 shots.
+- Options for more CPU time after 50 shots, for the owner to decide (2026-12-25). None is built. "Measured" means switched off for a moment in the D4 run; the rest are estimates.
+  1. Stop here: D4 is enough for one tower. Costs nothing, saves nothing more. Recommended.
+  2. Draw resting debris together, one mesh per area, and singly again when something in it moves or is hit. Saves the most without a change of look: up to about 1,000 draw calls and 1 ms (estimate). Costs one or two slices, a little mesh memory, and more switching back during quick shots, when most debris moves. Best done with several structures and the shared debris cap.
+  3. Fewer or no debris shadows. All shadows off, the tower's included, saves 687 draw calls and 0.97 ms (measured), so debris alone saves somewhat less. Small to build, but debris looks as if it floats. A size limit above 0.5 m saves only part of it (not measured).
+  4. Fewer shadow steps (cascades: the shadow is drawn 4 times at different sharpness), 2 instead of 4. One setting, not measured, saves part of the 0.97 ms. Shadows get blurrier near the camera. It is an engine setting, so it needs approval.
+  5. No ambient occlusion: saves 339 draw calls, 0.47 ms CPU and half of the GPU time (measured). One setting, but the soft contact shadows between stones are gone everywhere.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
-2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 to D3 are done, D4 is built and waits for the owner's Play check.
+2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). D1 to D3 are done, D4 is built and checked in Play mode, and waits for the owner's approval.
 3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
@@ -902,12 +908,10 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-25, draw-call slice D4 built, not closed)
 
-D4 (one drawn mesh per 2 m of the standing tower) is built and committed in two parts: EditMode 832 of 832, PlayMode 27 of 27. Draw calls: 62 untouched, 914 after `B`, 1,370 after 50 quick shots, all three targets reached. To do before closing it:
-- The owner's Play check.
-- `tools/measure-breaks.ps1 -Draw -Full` on mains power, to compare CPU times and frames over 33 ms with D1 to D3. All runs of D4 were on battery.
-- Then the owner decides about D5 (see "Found in D4"). Nothing of D5 is built.
+D4 (one drawn mesh per 2 m of the standing tower) is built and committed in two parts: EditMode 832 of 832, PlayMode 27 of 27. Draw calls: 62 untouched, 914 after `B`, 1,363 after 50 quick shots, all three targets reached. The owner's Play check is good. D3 and D4 are measured again on mains power, one after the other: CPU after 50 shots 2.68 and 2.36 ms (target 2.6), no frame over 33 ms. To do:
+- The owner approves closing D4, and picks one of the options under "Found in D4" (or none). Nothing of D5 or the options is built.
 - Small cleanup before Step 7: rewrite `TipOverTests.RealHitsOnOneSideTipItThatWay` (Revisit list). It passed in the full run of D4.
-- Measurements and pictures: `Logs/measure/d4/` and `pictures-after-d4/` (this machine only).
+- Measurements and pictures: `Logs/measure/mains-d3/`, `mains-d4/` (mains power), `d4/` (battery) and `pictures-after-d4/` (this machine only).
 
 ### Before that (draw-call slice D3 closed)
 

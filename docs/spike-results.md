@@ -541,10 +541,37 @@ Same script and settings. **The laptop ran on battery**, before and after, and i
 | Standing chunks | 180 | 0 | 52 → 56 |
 
 - **All three draw-call targets are reached.** After `B` nothing stands, so D4 changes nothing there.
-- **The CPU target (2.6 ms after 50 shots) is probably missed, not proven.** D4 saves about 9% there. D3 took 3.17 ms on mains power and 4.49 on battery. By the same ratio D4 would take about 2.9 ms on mains power (estimate).
+- **The CPU target (2.6 ms after 50 shots) is probably missed, not proven** (measured on mains power below). D4 saves about 9% there. D3 took 3.17 ms on mains power and 4.49 on battery. By the same ratio D4 would take about 2.9 ms on mains power (estimate).
 - **D5 as planned would not help.** Tried while measuring (one run): without shadows of pieces under 0.5 m, draw calls after 50 shots go from 1,358 to 1,356, because no piece that small is left (the debris cap removes the smallest first). After `B` 26 are left, 931 to 890.
 - **Merging is cheap:** at most 0.57 ms for one section, at most 0.26 ms in a frame for switching back, and at most 13 ms for a whole frame with a section merge in it. Sections are drawn as single chunks for about 0.5 s after a hit.
 - **During the quick shots** 95% of the frames have at most about 1,660 draw calls (one run 2,215).
 - **Frames over 33 ms on battery, before and after D4:** the biggest break of the quick shots (known, Revisit list), up to 41.0 ms before and up to 40.2 after, and the first hit of `B`, 84.4 ms in one run before and 33.7 and 34.9 after. No merging was seen to cause one. Whether they stay under 33 on mains power has to be measured there.
 - **Look:** the picture of the untouched tower is the same as after D3, to the last byte. Broken stone was compared by eye only.
 - Not measured: times on mains power, a built game, a 3840 x 2160 view, loading (`L`) times.
+
+### D3 and D4 again, both on mains power (2026-12-25)
+
+`measure-breaks.ps1 -Draw -Full` on D4 (commit `83173f4`) and right after it on D3 (`14cab75`), three runs each, middle value, lowest and highest in brackets. On mains power from start to end, kept awake. This replaces the battery times above for judging the targets. Windows reported its power mode as Balanced in both runs, not Best performance; it was the same for both.
+
+| D3 → D4 | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 782 → 62 | 909 → 914 (902 to 943) | 1,606 (1,556 to 1,610) → 1,363 (1,281 to 1,365) |
+| target | 100, **met** | 1,100, **met** | 1,500, **met** |
+| CPU preparing plus sending | 1.68 → 0.98 | 1.78 → 1.62 | 2.68 (2.56 to 2.72) → 2.36 (2.30 to 2.51) |
+| target | none | none | 2.6, **met as a number** (see below) |
+| GPU | 0.40 → 0.34 | 0.52 → 0.48 | 0.61 → 0.61 (0.57 to 0.66) |
+| target: at most 10% worse than D1 | 1.06, **met** | 1.35, **met** | 1.52, **met** |
+| Longest frame, the three runs | 5.1, 5.6, 5.4 → 3.7, 7.6, 5.9 | 25.4, 18.0, 18.2 → 21.6, 16.5, 17.4 | 26.8, 27.7, 29.5 → 23.4, 26.6, 27.4 |
+| target: 33 | **met** | **met** | **met** |
+| The 36.3 ms frame of D1 | does not apply | does not apply | does not repeat |
+
+"Longest frame" is the game's part of a frame (PlayerLoop, as in the earlier tables), in everything measured up to that moment: standing still, the cut and the fall, and all 50 shots.
+
+- **The CPU target is met as a number, but not shown to be "half of D1".** The computer was faster today: the same D3 code took 3.17 ms when D3 was built and 2.68 now, 15% less. At the speed of that day D4 would take about 2.8 ms (estimate), so slightly too much. D1 was not measured again.
+- **What D4 itself saves after 50 shots:** 12% of the CPU time and 15% of the draw calls. After `B` nothing stands, so the small differences there are chance.
+- **The 36.3 ms frame:** that break (101 pieces from 27 chunks) took 26.8, 24.6 and 29.5 ms with D3. With D4 it came up in one run only, 27.4 ms. In the other two the same clicks hit something else, and their longest frames were 23.4 and 26.6 ms. No frame of the game was over 33 ms, with D3 or D4.
+- **The longest frame of a hit did not get longer** (target: at most 2 ms longer).
+- With the Editor's own work included, one frame of D4 was over 33 ms: 90.8 ms on the untouched tower in the first run, with at most 1.9 ms of game in any frame there. Like the slow Editor frames noted in D3, it is not the game.
+- The first `B` run of D4 had a larger Game view (2560 x 1220) than all others (1707 x 768). The middle values hide it, and its times were not worse.
+- What is left after 50 shots with D4, by switching things off for a moment (draw calls / CPU / GPU): as it is 1,363 / 2.36 / 0.61, without any shadows 676 / 1.39 / 0.46, without ambient occlusion 1,024 / 1.89 / 0.30.
+- Not measured: a built game, a 3840 x 2160 view, loading (`L`) times.
