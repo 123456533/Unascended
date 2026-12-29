@@ -879,6 +879,15 @@ Newest at the bottom. Add the date, the decision and the reason.
   - EditMode 834 to 842, PlayMode 27.
   - Closed (2026-12-29): the owner checked the push in Play mode.
 
+- Step 7 plan approved (2026-12-29): slices 7a (measure in the Editor), 7b (measuring code in a build, and the build script), 7c (measure the built game), 7d (results and verdict).
+  - Averages use the middle of three runs. "No frame over 33 ms" and the cap of 300 use the worst of all runs.
+  - The built game decides the speed limits, and there the whole frame counts. The automated tests and a comparison of save files decide the exact matches.
+  - Pass: everything met. Pass with listed exceptions: only speed limits missed, and the owner accepts each one. Fail: a miss the owner does not accept, or the cap, a save or the same-hits check is broken. The owner decides after a check by hand.
+  - On a miss: bring options with costs, fix nothing, change no limit.
+  - Accepted as known limits: loading makes one long frame; an overloaded top can sink onto its rubble, and the falling top doesn't always split; debris lands differently each time and is not saved; the same clicks can hit different debris (the same hit records give the same tower); straight slab edges can show where a part tips off; the results cover one tower on this laptop.
+  - Not accepted in advance: the first strong hit, the biggest of the 50 quick shots, and the fall of a worn-down tower.
+- Smart App Control is off (read from Windows on 2026-12-29, two sources agree). This replaces the entry of 2026-12-23. Whether Burst code now runs is not checked; the Burst pass comes after Step 7.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
