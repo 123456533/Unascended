@@ -895,6 +895,11 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `-Draw` leaves out the runs without shadows and ambient occlusion in a build, because Unity leaves out shader versions no scene uses.
   - Building makes Unity rewrite five settings files (one change switched on Unity's online services setting) and add one. The script puts them back. Reason: no engine setting changes without the owner.
   - Burst: the start option of `-NoBurst` works in the build too, where Unity then reports Burst as off.
+- Step 7 slice 7c measured (2026-12-29): the built game meets every limit; numbers in `docs/spike-results.md`. No code, game values or settings changed.
+  - Longest frame in a break or collapse 22.4 ms (limit 33), while saving 16.4 ms, at most 300 bodies, lowest average 124 fps (weak hits without a pause). Longest loading frame 74 ms (no limit).
+  - The build writes the same save files as the Editor after the same fixed hits, byte for byte, at all 7 stages in all three starts.
+  - Correction to 7a: the Editor still had four frames of 33.4 to 37.4 ms on Best performance, so the Balanced power mode does not explain the six frames accepted there. The owner decides in 7d whether that matters; the build has no such frame.
+  - Four Editor runs were added to the plan's build runs, as the notes from 7b asked, to compare on the same power mode.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
@@ -941,12 +946,23 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Tests that depend on Unity's physics and could still fail by chance (looked through on 2026-12-25; the three likeliest were fixed on 2026-12-29). None of these has failed.
   - Unlikely: `FallingTests.TheTopDropsInsteadOfJammingOnTheRubble` allows no jam (32 of 32 came down, the slowest in 2.0 s of 6). `LandingTests.TheTopSplitsWhereItLandsAndThenComesToRest` needs 2 parts over 20 t and fewer than 5 late landings (8 of 8 passed). `SaveLoadTests.AfterARestartHitsGoOnTheSameAndTheTopStillFalls` needs the top 0.5 m down within 1.5 s (8 of 8 passed, the drop is not logged).
   - Looked at and steady: `TheTopDoesNotHangOnTheRubbleOfItsPillars` (0.5 s of 3), `FiveOfTwelveOnOneSideTipsTowardTheMissingSide` (2.9 to 3.0 s of 8), and the tests that drop single pieces. `SameTowerTests` and the save tests compare only what stands, which does not depend on physics.
-- All numbers are from the Editor. A built game is measured in Step 7.
+- All numbers before Step 7 slice 7c are from the Editor. The built game is faster (`docs/spike-results.md`).
 - Quick shots may hit debris or the wall, depending on what has dissolved (Step 5 plan). Already so before the cap: the same hit records give the same tower, but the same clicks may not.
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-29, Step 7 slice 7b built)
+## Work stopped here (2026-12-29, Step 7 slice 7c measured)
+
+Slice 7c is measured and committed: only documents changed. The built game met every limit, so no part of the game had to be searched for a slow spot. Numbers: `docs/spike-results.md`, Step 7, slice 7c.
+- Next, only when the owner says so: slice 7d (results and verdict). It needs the owner's check by hand in the built game first (`Builds/Step7/Unascended.exe`, closes with Alt+F4). The list is in section 6 of the plan.
+- The hand check with `K` replaces the owner's save from 24 Dec, which becomes the backup: the build and the Editor share that file. The 7c runs did not touch it (checked).
+- For the verdict in 7d: nothing missed in the build. The verdict rules are in the Step 7 plan entry above. Tell the owner that the reason accepted in 7a (Balanced power mode) did not hold up: the Editor also passed 33 ms on Best performance.
+- The automated tests (842 EditMode, 27 PlayMode) last ran in 7b. No code has changed since.
+- Not covered: the first start of a brand new build (the 100 ms frame seen once in 7b did not come back in eight starts).
+- Raw output: `Logs/measure/step7c/` (this machine only).
+- The full approved plan is in `C:/Users/asher/.claude/plans/023a6e48-5298-4ef9-91b4-2f12e8862fdb-drafts/plan-for-review.md` (this machine only).
+
+### Before that (Step 7 slice 7b built)
 
 Slice 7b is built and committed: EditMode 842 of 842, PlayMode 27 of 27. The build (commit 5a0a2b5) starts, Windows did not block it, all measuring commands arrive, and the pretend mouse and keyboard work. Started without `-measure` it is the plain game and writes no measuring files. Nothing was measured.
 - Next, only when the owner says so: slice 7c (measure the built game). Then 7d (results and verdict, after the owner's hand check).

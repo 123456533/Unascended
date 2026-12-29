@@ -665,3 +665,80 @@ Drawing and memory, middle of three runs:
 - All Unity memory, Editor included, was about 1.0 to 1.1 GB. C# memory was 32 to 35 MB.
 - Raw output is in `Logs/measure/step7a/` (this machine only). The save files there are for the comparison with the built game.
 - Not measured: a built game (7c), a larger view, more than one tower.
+
+### Slice 7c: the built game (2026-12-29)
+
+A normal Windows build (not a development build) from commit 5a0a2b5, started eight separate times with `-NoBurst`: `-Checks` three times, `-Draw -Full` once (three runs inside), `-Save -Pattern tier1` three times, and `-Checks` once more in a small window. Full screen at 2560 x 1440 except the small one, VSync off, power 1.00 (tier 4) unless noted. **Every time is of the whole frame**, waiting for the graphics card included; only the measuring code's own time is taken off. Averages are the middle of three runs, limits are judged by the worst of all runs. This is not the verdict (7d).
+
+- **Power:** on mains and on Best performance before and after every run (`Logs/measure/step7c/progress.txt`). Razer Synapse: "High performance" (owner; exact name not noted).
+- **Burst:** the build reports it as off. In the Editor it was switched off with the same start option, but the Editor's real state was not read. Our own code uses no Burst.
+- **Open meanwhile:** the Claude desktop app, Edge, Steam and Realtek Audio Console, all nearly idle (processor load 2 to 5% before and after the runs).
+
+| Target | Built game, worst of all runs | |
+|---|---|---|
+| Average 60 fps or better | lowest 205 fps with strong hits (one shot after `L`); 124 fps while weak hits follow each other without a pause | met |
+| No frame over 33 ms during fracture and collapse | 22.4 ms | met |
+| At most 300 debris bodies | 300 | met |
+| No frame over 33 ms while saving | 16.4 ms | met |
+| At most 1.5 KB per standing chunk | 1.37 KB | met |
+| At most 1.5 MB for the tower | 920 KB (674 chunks, after 168 weak hits) | met |
+| Loaded tower gives the same save | all 63 loads, character for character | met |
+| Same fixed hits give the same save file as the Editor | same to the last byte at all 7 stages, in all three starts | met |
+| Load time (no limit) | 61 ms, longest frame 74 ms (554 chunks) | recorded |
+
+No number was missed. In the check, drawing and small-window runs no frame passed 33 ms even with the measuring code's own time counted, loading included.
+
+| All moments, 2560 x 1440 | Average fps, middle (lowest to highest) | Longest frame, ms, each run |
+|---|---|---|
+| Untouched tower | 345 (343 to 893) | 2.6, 3.2, 3.1 |
+| First strong hit after starting | 333 (333 to 826) | 14.9, 20.9, 17.4 |
+| Single shots 2 to 5 | 317 to 803 | 15.2, 16.0, 16.1 |
+| `B` | 330 (329 to 545) | 12.9, 18.3, 15.2; in the drawing runs 22.3, 14.1, 14.8 |
+| Cut from one side, tier 3 | 331 (331 to 331) | 12.3, 12.5, 13.0 |
+| Quick shots 1 to 15 | 297 (291 to 300) | 16.4, 17.0, 22.4 |
+| Quick shots 16 to 50 | 289 (285 to 294) | 12.5, 12.3, 17.1 |
+| Standing still after `B` | 339 (339 to 340) | not listed |
+| Standing still after 50 quick shots | 314 (312 to 314) | not listed |
+| `K`, 219 chunks | 317 (198 to 317) | 11.8, 15.1, 14.7 |
+| `L`, 219 chunks | 316 (202 to 320) | 23.7, 23.3, 21.9 |
+| Shot after `L` | 251 (205 to 328) | 10.0, 9.9, 11.1 |
+| 170 weak hits until it falls (673 chunks) | 138 (124 to 157) | 16.6, 21.4, 21.6 |
+
+| Loading, by standing chunks | 180 | 232 | 268 | 405 | 554 |
+|---|---|---|---|---|---|
+| Longest frame of 9 loads, ms | 20.5 | 27.1 | 32.4 | 54.8 | 74.2 |
+
+| Drawing and memory, middle of three runs | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 62 | 914 | 1,422 |
+| CPU for drawing, GPU, mesh memory | not available | not available | not available |
+
+- **Memory** (Unity's own count): 432 MB untouched, at most 621 MB. C# memory 7 to 18 MB. The Editor needs 1.0 to 1.3 GB.
+- **Not available in a normal build:** time per part of a break, load check, balance check, pillar cracks, physics, CPU and GPU time for drawing, mesh memory, memory allocated per frame, and the runs without shadows or ambient occlusion.
+- **Speed over time:** the first start began at about 900 fps and fell to about 330 within its first minute; later full-screen starts began at about 345. The graphics chip was at 65 °C before the first run and 80 to 86 °C after each run. Heat is the likely reason, not proven.
+- **The 100 ms frame seen once in 7b** (first start of a new build, just after the first click) did not show in any of the eight starts. This build had been started before, so a brand new build was not tested.
+
+**How much the resolution matters:** one run in a window of 1707 x 768, against the middle of the three full-screen runs.
+
+| | 1707 x 768 | 2560 x 1440 |
+|---|---|---|
+| Untouched tower, fps | 759 | 345 |
+| `B`, fps | 552 | 330 |
+| 170 weak hits, fps | 148 | 138 |
+| Longest frame without loading, ms (worst) | 22.3 | 22.4 |
+| Longest frame of `L`, 219 chunks, ms (worst) | 26.3 | 23.7 |
+
+The average fps depends on the resolution, the longest frames do not: that work is done by the processor.
+
+**The Editor again, same evening, on Best performance** (`-Checks` three times, `-Draw -Full` once, after the build runs, 1707 x 768, the game's own part of a frame):
+
+| Moment | Editor 7a (Balanced), ms | Editor 7c (Best performance), ms | Build, ms |
+|---|---|---|---|
+| First strong hit | 25.5, 33.1, 33.0 | **35.5**, 28.9, 30.9 | 14.9, 20.9, 17.4 |
+| Biggest of quick shots 1 to 15 | 27.0, 33.7, 27.2 | **35.0**, 29.4, 31.9 | 16.4, 17.0, 22.4 |
+| Worn-down tower falls | 28.8, 30.1, 34.3 | 30.1, **37.4**, **33.4** | 16.6, 21.4, 21.6 |
+
+- The Editor still has frames over 33 ms on Best performance (four, loading left out). So the Balanced power mode, accepted in 7a as the likely reason, does not explain them. The laptop was warm from the build runs, so the two sets are not a clean comparison of the power modes.
+- The build has none, at the same moments with the same hits, although it counts the whole frame. So these misses only show when running in the Editor.
+- Raw output is in `Logs/measure/step7c/` (this machine only). The save files were compared with all seven stages of `Logs/measure/step7a/save1/saves/`.
+- Not measured: the owner's check by hand (7d), loading more than 554 chunks, a brand new build's first start, a slower computer, more than one tower. The automated tests were not run again, because no code changed.
