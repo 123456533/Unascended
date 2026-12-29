@@ -954,8 +954,9 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 ## Work stopped here (2026-12-29, Step 7 slice 7c measured)
 
 Slice 7c is measured and committed: only documents changed. The built game met every limit, so no part of the game had to be searched for a slow spot. Numbers: `docs/spike-results.md`, Step 7, slice 7c.
+- The owner read the 7c results and said "it seems good" (2026-12-29). Slice 7c is closed. That was not taken as the check by hand: the save was still the one from 25 Dec, 03:17, and there was no `Player.log` from a normal start. Ask at the start of 7d whether the check was done and what it showed.
 - Next, only when the owner says so: slice 7d (results and verdict). It needs the owner's check by hand in the built game first (`Builds/Step7/Unascended.exe`, closes with Alt+F4). The list is in section 6 of the plan.
-- The hand check with `K` replaces the owner's save from 24 Dec, which becomes the backup: the build and the Editor share that file. The 7c runs did not touch it (checked).
+- The hand check with `K` replaces the owner's save (last written 25 Dec, 03:17), which becomes the backup: the build and the Editor share that file. The 7c runs did not touch it (checked).
 - For the verdict in 7d: nothing missed in the build. The verdict rules are in the Step 7 plan entry above. Tell the owner that the reason accepted in 7a (Balanced power mode) did not hold up: the Editor also passed 33 ms on Best performance.
 - The automated tests (842 EditMode, 27 PlayMode) last ran in 7b. No code has changed since.
 - Not covered: the first start of a brand new build (the 100 ms frame seen once in 7b did not come back in eight starts).
