@@ -152,6 +152,7 @@ namespace Unascended.Destruction
             public readonly List<int> Chunks = new List<int>();
             public GameObject Merged;      // draws all chunks at once (slice D3), or null while each draws itself
             public float MergeAt;          // earliest time for that
+            public bool Tips;             // it lost its balance (see NoteTipping)
 
             // How it moved just before it split, in world coordinates.
             public Vector3 Velocity, Turning, BalancePoint;
@@ -313,6 +314,8 @@ namespace Unascended.Destruction
             ReleaseSections();
             blows.Clear();
             slipperyPieces.Clear();
+            tippingBodies.Clear();
+            TipPushes = 0;
             landings.Clear();
             BodiesFromLandings = 0;
             anyLanding = false;
@@ -849,10 +852,11 @@ namespace Unascended.Destruction
         /// Gives loose pieces normal friction again a moment after they got away from where they broke off, so they do not
         /// slide across the ground (owner decision 2026-12-24). Pieces still wedged in place stay slippery. Works on any
         /// ground. A piece that stays wedged gets a gentle tug toward an open side now and then, a few times
-        /// (owner decision 2026-12-24). Call once per physics step.
+        /// (owner decision 2026-12-24). Also keeps what tips over going (<see cref="PushTipping"/>). Call once per physics step.
         /// </summary>
         public void TendLoosePieces(float seconds)
         {
+            PushTipping(seconds);
             for (int i = slipperyPieces.Count - 1; i >= 0; i--)
             {
                 SlipperyPiece piece = slipperyPieces[i];
@@ -1044,6 +1048,7 @@ namespace Unascended.Destruction
                 broke += pillarsBroken.Length;
                 AddWaiting(pillarsBroken, Chunk.NoParent);
                 largest = math.max(largest, TakeOutWhatFalls());
+                if (!overloaded) NoteTipping();
                 fell += fallIds.Length - tooSmallCount;
                 small += tooSmallCount;
             }

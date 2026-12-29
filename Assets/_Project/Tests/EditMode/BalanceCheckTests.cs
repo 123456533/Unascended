@@ -101,6 +101,20 @@ namespace Unascended.Tests
         }
 
         [Test]
+        public void EachPartKnowsWhichWayItTips()
+        {
+            AddBox(new float3(0f, 0f, 0f), new float3(1f, 4f, 1f));
+            AddBox(new float3(-4f, 4f, 0f), new float3(1f, 6f, 1f));      // to the left
+            AddBox(new float3(20f, 0f, 0f), new float3(21f, 4f, 1f));
+            AddBox(new float3(20f, 4f, 0f), new float3(21f, 6f, 9f));     // forward
+            Assert.AreEqual("1 3", Find());
+            CollectionAssert.AreEqual(new[] { 0, 1 }, check.PartOfTipping.ToArray());
+            Assert.AreEqual(0.0, math.distance(new double2(-1.0, 0.0), check.Parts[0].Way), 1e-6);
+            Assert.AreEqual(0.0, math.distance(new double2(0.0, 1.0), check.Parts[1].Way), 1e-6);
+            Assert.AreEqual(0.5, check.Parts[0].Height, 1e-6, "Its middle is at 5 m, and 4.5 m is the first height below that");
+        }
+
+        [Test]
         public void TwoFeetHoldWhatIsBetweenThem()
         {
             AddBox(new float3(0f, 0f, 0f), new float3(1f, 2f, 1f));

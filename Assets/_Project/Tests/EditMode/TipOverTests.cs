@@ -160,6 +160,65 @@ namespace Unascended.Tests
             Assert.Greater(moved.magnitude, 1f);
         }
 
+        /// <summary>
+        /// Without the push, a heavy top now and then stayed up in Unity's physics though nothing sound held it (owner decision
+        /// 2026-12-29). Physics does not run here.
+        /// </summary>
+        [Test]
+        public void WhatTipsIsPushedThatWayAndKeptAwakeUntilItIsOnItsWay()
+        {
+            TakeAway(Enumerable.Range(5, 7));
+            Look(tower);
+            tower.TendLoosePieces(Step);
+            Assert.AreEqual(0, tower.TipPushes, "Not before it is let go");
+            tower.FinishBuilding();
+            Rigidbody top = tower.Bodies.OrderByDescending(b => b.mass).First();
+            float Along() => Vector3.Dot(top.linearVelocity, Way(8));
+
+            tower.TendLoosePieces(Step);
+            Assert.AreEqual(1, tower.TipPushes);
+            Assert.AreEqual(0.5f, Along(), 1e-3f, "As in the data file");
+            Assert.AreEqual(0.5f, top.linearVelocity.magnitude, 1e-2f, "Straight toward the gap");
+            Assert.Greater(Vector3.Dot(top.angularVelocity, Vector3.Cross(Vector3.up, Way(8))), 0.02f, "It leans that way");
+            Assert.IsTrue(tower.Bodies.All(b => b == top || b.linearVelocity == Vector3.zero), "Nothing else is pushed");
+
+            top.linearVelocity = top.angularVelocity = Vector3.zero;
+            top.Sleep();
+            tower.TendLoosePieces(Step);
+            Assert.IsFalse(top.IsSleeping());
+            Assert.AreEqual(0f, Along(), 1e-6f, "Not again so soon");
+            tower.TendLoosePieces(0.5f);
+            Assert.AreEqual((2, 0.5f), (tower.TipPushes, Mathf.Round(Along() * 1000f) / 1000f));
+
+            top.linearVelocity = 3f * Way(8);
+            tower.TendLoosePieces(0.5f);
+            Assert.AreEqual((2, 3f), (tower.TipPushes, Mathf.Round(Along() * 1000f) / 1000f), "Fast enough by itself");
+
+            top.position = top.transform.position += 1.1f * Vector3.down;
+            Physics.SyncTransforms();
+            top.linearVelocity = Vector3.zero;
+            for (int i = 0; i < 5; i++) tower.TendLoosePieces(0.5f);
+            Assert.AreEqual((2, 0f), (tower.TipPushes, top.linearVelocity.magnitude), "On its way: left alone");
+        }
+
+        [Test]
+        public void ATopThatStaysUpIsLeftAloneAfterTenPushes()
+        {
+            TakeAway(Enumerable.Range(5, 7));
+            Look(tower);
+            tower.FinishBuilding();
+            Rigidbody top = tower.Bodies.OrderByDescending(b => b.mass).First();
+            for (int i = 0; i < 30; i++)
+            {
+                top.linearVelocity = top.angularVelocity = Vector3.zero;   // as if something held it
+                tower.TendLoosePieces(0.5f);
+            }
+            Assert.AreEqual(10, tower.TipPushes);
+            top.Sleep();
+            tower.TendLoosePieces(0.5f);
+            Assert.IsTrue(top.IsSleeping());
+        }
+
         [Test]
         public void EightOfTwelveAndTheUntouchedTowerStand()
         {
@@ -405,13 +464,11 @@ namespace Unascended.Tests
         // ----- Real hits: the fall -----
 
         /// <summary>
-        /// The same cuts, and then physics. A top sometimes jams upright (about 5% of cuts, accepted by the owner), and Unity's physics is
-        /// not exactly repeatable, so which cuts jam is chance (measured: 28 of 560). So:
+        /// The same cuts, and then physics, which is not exactly repeatable in Unity:
         /// - A top that comes down must set off toward the cut. Rubble can turn it aside later (by up to 70 degrees), so only the start counts.
-        /// - A top that jams must not have moved away from the cut. The test above shows that nothing sound holds it on that side, so
-        ///   as long as it has not moved back over its stump, only rubble and the physics' own stickiness keep it up.
-        /// - At least half of the cuts come down. When the edge was not crushed yet, 15 of 18 stayed up. Now about 1 in 20 does. Half
-        ///   tells these two apart: of 70 series of 8 cuts, none had more than 2 jams, and without the crushed edge all 8 stay up.
+        /// - A top that jams must not have moved away from the cut. The test above shows that nothing sound holds it on that side.
+        /// - At most one of the eight may jam. With the push (see WhatTipsIsPushedThatWayAndKeptAwakeUntilItIsOnItsWay) none of 560 cuts did,
+        ///   without it 28. So one is possible but rare, and two in one series would mean that something is broken.
         /// </summary>
         [Test]
         public void RealHitsOnOneSideTipItThatWay([Values(0, 5)] int side)
@@ -440,7 +497,7 @@ namespace Unascended.Tests
                 Assert.Less(off, 60f, $"Save {save}: toward the side that was cut");
             }
             TestContext.WriteLine($"{jammed} of {cuts} jammed");
-            Assert.LessOrEqual(jammed, cuts / 2, "Jamming is the exception");
+            Assert.LessOrEqual(jammed, 1, "Jamming is the exception");
         }
 
         [Test]

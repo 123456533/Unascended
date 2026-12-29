@@ -196,6 +196,10 @@ namespace Unascended.Tests
         [TestCase("balanceStep", 0f, "balance step is 0")]
         [TestCase("balanceStep", float.PositiveInfinity, "balance step is")]
         [TestCase("balanceLeastVolume", -1f, "balance least volume is -1")]
+        [TestCase("tipPushSpeed", -1f, "tip push speed is -1")]
+        [TestCase("tipPushSpeed", float.PositiveInfinity, "tip push speed must be")]
+        [TestCase("tipPushAfterSeconds", 0f, "tip push after seconds is 0")]
+        [TestCase("tipDoneDrop", -1f, "tip done drop is -1")]
         public void BadFractureDistanceOrScaleIsCaught(string field, float value, string expected)
         {
             var problems = ValidateEdited<FractureData>(field, p => p.floatValue = value);
@@ -210,6 +214,7 @@ namespace Unascended.Tests
         [TestCase("mostSplitParts", 0, "most split parts is 0")]
         [TestCase("mostBodiesInBusyFrame", -1, "most bodies in a busy frame is -1")]
         [TestCase("mostPillarSpots", -1, "most pillar spots is -1")]
+        [TestCase("mostTipPushes", -1, "most tip pushes is -1")]
         [TestCase("pillarCracks.nearPieces", 0, "pillar cracks make 0 near")]
         [TestCase("pillarCracks.largePieces", -1, "and -1 large pieces")]
         public void BadFractureCountIsCaught(string field, int value, string expected)

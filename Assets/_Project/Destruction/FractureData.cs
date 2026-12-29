@@ -105,6 +105,22 @@ namespace Unascended.Destruction
         [Min(0f)]
         [SerializeField] private float balanceLeastVolume = 8f;
 
+        [Tooltip("What tips over is pushed gently toward that side while it is slower than this, in metres per second at its balance point. Without it, a heavy top sometimes stays up though nothing sound holds it. 0: no push.")]
+        [Min(0f)]
+        [SerializeField] private float tipPushSpeed = 0.5f;
+
+        [Tooltip("Seconds from one such push to the next. The first one comes at once.")]
+        [Min(0.02f)]
+        [SerializeField] private float tipPushAfterSeconds = 0.5f;
+
+        [Tooltip("Most pushes for one part. Meanwhile it is kept awake. 0: neither.")]
+        [Min(0)]
+        [SerializeField] private int mostTipPushes = 10;
+
+        [Tooltip("Once its balance point has come down this many metres, it is on its way and left alone.")]
+        [Min(0f)]
+        [SerializeField] private float tipDoneDrop = 1f;
+
         [Header("Landing")]
         [Tooltip("Seconds after a break in which landing cannot break the parts again, so they do not shatter in an endless chain.")]
         [Min(0f)]
@@ -192,6 +208,10 @@ namespace Unascended.Destruction
         public int MostPillarSpots => mostPillarSpots;
         public float BalanceStep => balanceStep;
         public float BalanceLeastVolume => balanceLeastVolume;
+        public float TipPushSpeed => tipPushSpeed;
+        public float TipPushAfterSeconds => tipPushAfterSeconds;
+        public int MostTipPushes => mostTipPushes;
+        public float TipDoneDrop => tipDoneDrop;
         public float LandingPauseSeconds => landingPauseSeconds;
         public float LyingStillSpeed => lyingStillSpeed;
         public float MergeAfterSeconds => mergeAfterSeconds;

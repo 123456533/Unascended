@@ -74,7 +74,7 @@ Not the final design. Reasons are in the "Revisit list" in `docs/decisions.md`.
 - An overloaded pillar gives way at once, without cracks or dust as a warning.
 - Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same.
 - A tipping part lets go along the seams between chunks (only the crushed edge stones crack), so a straight slab edge can show where it came off. This goes against "nothing broken looks boxy".
-- A tipping top sometimes jams upright on the rubble of its crushed edge (4 of 84 test cuts).
+- What tips over gets a gentle push toward that side, because in Unity's physics a heavy top sometimes stayed up though nothing sound held it.
 - Falling debris does not damage structures that are still standing.
 - Large cracks through a body that lands hard are flat planes.
 - Fallen sections are gone after loading, even large ones.

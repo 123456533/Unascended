@@ -169,6 +169,11 @@ namespace Unascended.Tests
                     if (!(fracture.BalanceStep >= 0.01f) || float.IsInfinity(fracture.BalanceStep))
                         problems.Add($"{label}: balance step is {fracture.BalanceStep}, it must be at least 0.01 and finite.");
                     CheckAtLeast(fracture.BalanceLeastVolume, "balance least volume", label, problems);
+                    CheckAtLeast(fracture.TipPushSpeed, "tip push speed", label, problems);
+                    if (float.IsInfinity(fracture.TipPushSpeed)) problems.Add($"{label}: tip push speed must be a finite number.");
+                    CheckAbove(fracture.TipPushAfterSeconds, 0f, "tip push after seconds", label, problems);
+                    if (fracture.MostTipPushes < 0) problems.Add($"{label}: most tip pushes is {fracture.MostTipPushes}, it must not be negative.");
+                    CheckAtLeast(fracture.TipDoneDrop, "tip done drop", label, problems);
                     CheckAtLeast(fracture.LandingPauseSeconds, "landing pause", label, problems);
                     if (float.IsInfinity(fracture.LandingPauseSeconds)) problems.Add($"{label}: landing pause must be a finite number.");
                     CheckAtLeast(fracture.LandingLeastVolume, "landing least volume", label, problems);

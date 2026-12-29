@@ -44,6 +44,10 @@ MonoBehaviour:
   mostPillarSpots: 6
   balanceStep: 0.5
   balanceLeastVolume: 8
+  tipPushSpeed: 0.5
+  tipPushAfterSeconds: 0.5
+  mostTipPushes: 10
+  tipDoneDrop: 1
   landingPauseSeconds: 0.25
   landingLeastVolume: 1
   splitLeastVolume: 8

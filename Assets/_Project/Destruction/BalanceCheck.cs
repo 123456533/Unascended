@@ -4,6 +4,16 @@ using Unity.Mathematics;
 
 namespace Unascended.Destruction
 {
+    /// <summary>One part that tips over, from <see cref="BalanceCheck.Find"/>.</summary>
+    public struct TippingPart
+    {
+        /// <summary>Which way it tips, seen from above: from the edge of what holds it to its center of mass. Length 1.</summary>
+        public double2 Way;
+
+        /// <summary>How many metres its center of mass is above the height at which the check found it.</summary>
+        public double Height;
+    }
+
     /// <summary>
     /// Load-bearing failure, slice L3: does what stands keep its balance? At heights a fixed step apart, each connected part
     /// above that height is looked at. It keeps its balance when its center of mass (the point where all its weight can be thought
@@ -47,6 +57,8 @@ namespace Unascended.Destruction
         private NativeList<double3x2> boxes;
         private double2 way;   // from the outline to the center of mass of the part looked at last
         private NativeList<OverloadedSpot> spots;
+        private NativeList<TippingPart> parts;
+        private NativeList<int> partOfTipping, numbers;   // numbers: the first chunk of each of the parts
 
         public BalanceCheck()
         {
@@ -62,6 +74,9 @@ namespace Unascended.Destruction
             outline = new NativeList<double2>(64, Allocator.Persistent);
             boxes = new NativeList<double3x2>(256, Allocator.Persistent);
             spots = new NativeList<OverloadedSpot>(16, Allocator.Persistent);
+            parts = new NativeList<TippingPart>(4, Allocator.Persistent);
+            partOfTipping = new NativeList<int>(256, Allocator.Persistent);
+            numbers = new NativeList<int>(4, Allocator.Persistent);
         }
 
         public void Dispose()
@@ -79,6 +94,9 @@ namespace Unascended.Destruction
             outline.Dispose();
             boxes.Dispose();
             spots.Dispose();
+            parts.Dispose();
+            partOfTipping.Dispose();
+            numbers.Dispose();
         }
 
         /// <summary>
@@ -100,6 +118,8 @@ namespace Unascended.Destruction
             tipping.Clear();
             crushed.Clear();
             spots.Clear();
+            parts.Clear();
+            partOfTipping.Clear();
             Fill(live, holds);
             int count = live.Count;
             double top = LiveChunks.FloorHeight;
@@ -108,7 +128,7 @@ namespace Unascended.Destruction
             for (int level = (int)math.ceil((top - LiveChunks.FloorHeight) / step); level >= 0; level--)
             {
                 if (!AddAbove(live, LiveChunks.FloorHeight + level * step)) continue;   // the same parts as one step higher
-                int parts = 0;
+                numbers.Clear();
                 for (int i = 0; i < count; i++)
                 {
                     if (group[i] != i || !changed[i] || !(partWeights[i].w >= leastVolume)) continue;
@@ -116,13 +136,17 @@ namespace Unascended.Destruction
                     if (IsBalanced(live, holds, i)) continue;
                     changed[i] = true;
                     FindCrushed(live, holds, i);
-                    parts++;
+                    numbers.Add(i);
+                    parts.Add(new TippingPart { Way = way, Height = partWeights[i].y / partWeights[i].w - (LiveChunks.FloorHeight + level * step) });
                 }
-                if (parts == 0) continue;
+                if (parts.Length == 0) continue;
                 for (int i = 0; i < count; i++)
                 {
                     int part = PartOf(i);
-                    if (part >= 0 && changed[part] && partWeights[part].w >= leastVolume) tipping.Add(live[i].Id);
+                    int number = part >= 0 ? numbers.AsArray().IndexOf(part) : -1;
+                    if (number < 0) continue;
+                    tipping.Add(live[i].Id);
+                    partOfTipping.Add(number);
                 }
                 for (int i = 0; i < count; i++)
                     foreach (OverloadedSpot spot in spots)
@@ -131,10 +155,16 @@ namespace Unascended.Destruction
                             crushed.Add(spot.Chunk);
                             break;
                         }
-                return parts;
+                return parts.Length;
             }
             return 0;
         }
+
+        /// <summary>The parts the latest <see cref="Find"/> found. Read only.</summary>
+        public NativeArray<TippingPart> Parts => parts.AsArray();
+
+        /// <summary>For each chunk that Find put in its list: which of <see cref="Parts"/> it is in. Read only.</summary>
+        public NativeArray<int> PartOfTipping => partOfTipping.AsArray();
 
         /// <summary>Where the latest <see cref="Find"/> found stones to crush, for <see cref="PillarBreak"/>. Read only.</summary>
         public NativeArray<OverloadedSpot> Spots => spots.AsArray();
