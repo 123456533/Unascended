@@ -602,13 +602,15 @@ Both on mains power, the same day, middle of three runs (table above). "Longest 
 
 `tools/measure-breaks.ps1` with `-NoBurst`, seven Unity sessions one after another: `-Checks` three times, `-Draw -Full` once (three runs inside), `-Save -Pattern tier1` three times. Power 1.00 (tier 4) unless noted, Game view 1707 x 768, VSync off, on mains power. "Longest frame" is the game's own part of a frame. Averages are the middle of three runs, limits are judged by the worst of all runs. This is not the verdict: the built game (7c) decides the speed limits.
 
-- **Power mode:** the owner set Best performance, but Windows reported Balanced before and after every run. The cause is not known. The numbers of 2026-12-25 were taken on Balanced too.
+**Accepted by the owner (2026-12-29): slice 7a counts as passed.** The six frames of 33.0 to 36.3 ms are accepted, with the Balanced power mode as the likely reason. That reason is not proven: no run on Best performance was made to compare. The numbers below stay as measured.
+
+- **Power mode:** the owner set Best performance, but Windows reported Balanced before and after every run. The laptop is a Razer, and Razer Synapse may manage performance by itself, so what Windows reports may not be the whole picture (owner). The numbers of 2026-12-25 were taken on Balanced too.
 - **Burst:** switched off with Unity's start option `--burst-disable-compilation`. That it had an effect was not checked separately. Our own code uses no Burst.
 
 | Target | Editor, worst of all runs | |
 |---|---|---|
 | Average 60 fps or better | lowest 227 fps with strong hits (during quick shots); 89 fps while weak hits follow each other without a pause | met |
-| No frame over 33 ms during fracture and collapse | **36.3 ms**, six frames over (below) | **missed** |
+| No frame over 33 ms during fracture and collapse | **36.3 ms**, six frames over (below) | over the limit, **accepted by the owner** |
 | At most 300 debris bodies | 300 | met |
 | No frame over 33 ms while saving | 12.8 ms | met |
 | At most 1.5 KB per standing chunk | 1.37 KB | met |

@@ -938,12 +938,14 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-29, Step 7 slice 7a done)
+## Work stopped here (2026-12-29, Step 7 slice 7a closed)
 
 The Editor measurements of Step 7 are done (`docs/spike-results.md`, Step 7). EditMode 842 of 842, PlayMode 27 of 27. No game code changed. `tools/measure-breaks.ps1` has a new option `-NoBurst`.
-- All limits are met in the Editor except "no frame over 33 ms during fracture and collapse": six frames of 33.0 to 36.3 ms (first strong hit, biggest quick shot, fall of a worn-down tower). The built game decides, so nothing was fixed.
-- Next, when the owner says so: slice 7b (make the measuring code work in a build, asleep unless started with a command, and `tools/build-game.ps1`). Nothing of it is built. Then 7c (measure the built game) and 7d (verdict, after the owner's hand check).
-- Open: Windows reported the power mode as Balanced in every run, although the owner had set Best performance. Settle this before 7c.
+- Slice 7a is closed: the owner accepted all runs and counts it as passed. Every limit is met except six frames of 33.0 to 36.3 ms during breaks (first strong hit, biggest quick shot, fall of a worn-down tower; limit 33). The owner puts them down to the Balanced power mode (likely, not proven). This covers the Editor runs only: the built game is still judged by the approved rules.
+- Next, in a fresh session: slice 7b (make the measuring code work in a build, asleep unless started with a command, and `tools/build-game.ps1`). Nothing of it is built. Then 7c (measure the built game) and 7d (verdict, after the owner's hand check).
+- Power mode: Windows reported Balanced in every run, although the owner had set Best performance. Razer Synapse may manage performance itself. Before 7c, ask the owner what Windows Settings and Synapse each show, and record both.
+- For 7b: `Tests/Measure/` is an Editor-only assembly, and only `BreakMeasurement.cs` uses `UnityEditor` (start, Play mode, Game view, exit). Include it in a build by a scripting define that only the build script passes, not by a project setting. Build a normal (not development) Windows build into `Builds/Step7/`, which git ignores. Frame time there is the whole frame, because the `PlayerLoop` marker may be missing in a normal build. Judge at 2560 x 1440 full screen, plus one run at 1707 x 768. Burst off if a start option allows it.
+- The full approved plan for 7b to 7d is in `C:/Users/asher/.claude/plans/023a6e48-5298-4ef9-91b4-2f12e8862fdb-drafts/plan-for-review.md` (this machine only).
 - For 7c: compare the build's save files with `Logs/measure/step7a/save1/saves/` (this machine only). All timing runs that are compared should be from the same day, so repeat a few Editor runs if 7c is on another day.
 
 ### Before that (jam fix and test cleanup done)
