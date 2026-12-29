@@ -126,7 +126,7 @@ namespace Unascended.Tests
                 yield return Seconds(2f);
                 NoteSize();
                 Line($"most standing chunks so far: {mostChunks} after {mostChunksAt} hits; largest save so far: {Kb(largestFile)} KB after {largestFileAt} hits");
-                Line($"in these hits, most in one frame: whole frame {F(MostInAFrame("PlayerLoop", first, Recorded))}, load check {F(MostInAFrame(LoadName, first, Recorded))}, " +
+                Line($"in these hits, most in one frame: whole frame {F(MostInAFrame(FrameName, first, Recorded))}, load check {F(MostInAFrame(LoadName, first, Recorded))}, " +
                      $"balance check {F(MostInAFrame(BalanceName, first, Recorded))}, pillar cracks {F(MostInAFrame(PillarsName, first, Recorded))} ms");
                 DescribeCollapse(first, Recorded);
                 yield return MeasureSaving(caster, run, $"{pattern} {hits} hits");

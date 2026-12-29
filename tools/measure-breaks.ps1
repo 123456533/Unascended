@@ -21,17 +21,25 @@
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save -Full   (the same with four patterns of up to 500 hits, everything twice; takes several minutes)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save -Pattern tier1   (one pattern once: tier4, tier4top, mixed or tier1; tier1 makes the biggest saves)
     Add -NoBurst to any of these to switch Burst off (Unity's tool that makes some code faster), for this run only.
+    Add -Build to any of these to measure the built game (tools\build-game.ps1) instead of the Editor: full screen at 2560 x 1440, results in Logs/measure/build/. Times are of the whole frame. With -Small in a window of 1707 x 768, the size of the Editor's Game view.
+    powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Build -Try   (measures nothing: a few seconds to check that the switches and the pretend mouse and keyboard work)
 #>
-param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [switch]$Checks, [switch]$Draw, [switch]$Save, [switch]$Full, [switch]$NoBurst, [string]$Pattern = "", [ValidateSet("", "shots", "b", "side", "keys", "worn")][string]$Part = "", [int]$TimeoutSeconds = 0)
+param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [switch]$Checks, [switch]$Draw, [switch]$Save, [switch]$Full, [switch]$NoBurst, [switch]$Try, [switch]$Build, [switch]$Small, [string]$Pattern = "", [ValidateSet("", "shots", "b", "side", "keys", "worn")][string]$Part = "", [int]$TimeoutSeconds = 0)
 
 if ($TimeoutSeconds -le 0) { if ($Save -and $Full) { $TimeoutSeconds = 1620 } elseif ($Draw) { $TimeoutSeconds = 720 } else { $TimeoutSeconds = 420 } }
 
 $projectPath = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $projectPath "Logs\measure"
+if ($Build) { $outDir = Join-Path $outDir "build" }
 $summary = Join-Path $outDir "summary.txt"
-$logFile = Join-Path $outDir "editor.log"
+$logFile = Join-Path $outDir $(if ($Build) { "player.log" } else { "editor.log" })
 $version = (Get-Content (Join-Path $projectPath "ProjectSettings\ProjectVersion.txt") -TotalCount 1).Split(" ")[1]
 $editor = "C:\Program Files\Unity\Hub\Editor\$version\Editor\Unity.exe"
+if ($Build) {
+    $editor = Join-Path $projectPath "Builds\Step7\Unascended.exe"
+    if (-not (Test-Path $editor)) { Write-Host "There is no built game. Run tools\build-game.ps1 first." -ForegroundColor Red; exit 1 }
+    Get-Content (Join-Path $projectPath "Builds\Step7\build-info.txt")
+}
 
 if (Get-Process Unity -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*\Editor\Unity.exe" }) {
     Write-Host "A Unity Editor is running. Close it, then run this again." -ForegroundColor Red
@@ -52,6 +60,11 @@ if ([System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne "O
 
 $editorArgs = @("-projectPath", "`"$projectPath`"",
     "-executeMethod", "Unascended.Tests.BreakMeasurement.Run", "-logFile", "`"$logFile`"")
+if ($Build) {
+    $size = if ($Small) { @("-screen-fullscreen", "0", "-screen-width", "1707", "-screen-height", "768") } else { @("-screen-fullscreen", "1", "-screen-width", "2560", "-screen-height", "1440") }
+    $editorArgs = @("-measure", "-measureOut", "`"$outDir`"", "-logFile", "`"$logFile`"") + $size
+}
+if ($Try) { $editorArgs += "-measureTry" }
 if ($NoBurst) { $editorArgs += "--burst-disable-compilation" }
 if ($Quick) { $editorArgs += "-measureQuick" }
 if ($Rapid) { $editorArgs += "-measureRapid" }
@@ -62,7 +75,11 @@ if ($Draw) { $editorArgs += "-measureDraw" }
 if ($Save) { $editorArgs += "-measureSave" }
 if (($Save -or $Draw) -and $Full) { $editorArgs += "-measureFull" }
 if ($Save -and $Pattern) { $editorArgs += @("-measurePattern", $Pattern) }
-$process = Start-Process $editor -PassThru -ArgumentList $editorArgs
+try { $process = Start-Process $editor -PassThru -ArgumentList $editorArgs -ErrorAction Stop }
+catch {
+    Write-Host "It could not be started: $($_.Exception.Message)" -ForegroundColor Red   # for example blocked by Windows
+    exit 1
+}
 $null = $process.Handle   # needed for ExitCode later
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while (-not $process.WaitForExit(1000)) {

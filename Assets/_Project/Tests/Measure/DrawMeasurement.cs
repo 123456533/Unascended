@@ -82,6 +82,13 @@ namespace Unascended.Tests
                  $"{tower.SectionMergesSoFar} of sections, the slowest {F(Column(Index(MergeSectionName), 0, Recorded).Max())} ms");
             yield return MeasureDrawing($"{moment}, {AsIs}");
 
+            if (HasOwnClock)
+            {
+                // Unity leaves shader versions out of a build that no scene uses, so switching things off would not measure the same.
+                Line("without shadows or ambient occlusion: only measured in the Editor");
+                yield break;
+            }
+
             Light[] lights = UnityEngine.Object.FindObjectsByType<Light>().Where(l => l.shadows != LightShadows.None).ToArray();
             LightShadows[] before = lights.Select(l => l.shadows).ToArray();
             foreach (Light l in lights) l.shadows = LightShadows.None;
@@ -128,7 +135,7 @@ namespace Unascended.Tests
             int to = Recorded;
             double fps = (Time.frameCount - start.Frame) / (Time.realtimeSinceStartup - start.Time);
             // A frame without a GPU time is recorded as 0.
-            double Typical(string name) => Middle(Column(Index(name), start.Row, to).Where(v => v > 0));
+            double Typical(string name) => !recorders[Index(name)].Valid ? double.NaN : Middle(Column(Index(name), start.Row, to).Where(v => v > 0));
             double calls = Middle(Enumerable.Range(start.Row, to - start.Row)
                 .Select(row => Value(Index("SRP Batcher Draw Calls Count"), row) + Value(Index("Standard Draw Calls Count"), row)));
             var values = new[]
@@ -183,12 +190,13 @@ namespace Unascended.Tests
                  (times.Length > 0 ? $", after {F(Middle(times))} s in the middle, {F(times.Min())} to {F(times.Max())} s" : ""));
             // Not the highest: Unity now and then counts a picture twice, so single frames show double.
             Line($"   draw calls meanwhile: average {F(calls.Average())}, 95% of the frames at most {F(calls.OrderBy(c => c).ElementAt((int)(0.95 * (calls.Length - 1))))}");
+            if (!recorders[Index(MergeSectionName)].Valid) return;
             Line($"   slowest section merge {F(Column(Index(MergeSectionName), from, to).Max())} ms, most switching back in a frame {F(Column(Index(SwitchBackName), from, to).Max())} ms, " +
                  $"longest frame with a section merge {F(Enumerable.Range(from, to - from).Where(r => Value(Index(MergeSectionName), r) > 0).Select(r => Value(0, r)).DefaultIfEmpty().Max())} ms");
         }
 
         /// <summary>Memory of the merged copies of the standing sections, in megabytes.</summary>
-        private static double SectionMemory() => Enumerable.Range(0, MostSections).Select(tower.MergedSection).Where(s => s != null)
+        private static double SectionMemory() => !Debug.isDebugBuild ? double.NaN : Enumerable.Range(0, MostSections).Select(tower.MergedSection).Where(s => s != null)
             .Sum(s => UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(s.GetComponent<MeshFilter>().sharedMesh)) / 1048576.0;
 
         /// <summary>The middle one when sorted, or 0 when there is none.</summary>

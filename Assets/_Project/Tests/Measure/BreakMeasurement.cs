@@ -11,8 +11,6 @@ using Unascended.Magic;
 using Unity.Mathematics;
 using Unity.Profiling;
 using Unity.Profiling.LowLevel.Unsafe;
-using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -26,11 +24,14 @@ namespace Unascended.Tests
     /// It plays the baseline scene with a pretend mouse and keyboard, through the same controls as the player,
     /// and reads the same counters the Profiler window shows. The game code knows nothing about it.
     /// Writes Logs/measure/summary.txt and one file per session with a line per frame.
+    /// Step 7 slice 7b: it also works in a built game made by tools/build-game.ps1, and does nothing there unless the game is started
+    /// with -measure. What differs is in BreakMeasurement.Editor.cs and BreakMeasurement.Build.cs.
     /// </summary>
     public static partial class BreakMeasurement
     {
-        private const string ScenePath = "Assets/Scenes/BaselineTest.unity";
-        private const string OutDir = "Logs/measure";
+        /// <summary>Where the results go. A built game is told by the script (-measureOut).</summary>
+        private static string OutDir => Argument("-measureOut") ?? "Logs/measure";
+
         /// <summary>Only the 7 single shots (measure-breaks.ps1 -Quick).</summary>
         private static bool Quick => Environment.GetCommandLineArgs().Contains("-measureQuick");
 
@@ -45,7 +46,6 @@ namespace Unascended.Tests
 
         /// <summary>From when the top comes off. It lands after about 5 s and is done breaking about 2 s later.</summary>
         private const float CollapseSeconds = 9f;
-        private const int FrameCapacity = 30000;
         private static double TimeLimitSeconds => OnlyDraw ? 600.0 : FullSave ? 1500.0 : 300.0;
 
         private const string LoadName = "Break.17 Load", PillarsName = "Break.18 Pillars", BalanceName = "Break.19 Balance", MergeName = "Break.20 Merge",
@@ -57,7 +57,7 @@ namespace Unascended.Tests
         // Name of each counter or marker, and what to divide by for a readable unit.
         private static readonly (string name, double divide)[] Wanted =
         {
-            ("PlayerLoop", 1e6), ("Main Thread", 1e6), ("GC.Collect", 1e6), ("GC Allocated In Frame", 1024),
+            (FrameName, 1e6), ("Main Thread", 1e6), ("GC.Collect", 1e6), ("GC Allocated In Frame", 1024),
             ("SRP Batcher Draw Calls Count", 1), ("Standard Draw Calls Count", 1), ("SetPass Calls Count", 1), ("Triangles Count", 1),
             ("Total Used Memory", 1048576), ("Mesh Memory", 1048576), ("GC Used Memory", 1048576),
             ("Break.1 Reach", 1e6), ("Break.2 Scatter", 1e6), ("Break.3 Cut", 1e6), ("Break.4 Turn", 1e6),
@@ -82,7 +82,7 @@ namespace Unascended.Tests
         private static ProfilerRecorder[] recorders;
         private static Stack<IEnumerator> work;
         private static int lastFrame;
-        private static double startedAt;
+        private static readonly System.Diagnostics.Stopwatch running = new System.Diagnostics.Stopwatch();
         private static Mouse mouse;
         private static Keyboard keyboard;
         private static DestructibleStructure tower;
@@ -94,24 +94,23 @@ namespace Unascended.Tests
         private static bool wasCasting;
         private static float stillFps;   // of the latest stretch with nothing happening
 
-        public static void Run()
+        private static void Begin()
         {
             Directory.CreateDirectory(OutDir);
-            EditorSceneManager.OpenScene(ScenePath);
-            startedAt = EditorApplication.timeSinceStartup;
+            running.Restart();
             work = new Stack<IEnumerator>();
             work.Push(Everything());
-            EditorApplication.update += Step;
         }
 
         /// <summary>Runs one step per game frame. Any error ends the run with exit code 1.</summary>
-        private static void Step()
+        /// <param name="playing">False while the Editor is not in Play mode.</param>
+        private static void Step(bool playing)
         {
             try
             {
-                if (EditorApplication.timeSinceStartup - startedAt > TimeLimitSeconds)
+                if (running.Elapsed.TotalSeconds > TimeLimitSeconds)
                     throw new TimeoutException("The measurement took too long.");
-                if (EditorApplication.isPlaying)
+                if (playing)
                 {
                     if (Time.frameCount == lastFrame) return;
                     lastFrame = Time.frameCount;
@@ -139,16 +138,20 @@ namespace Unascended.Tests
 
         private static void Finish(int code)
         {
-            EditorApplication.update -= Step;
             Application.logMessageReceived -= ListenToSaves;
             StopRecorders();
             File.WriteAllText(Path.Combine(OutDir, "summary.txt"), report.ToString());
-            EditorApplication.Exit(code);
+            Quit(code);
         }
 
         private static IEnumerator Everything()
         {
-            PrepareGameView();
+            PrepareView();
+            if (OnlyTry)
+            {
+                yield return TrySession();
+                yield break;
+            }
             if (OnlySave)
             {
                 yield return SaveSessions();
@@ -175,8 +178,7 @@ namespace Unascended.Tests
 
         private static IEnumerator Session(string name, Func<BaselineCaster, IEnumerator> play)
         {
-            EditorApplication.EnterPlaymode();
-            while (!EditorApplication.isPlaying) yield return null;
+            yield return EnterGame();
             Application.runInBackground = true;
             AddPretendDevices();
             yield return Seconds(1f);
@@ -198,7 +200,7 @@ namespace Unascended.Tests
             StartRecorders();
             Line($"\n=== {name}   Game view {Screen.width} x {Screen.height}, vSyncCount {QualitySettings.vSyncCount}, " +
                  $"target frame rate {Application.targetFrameRate}");
-            if (!name.StartsWith("collapse") && !name.StartsWith("burst")) yield return Still("untouched tower");
+            if (!name.StartsWith("collapse") && !name.StartsWith("burst") && !OnlyTry) yield return Still("untouched tower");
 
             AimAt(0f, 10f);
             SendMouse(scroll: 40f);
@@ -218,8 +220,7 @@ namespace Unascended.Tests
             dissolving = null;
             InputSystem.RemoveDevice(mouse);
             InputSystem.RemoveDevice(keyboard);
-            EditorApplication.ExitPlaymode();
-            while (EditorApplication.isPlayingOrWillChangePlaymode) yield return null;
+            yield return LeaveGame();
         }
 
         private static IEnumerator Singles(BaselineCaster caster)
@@ -295,6 +296,7 @@ namespace Unascended.Tests
         private static void WatchCollapse()
         {
             if (tower == null || hitLog == null || recorders == null) return;
+            NoteBreakFrame();
             if (hitLog.NextNumber > hitsSeen) events.Add((Recorded, $"hit {hitLog.NextNumber - 1}"));
             hitsSeen = hitLog.NextNumber;
             for (; landingsSeen < tower.Landings.Count; landingsSeen++)
@@ -447,21 +449,7 @@ namespace Unascended.Tests
             }
         }
 
-        /// <summary>Shows only the Game view, large, with VSync off so the real frame rate shows.</summary>
-        private static void PrepareGameView()
-        {
-            Type type = typeof(Editor).Assembly.GetType("UnityEditor.GameView");
-            EditorWindow view = EditorWindow.GetWindow(type);
-            view.Show();
-            view.maximized = true;
-            PropertyInfo vSync = type.GetProperty("vSyncEnabled",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (vSync != null && vSync.CanWrite) vSync.SetValue(view, false);
-            Line("Editor code optimisation: " + UnityEditor.Compilation.CompilationPipeline.codeOptimization);
-            Line("Game view VSync: " + (vSync != null ? vSync.GetValue(view) : "unknown"));
-        }
-
-        private static int Recorded => recorders[0].Count;
+        private static int Recorded => RecordedFrames;
 
         private static void StartRecorders()
         {
@@ -470,11 +458,16 @@ namespace Unascended.Tests
             var byName = new Dictionary<string, ProfilerRecorderHandle>();
             foreach (ProfilerRecorderHandle h in handles)
                     byName.TryAdd(ProfilerRecorderHandle.GetDescription(h).Name, h);
+            breakRows.Clear();
             recorders = new ProfilerRecorder[Wanted.Length];
             for (int i = 0; i < Wanted.Length; i++)
             {
                 bool gpu = Wanted[i].name.StartsWith(GpuPrefix);
-                if (!byName.TryGetValue(gpu ? Wanted[i].name.Substring(GpuPrefix.Length) : Wanted[i].name, out ProfilerRecorderHandle handle))
+                if (i == 0 && HasOwnClock) continue;
+                // Without the Profiler these exist by name, but nothing is ever written to them.
+                bool empty = Wanted[i].name.StartsWith(BreakMarkers.Prefix) && !Debug.isDebugBuild;
+                ProfilerRecorderHandle handle = default;
+                if (empty || !byName.TryGetValue(gpu ? Wanted[i].name.Substring(GpuPrefix.Length) : Wanted[i].name, out handle))
                 {
                     Line("Not available: " + Wanted[i].name);
                     continue;
@@ -483,7 +476,7 @@ namespace Unascended.Tests
                     gpu ? ProfilerRecorderOptions.Default | ProfilerRecorderOptions.GpuRecorder : ProfilerRecorderOptions.Default);
                 recorders[i].Start();
             }
-            if (!recorders[0].Valid) throw new InvalidOperationException("PlayerLoop cannot be recorded.");
+            StartClock();
         }
 
         private static void StopRecorders()
@@ -493,9 +486,14 @@ namespace Unascended.Tests
             recorders = null;
         }
 
-        private static double Value(int recorder, int row) =>
-            recorders[recorder].Valid && row < recorders[recorder].Count
-                ? recorders[recorder].GetSample(row).Value / Wanted[recorder].divide : 0.0;
+        /// <summary>NaN when this counter does not exist here. Largest values leave it out, and it is written as "not available".</summary>
+        private static double Value(int recorder, int row)
+        {
+            if (recorder == 0) return FrameMilliseconds(row);
+            if (!recorders[recorder].Valid) return double.NaN;
+            int sample = row + CounterDelay;
+            return sample < recorders[recorder].Count ? recorders[recorder].GetSample(sample).Value / Wanted[recorder].divide : 0.0;
+        }
 
         private static IEnumerable<double> Column(int recorder, int from, int to) =>
             Enumerable.Range(from, to - from).Select(row => Value(recorder, row));
@@ -503,11 +501,11 @@ namespace Unascended.Tests
         private static void DescribeFrames(int from, int to)
         {
             int[] worst = Enumerable.Range(from, to - from).OrderByDescending(r => Value(0, r)).Take(3).ToArray();
-            Line($"   {to - from} frames, PlayerLoop average {F(Column(0, from, to).Average())} ms, whole main thread " +
+            Line($"   {to - from} frames, {FrameName} average {F(Column(0, from, to).Average())} ms, whole main thread " +
                  $"average {F(Column(1, from, to).Average())} max {F(Column(1, from, to).Max())} ms, " +
-                 $"over 33 ms: PlayerLoop {Column(0, from, to).Count(v => v > 33)}, main thread {Column(1, from, to).Count(v => v > 33)}");
+                 $"over 33 ms: {FrameName} {Column(0, from, to).Count(v => v > 33)}, main thread {Column(1, from, to).Count(v => v > 33)}");
             foreach (int r in worst)
-                Line($"   worst: PlayerLoop {F(Value(0, r))} (main {F(Value(1, r))}, GC {F(Value(2, r))}) ms, " +
+                Line($"   worst: {FrameName} {F(Value(0, r))} (main {F(Value(1, r))}, GC {F(Value(2, r))}) ms, " +
                      $"allocated {F(Value(3, r))} KB");
         }
 
@@ -571,14 +569,26 @@ namespace Unascended.Tests
 
         private static void WriteFrames(string name)
         {
-            var text = new StringBuilder("frame," + string.Join(",", Wanted.Select(w => w.name)) + "\n");
+            var text = new StringBuilder("frame," + string.Join(",", Wanted.Select(w => w.name)));
+            AddOwnColumns(text, -1);
+            text.Append('\n');
             for (int row = 0; row < Recorded; row++)
+            {
                 text.Append(row).Append(',').Append(string.Join(",",
-                    Enumerable.Range(0, Wanted.Length).Select(r => F(Value(r, row))))).Append('\n');
+                    Enumerable.Range(0, Wanted.Length).Select(r => double.IsNaN(Value(r, row)) ? "" : F(Value(r, row)))));
+                AddOwnColumns(text, row);
+                text.Append('\n');
+            }
             File.WriteAllText(Path.Combine(OutDir, name + "-frames.csv"), text.ToString());
         }
 
-        private static string F(double value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+        /// <summary>Columns only a built game has. Row -1 is the line with the names.</summary>
+        static partial void AddOwnColumns(StringBuilder text, int row);
+
+        /// <summary>What comes after a word on the command line, or null.</summary>
+        private static string Argument(string name) => Environment.GetCommandLineArgs().SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+
+        private static string F(double value) => double.IsNaN(value) ? "not available" : value.ToString("0.00", CultureInfo.InvariantCulture);
 
         private static void Line(string text) => report.Append(text).Append('\n');
     }

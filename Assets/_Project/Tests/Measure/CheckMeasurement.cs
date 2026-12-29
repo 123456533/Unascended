@@ -169,8 +169,8 @@ namespace Unascended.Tests
             double Most(string name) => MostInAFrame(name, from.Row, to);
             int reach = Index("Break.1 Reach"), letGo = Index("Break.10 LetGo"), objects = Index("Break.8 Objects");
             double[] broken = Enumerable.Range(from.Row, to - from.Row)
-                .Where(row => Value(reach, row) > 0 || Value(letGo, row) > 0 || Value(objects, row) > 0).Select(row => Value(0, row)).ToArray();
-            string text = $"{what} | {F((Time.frameCount - from.Frame) / seconds)} | {F(Most("PlayerLoop"))} | " +
+                .Where(row => breakRows.Contains(row) || Value(reach, row) > 0 || Value(letGo, row) > 0 || Value(objects, row) > 0).Select(row => Value(0, row)).ToArray();
+            string text = $"{what} | {F((Time.frameCount - from.Frame) / seconds)} | {F(Most(FrameName))} | " +
                           $"{(broken.Length > 0 ? F(broken.Max()) : "no break")} | {Column(0, from.Row, to).Count(v => v > 33)} | " +
                           $"{F(Most(LoadName))} | {F(Most(BalanceName))} | {F(Most(PillarsName))} | {tower.Live.Count}";
             checkTable.Add(text);
