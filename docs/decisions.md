@@ -887,6 +887,14 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Accepted as known limits: loading makes one long frame; an overloaded top can sink onto its rubble, and the falling top doesn't always split; debris lands differently each time and is not saved; the same clicks can hit different debris (the same hit records give the same tower); straight slab edges can show where a part tips off; the results cover one tower on this laptop.
   - Not accepted in advance: the first strong hit, the biggest of the 50 quick shots, and the fall of a worn-down tower.
 - Smart App Control is off (read from Windows on 2026-12-29, two sources agree). This replaces the entry of 2026-12-23. Whether Burst code now runs is not checked; the Burst pass comes after Step 7.
+- Step 7 slice 7b built (2026-12-29): the measuring code in a build, and the build script. No game code, game values or settings changed.
+  - `tools/build-game.ps1` makes a normal Windows build in `Builds/Step7/` (ignored by git). It alone passes the switch `UNASCENDED_MEASURE`, for that build only, so the measuring code is in no other build. It does nothing unless the game is started with `-measure`.
+  - `tools/measure-breaks.ps1` got `-Build` (measure the built game, 2560 x 1440 full screen), `-Small` (with `-Build`: a window of 1707 x 768) and `-Try` (measures nothing, checks in a few seconds that everything reaches the game).
+  - Frame time in the build: a clock from the start of one frame to the start of the next, waiting for the graphics card included. Only the measuring code's own time is taken off, because the Editor numbers never held it. Both are in the `*-frames.csv` files. It matches Unity's own "Main Thread" counter to 0.01 ms.
+  - Not available in a normal build: time per part of a break and per check, `Physics.Simulate`, GPU time, CPU time for drawing, mesh memory. Draw calls, triangles, total memory and C# memory are. "Longest break frame" comes from the frames in which the tower was seen changing.
+  - `-Draw` leaves out the runs without shadows and ambient occlusion in a build, because Unity leaves out shader versions no scene uses.
+  - Building makes Unity rewrite five settings files (one change switched on Unity's online services setting) and add one. The script puts them back. Reason: no engine setting changes without the owner.
+  - Burst: the start option of `-NoBurst` works in the build too, where Unity then reports Burst as off.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
@@ -938,7 +946,19 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-29, Step 7 slice 7a closed)
+## Work stopped here (2026-12-29, Step 7 slice 7b built)
+
+Slice 7b is built and committed: EditMode 842 of 842, PlayMode 27 of 27. The build (commit 5a0a2b5) starts, Windows did not block it, all measuring commands arrive, and the pretend mouse and keyboard work. Started without `-measure` it is the plain game and writes no measuring files. Nothing was measured.
+- Next, only when the owner says so: slice 7c (measure the built game). Then 7d (results and verdict, after the owner's hand check).
+- By hand before 7c (owner): plug in, set the power mode to Best performance, note what Windows Settings and Razer Synapse each show, close Unity and other programs, then leave the laptop alone.
+- Runs for 7c, each a separate start, all with `-Build -NoBurst`: `-Checks` three times, `-Draw -Full` once, `-Save -Pattern tier1` three times, and one extra `-Checks -Small`. Do the `-Small` run before the last full-screen run: Unity may remember the last window size for a normal start.
+- Copy `Logs/measure/build/` away after each run (to `Logs/measure/step7c/`), because the next run writes over it. Compare the save files with `Logs/measure/step7a/save1/saves/`.
+- If 7c is on another day than 2026-12-29, repeat a few Editor runs the same day.
+- Seen once, not measured: the very first start of a new build had one frame of about 100 ms just after the first click. It did not come back in the next build's start. Possibly the graphics driver preparing its shaders, not proven. Look for it in 7c, and report it if it shows.
+- The build was not looked at by eye. The owner's hand check is in 7d (list in the plan).
+- The full approved plan is in `C:/Users/asher/.claude/plans/023a6e48-5298-4ef9-91b4-2f12e8862fdb-drafts/plan-for-review.md` (this machine only).
+
+### Before that (Step 7 slice 7a closed)
 
 The Editor measurements of Step 7 are done (`docs/spike-results.md`, Step 7). EditMode 842 of 842, PlayMode 27 of 27. No game code changed. `tools/measure-breaks.ps1` has a new option `-NoBurst`.
 - Slice 7a is closed: the owner accepted all runs and counts it as passed. Every limit is met except six frames of 33.0 to 36.3 ms during breaks (first strong hit, biggest quick shot, fall of a worn-down tower; limit 33). The owner puts them down to the Balanced power mode (likely, not proven). This covers the Editor runs only: the built game is still judged by the approved rules.
