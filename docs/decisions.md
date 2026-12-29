@@ -877,6 +877,7 @@ Newest at the bottom. Add the date, the decision and the reason.
   - `FallingTests.EveryChunkIsDrawnOnceThroughACollapseWithShots`: goes on shooting until 3 shots met a merged body, instead of hoping for 3 in 6. The checks did not change.
   - New: `WhatTipsIsPushedThatWayAndKeptAwakeUntilItIsOnItsWay`, `ATopThatStaysUpIsLeftAloneAfterTenPushes`, `EachPartKnowsWhichWayItTips`, and 5 validator cases.
   - EditMode 834 to 842, PlayMode 27.
+  - Closed (2026-12-29): the owner checked the push in Play mode.
 
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
@@ -930,8 +931,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 
 ## Work stopped here (2026-12-29, jam fix and test cleanup done)
 
-What tips over gets a gentle push, so it no longer jams, and three more tests no longer depend on chance (entry above "Planned after the baseline test"). EditMode 842 of 842, PlayMode 27 of 27, three full runs each. Not yet checked by the owner in Play mode.
-- Owner's Play check: cut the tower low on one side with tier 3 or 4 hits. It should tip toward the cut within about 6 seconds and look natural, without a visible jerk. If it does jerk, lower `Tip Push Speed`.
+What tips over gets a gentle push, so it no longer jams, and three more tests no longer depend on chance (entry above "Planned after the baseline test"). EditMode 842 of 842, PlayMode 27 of 27, three full runs each. Checked by the owner in Play mode and closed.
 - Next, in a fresh session and when the owner says so: Step 7, final measurements, one of them of a built game. It needs a short plan and the owner's approval first. It ends the baseline test: passed or failed, with numbers.
 - Measure on mains power, and compare times only with runs of the same day.
 
