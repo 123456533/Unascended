@@ -742,3 +742,50 @@ The average fps depends on the resolution, the longest frames do not: that work 
 - The build has none, at the same moments with the same hits, although it counts the whole frame. So these misses only show when running in the Editor.
 - Raw output is in `Logs/measure/step7c/` (this machine only). The save files were compared with all seven stages of `Logs/measure/step7a/save1/saves/`.
 - Not measured: the owner's check by hand (7d), loading more than 554 chunks, a brand new build's first start, a slower computer, more than one tower. The automated tests were not run again, because no code changed.
+
+### Slice 7d: final table and verdict (2026-12-29)
+
+**Verdict: the baseline test is PASSED, without exceptions. Accepted by the owner on 2026-12-29.**
+
+Every limit of `docs/design/baseline-test.md` against slices 7a (Editor) and 7c (built game). Nothing was measured again. The key numbers were read again from the raw logs, and all save files were compared again. Speed limits are judged by the built game, exact matches by the tests and the file comparison.
+
+| Target | Editor (7a) | Built game (7c) | Result |
+|---|---|---|---|
+| Average 60 fps or better, during and after a collapse | lowest 74 fps | lowest 95 fps | met |
+| No frame over 33 ms during fracture and collapse | 36.3 ms (six frames over) | 22.4 ms | met in the built game, which decides; missed in the Editor |
+| At most 300 debris bodies | 300 | 300 | met |
+| No frame over 33 ms while saving | 12.8 ms | 16.4 ms | met |
+| At most 1.5 KB per standing chunk | 1.37 KB | 1.37 KB | met |
+| At most 1.5 MB for the tower | 920 KB | 920 KB | met |
+| Loaded tower matches the saved one, without hit records or fracture code | tests passed; 63 of 63 loads gave the same save | 63 of 63 loads gave the same save | met |
+| Same hits give the same tower | tests passed; three runs the same to the last byte | same as the Editor to the last byte, 7 stages in each of 3 starts | met |
+| Fracture keeps the volume, loose parts are found, tiers give the right depth | tests passed | not run in the build (tests run in the Editor) | met |
+| Load time (no limit) | 98 ms, longest frame 112 ms | 61 ms, longest frame 74 ms | recorded |
+
+Tests: EditMode 842 of 842, PlayMode 27 of 27 (slice 7b, the same code as the build).
+
+| Lowest to highest over all runs | Editor (7a) | Built game (7c, 2560 x 1440) |
+|---|---|---|
+| Untouched tower, average fps | 370 to 433 | 343 to 893 |
+| Collapse after `B`, average fps | 272 to 374 | 329 to 545 |
+| 50 quick shots, average fps | 227 to 276 | 285 to 300 |
+| 170 weak hits until the tower falls, average fps | 89 to 105 | 124 to 157 |
+| Only the fall at the end of those (about 11 frames), average fps | 74 to 80 | 95 to 121 |
+| First strong hit, longest frame, ms | 25.5 to 33.1 | 14.9 to 20.9 |
+| Quick shots 1 to 15, longest frame, ms | 27.0 to 33.7 | 16.4 to 22.4 |
+| Worn-down tower falls, longest frame, ms | 28.8 to 36.3 | 16.6 to 21.6 |
+| All memory Unity counts, MB | 971 to 1,366 (Editor included) | 422 to 621 |
+| C# memory, MB | 31 to 55 | 7 to 18 |
+| Loading, longest frame, 180 to 554 chunks, ms | 26 to 112 | 19 to 74 |
+| Loading 150 chunks after 200 weak hits, longest frame, ms | 55 to 61 | 47 to 52 |
+
+Corrections to 7a and 7c, found while reading the logs again. None changes a result:
+- The lowest averages given there (89 and 124 fps) are for the whole series of weak hits. The fall alone is lower: 74 fps in the Editor, 95 in the build. Both are over 60.
+- Editor memory reached 1.37 GB and its C# memory 55 MB (7a said about 1.1 GB and 35 MB).
+- The loading table in 7c left out the tower after 200 weak hits: 52 ms with only 150 chunks. So loading time does not depend on the standing chunks alone.
+
+What the result covers: one tower on this laptop, on mains power. The 300 limit counts bodies; one body can hold several chunks. Loading makes one long frame (accepted). The other known limits accepted in advance are in the Step 7 plan entry in `docs/decisions.md`.
+
+Everything is met where the approved rules judge it, so there are no exceptions to list.
+
+Check by hand: The owner answered "seems good" and accepted. At that moment the computer showed no normal start of the build (no `Player.log`) and no save with `K` (the save was still from 25 Dec, 03:17), so the check by hand, above all `K` and `L` in the build, is not confirmed.

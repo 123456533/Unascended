@@ -900,12 +900,17 @@ Newest at the bottom. Add the date, the decision and the reason.
   - The build writes the same save files as the Editor after the same fixed hits, byte for byte, at all 7 stages in all three starts.
   - Correction to 7a: the Editor still had four frames of 33.4 to 37.4 ms on Best performance, so the Balanced power mode does not explain the six frames accepted there. The owner decides in 7d whether that matters; the build has no such frame.
   - Four Editor runs were added to the plan's build runs, as the notes from 7b asked, to compare on the same power mode.
+- Baseline test PASSED, without exceptions (owner, 2026-12-29). Step 7 slice 7d and Step 7 are closed. Final table: `docs/spike-results.md`, slice 7d.
+  - Every limit is met in the built game, which decides the speed limits. The tests and the file comparison are exact.
+  - The Editor passed 33 ms in six frames in 7a and four in 7c. The build has no such frame, so these are not exceptions to the verdict.
+  - The owner answered "seems good" and accepted. At that moment the computer showed no normal start of the build (no `Player.log`) and no save with `K` (the save was still from 25 Dec, 03:17), so the check by hand, above all `K` and `L` in the build, is not confirmed.
+  - Only documents changed in 7d. Nothing was measured or tested again.
 
 ## Planned after the baseline test
-Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
+Order of work, set by the owner (2026-12-25). Steps 1 to 3 finished the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
 2. Draw-call plan (approved 2026-12-23, slices D1 to D5 approved 2026-12-25). Done (2026-12-25): D1 to D4, D5 is not needed.
-3. Step 7: final measurements. One of them is of a built game, not the Editor, so the final numbers are real (owner, 2026-12-25).
+3. Step 7: final measurements, one of them of a built game. Done (2026-12-29): the baseline test is passed.
 4. Burst pass. Smart App Control is updated (owner), so rerun the Burst test first. Ask the owner before any change to Windows.
 5. Falling debris damages standing structures. Its tests check rules, not exact matches, because Unity's physics does not repeat exactly. This settles the determinism problem noted in the Revisit list.
 6. The Icicle as a solid object: high density, penetration and impact worked out from its mass and speed. The pieces it hits directly dissolve. See "Penetration" in `docs/design/destruction.md`.
@@ -951,7 +956,17 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-29, Step 7 slice 7c measured)
+## Work stopped here (2026-12-29, baseline test passed)
+
+Slice 7d is closed, and with it Step 7 and the baseline test: passed without exceptions (owner). Only documents changed.
+- Next, in a fresh session and when the owner says so: the Burst pass (step 4 of "Planned after the baseline test"). It needs a short plan and the owner's approval first. Nothing of it is built on `main`.
+- Start it by running the Burst test again: Smart App Control is off, but whether Burst code now runs is not checked. The earlier attempt is on the local branch `burst-breaks`, unproven; do not merge it. Ask the owner before any change to Windows.
+- Most to gain (Editor times): cutting and joining the pieces in strong hits, and the pillar cracks (15 to 19 ms) and load check (6 to 7 ms) when a worn-down tower falls.
+- After that: falling debris damages standing structures (step 5), with its own plan. Its tests check rules, not exact matches.
+- Still worth doing by hand in the build: `K`, break more, `L`, then close, start and `L` again. See the verdict entry above.
+- The tests (842 EditMode, 27 PlayMode) last ran in 7b. No code has changed since.
+
+### Before that (Step 7 slice 7c measured)
 
 Slice 7c is measured and committed: only documents changed. The built game met every limit, so no part of the game had to be searched for a slow spot. Numbers: `docs/spike-results.md`, Step 7, slice 7c.
 - The owner read the 7c results and said "it seems good" (2026-12-29). Slice 7c is closed. That was not taken as the check by hand: the save was still the one from 25 Dec, 03:17, and there was no `Player.log` from a normal start. Ask at the start of 7d whether the check was done and what it showed.
