@@ -63,10 +63,13 @@ namespace Unascended.Tests
             }
 
             // Left alone the top sometimes settles softly on the rubble, so drop it from high up beside it.
-            Rigidbody top = Heaviest();
-            top.linearVelocity = top.angularVelocity = Vector3.zero;
-            top.position = top.transform.position = new Vector3(11f, 40f, 11f);
-            Physics.SyncTransforms();
+            void Lift(Rigidbody body)
+            {
+                body.linearVelocity = body.angularVelocity = Vector3.zero;
+                body.position = body.transform.position = new Vector3(11f, 40f, 11f);
+                Physics.SyncTransforms();
+            }
+            Lift(Heaviest());
             yield return Watch(0.8f);
             Assert.Greater(tower.MergedNow, 0, "Merged while it falls");
             Collider part = Heaviest().GetComponentInChildren<Collider>();
@@ -78,9 +81,18 @@ namespace Unascended.Tests
                 Hit(part, part.bounds.center, Vector3.forward);
                 yield return Watch(0.8f);
             }
+            // Which body lands how hard is chance. So drop the heaviest again until both kinds of landing were seen.
+            bool Split() => tower.Landings.Any(l => l.Parts > 1);
+            int drops = 1;
+            for (; drops < 6 && (landingsOnMerged == 0 || !Split()); drops++)
+            {
+                for (float t = 0f; t < 15f && (tower.IsBuilding || Heaviest().transform.Find("Merged drawing") == null); t += Time.deltaTime) yield return Watch(0.001f);   // one frame
+                Lift(Heaviest());
+                yield return Watch(5f);
+            }
             Debug.Log($"{frames} frames, {tower.MergesSoFar} merges, {hitsOnMerged} hits and {landingsOnMerged} landings on merged bodies, " +
                       $"{tower.Landings.Count} landings, {tower.Landings.Count(l => l.Parts > 1)} of them with large cracks, " +
-                      $"{tower.Dissolved.Chunks} chunks removed, {tower.Bodies.Count} bodies");
+                      $"{tower.Dissolved.Chunks} chunks removed, {tower.Bodies.Count} bodies, dropped {drops} times");
             Assert.Greater(hitsOnMerged, 1);
             Assert.Greater(landingsOnMerged, 0, "A landing broke a merged body");
             Assert.IsTrue(tower.Landings.Any(l => l.Parts > 1), "A landing split the top");

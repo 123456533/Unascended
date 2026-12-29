@@ -74,9 +74,9 @@ namespace Unascended.Tests
             var cut = new BaseCut(Load<BaselineCasterData>("Caster/BaselineCaster"));
             cut.Start(tower);
             int shots = 0, mostMerged = 0, switchedBack = 0;
-            for (int step = 0; step < 100 || cut.IsRunning || shots < 6; step++)
+            for (int step = 0; step < 100 || cut.IsRunning || shots < 6 || switchedBack < 3; step++)   // how many hits meet a merged body is chance
             {
-                Assert.Less(step, 2000);
+                Assert.Less(step, 2000, $"Only {switchedBack} of {shots} shots met a merged body");
                 int before = tower.MergedNow;
                 if (cut.IsRunning)
                 {

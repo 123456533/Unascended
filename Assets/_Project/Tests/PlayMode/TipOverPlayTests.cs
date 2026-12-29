@@ -68,7 +68,7 @@ namespace Unascended.Tests
 
                 for (int frame = 0; tower.IsBuilding; frame++) yield return null;
                 Rigidbody top = tower.Bodies.OrderByDescending(b => b.mass).First();
-                Vector3 start = top.worldCenterOfMass, moved = Vector3.zero;
+                Vector3 start = top.worldCenterOfMass, moved = Vector3.zero, began = Vector3.zero;
                 float seconds = 0f;
                 // It may break when it lands, so stop when it is on its way down.
                 for (int frame = 0; seconds < 8f && moved.y > -3f; frame++)
@@ -77,15 +77,18 @@ namespace Unascended.Tests
                     yield return null;
                     seconds += Time.deltaTime;
                     moved = top.worldCenterOfMass - start;
+                    // Which way it sets off. Later on, rubble can turn it aside.
+                    if (began == Vector3.zero && new Vector2(moved.x, moved.z).magnitude > 0.25f) began = new Vector3(moved.x, 0f, moved.z);
                 }
                 standing.Add(Describe(tower.Live));
-                Debug.Log($"{name} frames per second: tipped after {log.Hits.Count} hits, {tower.Live.Count} chunks stand, moved {moved} in {seconds:0.0} s");
+                Debug.Log($"{name} frames per second: tipped after {log.Hits.Count} hits, {tower.Live.Count} chunks stand, moved {moved} in {seconds:0.0} s, set off {Vector3.Angle(began, CutSide):0} degrees from the cut, {tower.TipPushes} pushes");
                 if (moved.y <= -3f)
                 {
                     down++;
-                    moved.y = 0f;
-                    Assert.Less(Vector3.Angle(moved, CutSide), 60f, $"Toward the missing side, {name}");
+                    Assert.Greater(began.magnitude, 0.25f, $"It tips, not only drops, {name}");
+                    Assert.Less(Vector3.Angle(began, CutSide), 60f, $"Toward the missing side, {name}");
                 }
+                else Assert.Greater(Vector3.Dot(moved, CutSide), -0.01f, $"Jammed, but not moved back over its stump, {name}");
                 first ??= standing;
                 CollectionAssert.AreEqual(first, standing, $"What stands after each hit, {name}");
             }

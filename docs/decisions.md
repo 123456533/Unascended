@@ -865,6 +865,19 @@ Newest at the bottom. Add the date, the decision and the reason.
   - Tried and dropped: "take the rubble away, then a jammed top must fall". It failed once, which showed that rubble is often not what holds the top (Revisit list).
   - Verified: EditMode 834 of 834 and PlayMode 27 of 27, three full runs each. EditMode went from 832 to 834.
 
+- Tipping tops no longer jam, and three more tests no longer depend on chance (2026-12-29, owner decision on both).
+  - The fix: what loses its balance gets a gentle push toward the side it tips to, 0.5 m/s at its balance point, at once and then every 0.5 s while it is slower than that, at most 10 times and only until it has come down 1 m. Meanwhile it is kept awake. Code: `DestructibleStructure.Tipping.cs`; `BalanceCheck.Parts` says which way each part tips. Tune in the fracture file: `Tip Push Speed`, `Tip Push After Seconds`, `Most Tip Pushes`, `Tip Done Drop`.
+  - Measured on 560 cuts each: 28 jams before, 26 when only kept awake, 0 with the push (the slowest top was 3 m down after 6.1 s). So the push does the work. The idea of 2026-12-25 that Unity's sleep was often the cause did not hold up.
+  - Only what has let go already is moved, so what stands, saves and the rules for what falls did not change. It is only for parts that lose their balance, not for tops whose pillars are overloaded.
+  - Frame times in Play, cut from one side (`measure-breaks.ps1 -Checks -Part side`): longest 26.3 ms, none over 33.
+- Tests changed on 2026-12-29:
+  - `TipOverTests.RealHitsOnOneSideTipItThatWay`: at most 1 of 8 may jam, before 4. Stricter, because of the fix.
+  - `TipOverPlayTests`: the direction is measured at the start of the fall (after 25 cm), and a jammed top must not have moved back. Still at least 3 of 4 must come down.
+  - `MergedDrawingPlayTests.EveryChunkIsDrawnOnceInEveryFrameOfACollapse`: drops the heaviest body again, up to 5 times, until it has seen both kinds of landing it needs. The checks did not change.
+  - `FallingTests.EveryChunkIsDrawnOnceThroughACollapseWithShots`: goes on shooting until 3 shots met a merged body, instead of hoping for 3 in 6. The checks did not change.
+  - New: `WhatTipsIsPushedThatWayAndKeptAwakeUntilItIsOnItsWay`, `ATopThatStaysUpIsLeftAloneAfterTenPushes`, `EachPartKnowsWhichWayItTips`, and 5 validator cases.
+  - EditMode 834 to 842, PlayMode 27.
+
 ## Planned after the baseline test
 Order of work, set by the owner (2026-12-25). Steps 1 to 3 finish the baseline test. Nothing from step 4 on is built, and each step still needs its own plan and approval.
 1. Thin pillars (load-bearing failure), slices L1 to L4. Done (2026-12-25).
@@ -887,8 +900,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Crack and dust warning before failure (owner, 2026-12-25): an overloaded pillar gives way at once. Wanted later: it cracks and sheds dust first. It puts an "about to fail" state into saves, so it needs a new save version. When: not set.
 - Buildings over about 50 m (L1, calculated): `loadStrength` is far below real stone, so an untouched straight stone wall that high falls at its first hit. Taller buildings need another value or rule. When: with cities.
 - Load spreads as well as it possibly can, and squeezing, pulling and sideways load count the same (L1). The full stress version replaces this.
-- A tipping top jams on the rubble of its crushed edge in about 5% of cuts (L3). Another hit may free it. Related: the top that sinks onto its own rubble below. The owner finds it fine for now (2026-12-25). When: not set.
-  - Found (2026-12-25, test cleanup): rubble is often not the reason. Unity puts bodies that hardly move to sleep (it stops computing them), and a 690 t top that starts to tip hardly moves. Of 20 jams in a trial, 12 came down when the top was only kept awake, with all its rubble there. Others stuck even without rubble, with only the stump under them, 0.3 m behind the balance point, and came free with a push of 0.3 to 0.6 m/s. A real tower would fall. Possible fix, not built: keep a tipping top awake and give it a small push toward the side it tips to. The owner decides.
+- A top whose pillars are overloaded can still sink onto its own rubble and stay there (L1). It gets no push, because it has no side to tip to. When: not set. (Tops that tip no longer jam since 2026-12-29.)
 - A tipping part comes off along the seams between chunks, so straight slab edges can show there (L3). The owner had no objection in the Play check. When: with the full stress version.
 - Debris lying on a structure adds no weight, and fallen bodies never snap under their own weight (L1). Reason: how debris lands is not repeatable.
 - The time for the checks grows with the number of chunks (measured in L4): load 0.5 ms and balance 1.4 ms with 180 chunks, 2.9 and 9.3 ms with about 550. Checking only near the damage did not help on this tower (tried in L4). Buildings with many more chunks need another way: with 673 chunks a collapse already takes 26 to 32 ms of the 33. When: with cities.
@@ -908,9 +920,7 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - During quick shots, what was just hit is drawn piece by piece, so draw calls rise for a moment (fallen bodies since D3: about 0.5 s; the standing tower since D4: about 0.5 s).
 - Merged copies of the drawn meshes use extra mesh memory: about 0.6 MB after `B` (D3) and 0.3 MB for the untouched tower (D4).
 - One material fits stone that differs only in colour (D2). Glowing or shiny materials need their own.
-- Tests that depend on Unity's physics and could fail by chance (looked through on 2026-12-25). None of them failed in this cleanup, and none was changed: the owner decides first.
-  - Likely enough to fix: `TipOverPlayTests.ATowerCutFromOneSideTipsThatWayAndLeavesTheSameStumpAtAnyFrameRate` has the same flaw as the old test (allows 1 jam in 4 falls, and measures the direction after 3 m). 0 jams in 32 falls so far, because its cut is not one of those that jam.
-  - No room: `MergedDrawingPlayTests.EveryChunkIsDrawnOnceInEveryFrameOfACollapse` needs a landing on a merged body and a landing that splits the top, and got exactly one of each in all 8 runs. `FallingTests.EveryChunkIsDrawnOnceThroughACollapseWithShots(300)` needs more than 2 switches back and gets 3.
+- Tests that depend on Unity's physics and could still fail by chance (looked through on 2026-12-25; the three likeliest were fixed on 2026-12-29). None of these has failed.
   - Unlikely: `FallingTests.TheTopDropsInsteadOfJammingOnTheRubble` allows no jam (32 of 32 came down, the slowest in 2.0 s of 6). `LandingTests.TheTopSplitsWhereItLandsAndThenComesToRest` needs 2 parts over 20 t and fewer than 5 late landings (8 of 8 passed). `SaveLoadTests.AfterARestartHitsGoOnTheSameAndTheTopStillFalls` needs the top 0.5 m down within 1.5 s (8 of 8 passed, the drop is not logged).
   - Looked at and steady: `TheTopDoesNotHangOnTheRubbleOfItsPillars` (0.5 s of 3), `FiveOfTwelveOnOneSideTipsTowardTheMissingSide` (2.9 to 3.0 s of 8), and the tests that drop single pieces. `SameTowerTests` and the save tests compare only what stands, which does not depend on physics.
 - All numbers are from the Editor. A built game is measured in Step 7.
@@ -918,12 +928,16 @@ Temporary simplifications the owner wants to come back to. They are not the fina
 - Save size for cities (owner, 2026-12-24): each save writes everything again as plain text. Wanted: only damaged structures in a save (untouched buildings come from baked data), a compact format, zipping, and incremental saves (only changed structures). Reason: 1,000 towers at 1 MB each would be about 1 GB. When: with cities.
 - Loading makes one long frame (2026-12-24): about 40 ms with 219 chunks, 60 ms with 405, up to 141 ms with 715. Reason for now: it only happens on `L`. It needs a loading screen or work spread over frames once more than one tower loads. When: not set.
 
-## Work stopped here (2026-12-25, test cleanup done)
+## Work stopped here (2026-12-29, jam fix and test cleanup done)
 
-The small cleanup before Step 7 is done: `TipOverTests.RealHitsOnOneSideTipItThatWay` no longer fails by chance (entry above "Planned after the baseline test"). EditMode 834 of 834, PlayMode 27 of 27, three full runs each. No game code changed, so there is nothing to check in Play mode.
+What tips over gets a gentle push, so it no longer jams, and three more tests no longer depend on chance (entry above "Planned after the baseline test"). EditMode 842 of 842, PlayMode 27 of 27, three full runs each. Not yet checked by the owner in Play mode.
+- Owner's Play check: cut the tower low on one side with tier 3 or 4 hits. It should tip toward the cut within about 6 seconds and look natural, without a visible jerk. If it does jerk, lower `Tip Push Speed`.
 - Next, in a fresh session and when the owner says so: Step 7, final measurements, one of them of a built game. It needs a short plan and the owner's approval first. It ends the baseline test: passed or failed, with numbers.
-- For the owner to decide (both in the Revisit list): which of the other tests that could fail by chance to fix, and whether to fix the jams themselves, now that their cause is known.
 - Measure on mains power, and compare times only with runs of the same day.
+
+### Before that (first test cleanup)
+
+`TipOverTests.RealHitsOnOneSideTipItThatWay` was rewritten so it no longer fails by chance (2026-12-25).
 
 ### Before that (draw-call plan done)
 
