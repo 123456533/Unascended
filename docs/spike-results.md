@@ -595,3 +595,71 @@ Both on mains power, the same day, middle of three runs (table above). "Longest 
 - D5 is not built: it would save almost nothing after 50 shots. What could be done later is in the Revisit list of `docs/decisions.md`.
 - The owner's Play check of D4 is good.
 - Not measured: a built game (Step 7), a 3840 x 2160 view, more than one tower, slower computers, loading (`L`) times.
+
+## Step 7: final measurements
+
+### Slice 7a: in the Editor (2026-12-29)
+
+`tools/measure-breaks.ps1` with `-NoBurst`, seven Unity sessions one after another: `-Checks` three times, `-Draw -Full` once (three runs inside), `-Save -Pattern tier1` three times. Power 1.00 (tier 4) unless noted, Game view 1707 x 768, VSync off, on mains power. "Longest frame" is the game's own part of a frame. Averages are the middle of three runs, limits are judged by the worst of all runs. This is not the verdict: the built game (7c) decides the speed limits.
+
+- **Power mode:** the owner set Best performance, but Windows reported Balanced before and after every run. The cause is not known. The numbers of 2026-12-25 were taken on Balanced too.
+- **Burst:** switched off with Unity's start option `--burst-disable-compilation`. That it had an effect was not checked separately. Our own code uses no Burst.
+
+| Target | Editor, worst of all runs | |
+|---|---|---|
+| Average 60 fps or better | lowest 227 fps with strong hits (during quick shots); 89 fps while weak hits follow each other without a pause | met |
+| No frame over 33 ms during fracture and collapse | **36.3 ms**, six frames over (below) | **missed** |
+| At most 300 debris bodies | 300 | met |
+| No frame over 33 ms while saving | 12.8 ms | met |
+| At most 1.5 KB per standing chunk | 1.37 KB | met |
+| At most 1.5 MB for the tower | 920 KB (674 chunks, after 168 weak hits) | met |
+| Loaded tower matches the save | tests passed; all 63 measured loads gave the same save, character for character | met |
+| Same hits give the same tower | tests passed; the save files of the three runs are the same to the last byte at all 7 stages | met |
+| Volume, loose parts and tier depth | tests passed | met |
+| Load time (no limit) | 98 ms, longest frame 112 ms (554 chunks) | recorded |
+
+Tests: EditMode 842 of 842, PlayMode 27 of 27, one run each, none failed.
+
+**The frames over 33 ms**, loading left out:
+
+| Moment | Each run, longest frame in ms | Over 33 |
+|---|---|---|
+| First strong hit after starting Unity | 25.5, **33.1**, **33.0** (33.03) | 2 of 3 |
+| Biggest break of the first 15 quick shots | 27.0, **33.7**, 27.2 | 1 of 3 |
+| A tower worn down by 170 weak hits falls (493 chunks) | 28.8, 30.1, **34.3**, **35.5**, 30.9, **36.3** | 3 of 6 |
+
+- These are the three moments the plan did not accept in advance. Each is over by at most 3.3 ms, and not in every run.
+- In the strong hits most of the time is cutting and joining the pieces. In the fall it is the pillar cracks (15 to 19 ms) and the load check (6 to 7 ms).
+- The first session was the fastest (untouched tower 433 fps, later 391 and 370), and every frame over 33 ms came after it. Heat is a possible reason, not proven.
+
+| All moments | Average fps, middle (lowest to highest) | Longest frame, ms, each run |
+|---|---|---|
+| Untouched tower | 391 (370 to 433) | 4.1, 10.7, 4.1 |
+| Single shots 2 to 5 | 281 to 415 | 20.0, 25.8, 24.0 |
+| `B` | 284 (272 to 374) | 15.5, 22.8, 23.8 |
+| Cut from one side, tier 3 | 289 (274 to 385) | 17.0, 22.4, 19.7 |
+| Quick shots 1 to 15 | 240 (239 to 276) | 27.0, 33.7, 27.2 |
+| Quick shots 16 to 50 | 228 (227 to 256) | 17.6, 18.9, 18.5 |
+| Standing still after `B` | 319 (299 to 365) | not listed |
+| Standing still after 50 quick shots | 290 (266 to 307) | not listed |
+| `K`, 219 chunks | 297 (274 to 388) | 7.5, 7.7, 8.8 |
+| `L`, 219 chunks | 302 (282 to 393) | 38.5, 46.0, 50.3 |
+| 170 weak hits until it falls | 92 (89 to 105) | 28.8, 30.1, 34.3 |
+
+| Loading, by standing chunks | 180 | 232 | 268 | 405 | 554 |
+|---|---|---|---|---|---|
+| Longest frame of 9 loads, ms | 29.2 | 42.9 | 50.6 | 81.0 | 112.0 |
+
+Drawing and memory, middle of three runs:
+
+| | Untouched | After `B` | After 50 quick shots |
+|---|---|---|---|
+| Draw calls | 62 | 913 | 1,389 |
+| CPU for drawing, ms | 1.12 | 2.04 | 2.83 |
+| GPU, ms | 0.44 | 0.82 | 1.17 |
+| Mesh memory, MB | 1.10 | 3.40 | 3.81 |
+
+- CPU for drawing after 50 shots was 2.36 ms on 2026-12-25 (target of the draw-call plan: 2.6). Draw calls are about the same, so this may be the computer's speed. Not a limit of the baseline test, and not looked into.
+- All Unity memory, Editor included, was about 1.0 to 1.1 GB. C# memory was 32 to 35 MB.
+- Raw output is in `Logs/measure/step7a/` (this machine only). The save files there are for the comparison with the built game.
+- Not measured: a built game (7c), a larger view, more than one tower.

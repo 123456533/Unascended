@@ -20,8 +20,9 @@
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save   (only saving and loading: size and times after tier 4 hits all around, and after a base cut)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save -Full   (the same with four patterns of up to 500 hits, everything twice; takes several minutes)
     powershell -ExecutionPolicy Bypass -File tools\measure-breaks.ps1 -Save -Pattern tier1   (one pattern once: tier4, tier4top, mixed or tier1; tier1 makes the biggest saves)
+    Add -NoBurst to any of these to switch Burst off (Unity's tool that makes some code faster), for this run only.
 #>
-param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [switch]$Checks, [switch]$Draw, [switch]$Save, [switch]$Full, [string]$Pattern = "", [ValidateSet("", "shots", "b", "side", "keys", "worn")][string]$Part = "", [int]$TimeoutSeconds = 0)
+param([switch]$Quick, [switch]$Rapid, [switch]$Collapse, [switch]$Checks, [switch]$Draw, [switch]$Save, [switch]$Full, [switch]$NoBurst, [string]$Pattern = "", [ValidateSet("", "shots", "b", "side", "keys", "worn")][string]$Part = "", [int]$TimeoutSeconds = 0)
 
 if ($TimeoutSeconds -le 0) { if ($Save -and $Full) { $TimeoutSeconds = 1620 } elseif ($Draw) { $TimeoutSeconds = 720 } else { $TimeoutSeconds = 420 } }
 
@@ -51,6 +52,7 @@ if ([System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne "O
 
 $editorArgs = @("-projectPath", "`"$projectPath`"",
     "-executeMethod", "Unascended.Tests.BreakMeasurement.Run", "-logFile", "`"$logFile`"")
+if ($NoBurst) { $editorArgs += "--burst-disable-compilation" }
 if ($Quick) { $editorArgs += "-measureQuick" }
 if ($Rapid) { $editorArgs += "-measureRapid" }
 if ($Collapse) { $editorArgs += "-measureCollapse" }
